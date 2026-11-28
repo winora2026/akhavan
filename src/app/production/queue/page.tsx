@@ -27,6 +27,7 @@ type ProductionOrder = {
     customer: {
       id: string
       name: string
+      customerCode?: string | null
     }
   }
   items: {
@@ -57,6 +58,7 @@ type WorkflowRow = {
   orderNumber: string
   customerOrderNumber: string
   customerName: string
+  customerCode: string
   orderDate: string | null
   deliveryDate: string | null
   createdAt: string
@@ -70,6 +72,7 @@ type OrderGroup = {
   orderNumber: string
   customerOrderNumber: string
   customerName: string
+  customerCode: string
   priority: string
   status: string
   orderDate: string | null
@@ -107,6 +110,7 @@ type RouteItem = {
 type SortKey =
   | "orderNumber"
   | "customerName"
+  | "customerCode"
   | "customerOrderNumber"
   | "productSummary"
   | "itemCount"
@@ -479,6 +483,7 @@ export default function ProductionWorkflowPage() {
           orderNumber: order.order?.orderNumber || "",
           customerOrderNumber: order.order?.customerOrderNumber || "",
           customerName: order.order?.customer?.name || "",
+          customerCode: order.order?.customer?.customerCode || "",
           orderDate: order.order?.orderDate || null,
           deliveryDate: order.order?.deliveryDate || null,
           createdAt: order.createdAt,
@@ -508,6 +513,7 @@ export default function ProductionWorkflowPage() {
         orderNumber: first.orderNumber,
         customerOrderNumber: first.customerOrderNumber,
         customerName: first.customerName,
+        customerCode: first.customerCode,
         priority: first.priority,
         status: first.status,
         orderDate: first.orderDate,
@@ -538,6 +544,7 @@ export default function ProductionWorkflowPage() {
       result = result.filter((g) => {
         const hay = [
           compact(g.customerName),
+          compact(g.customerCode),
           compact(g.orderNumber),
           compact(g.customerOrderNumber),
           ...g.rows.map((r) => compact(r.productName)),
@@ -588,6 +595,8 @@ export default function ProductionWorkflowPage() {
           return g.orderNumber
         case "customerName":
           return g.customerName
+        case "customerCode":
+          return g.customerCode
         case "customerOrderNumber":
           return g.customerOrderNumber
         case "productSummary":
@@ -626,6 +635,9 @@ export default function ProductionWorkflowPage() {
   const openGroup = openOrderId
     ? allGroups.find((g) => g.productionOrderId === openOrderId) || null
     : null
+
+  // لیست فقط بعد از جستجو نمایش داده می‌شود؛ با ورود به صفحه همه‌ی سفارش‌ها بالا نمی‌آیند
+  const hasSearch = search.trim().length > 0
 
   const openRoute = openOrderId ? routeData[openOrderId] : undefined
   const sortedItemRows = useMemo(() => {
@@ -806,13 +818,13 @@ export default function ProductionWorkflowPage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-5">
               <label className="mb-1.5 block text-sm font-bold text-blue-900">
-                جستجو (مشتری / ش سفارش / ش سفارش مشتری / نام کالا)
+                جستجو (مشتری / ش مشتری / ش سفارش / ش سفارش مشتری / نام کالا)
               </label>
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="نام مشتری، شماره سفارش، شماره سفارش مشتری یا نام کالا..."
+                placeholder="نام یا شماره مشتری، شماره سفارش، شماره سفارش مشتری یا نام کالا..."
                 className="w-full rounded-xl border border-teal-500/30 bg-white/50 px-4 py-2.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
               />
             </div>
@@ -887,6 +899,9 @@ export default function ProductionWorkflowPage() {
                     </span>
                     <span className="font-bold text-blue-900">
                       {openGroup.customerName}
+                    </span>
+                    <span className="text-sm font-bold text-blue-800">
+                      ش مشتری: {openGroup.customerCode || "—"}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-blue-900">
@@ -984,8 +999,13 @@ export default function ProductionWorkflowPage() {
                             <td className="p-3 font-bold">
                               {row.productName}
                               {ri?.barcode && (
-                                <div className="font-mono text-xs font-semibold text-gray-600" dir="ltr">
-                                  {ri.barcode}
+                                <div className="mt-1 text-right">
+                                  <span
+                                    className="inline-block rounded bg-white/70 px-1.5 py-0.5 font-mono text-xs font-semibold text-gray-700"
+                                    dir="ltr"
+                                  >
+                                    {ri.barcode}
+                                  </span>
                                 </div>
                               )}
                             </td>
@@ -1013,14 +1033,22 @@ export default function ProductionWorkflowPage() {
                             </td>
                             <td className="p-3">
                               {steps.length === 0 ? (
-                                <span className="text-xs text-gray-500">
-                                  {openRoute?.loading ? "..." : "مسیری ثبت نشده"}
-                                </span>
+                                row.itemStatus === "ضایعات" ? (
+                                  <span className="rounded-lg border border-amber-400 bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">
+                                    ضایعات
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-gray-500">
+                                    {openRoute?.loading ? "..." : "مسیری ثبت نشده"}
+                                  </span>
+                                )
                               ) : (
                                 <div className="flex flex-wrap gap-1.5">
                                   {steps.map((s, i) => {
                                     const done = s.status === "تکمیل شده"
                                     const active = s.status === "در حال انجام"
+                                    const elsewhere =
+                                      s.status === "انجام در ایستگاه دیگر"
                                     return (
                                       <span
                                         key={s.id}
@@ -1029,7 +1057,9 @@ export default function ProductionWorkflowPage() {
                                             ? "رد شده"
                                             : active
                                               ? `در حال انجام (${s.quantityOut ?? 0} رد شده)`
-                                              : `در انتظار ${s.name}`
+                                              : elsewhere
+                                                ? "در ایستگاه تراش دیگر انجام شده"
+                                                : `در انتظار ${s.name}`
                                         }${
                                           done && s.completedAt
                                             ? " | " +
@@ -1041,11 +1071,19 @@ export default function ProductionWorkflowPage() {
                                             ? "border-green-400 bg-green-100 text-green-800"
                                             : active
                                               ? "border-blue-400 bg-blue-100 text-blue-800"
-                                              : "border-gray-300 bg-gray-100 text-gray-600"
+                                              : elsewhere
+                                                ? "border-violet-400 bg-violet-100 text-violet-800"
+                                                : "border-gray-300 bg-gray-100 text-gray-600"
                                         }`}
                                       >
                                         {i + 1}. {s.name}
-                                        {done ? " ✓" : active ? " …" : ""}
+                                        {done
+                                          ? " ✓"
+                                          : active
+                                            ? " …"
+                                            : elsewhere
+                                              ? " ⇄"
+                                              : ""}
                                       </span>
                                     )
                                   })}
@@ -1073,6 +1111,15 @@ export default function ProductionWorkflowPage() {
                 </button>
               </div>
             )
+          ) : !hasSearch ? (
+            <div className="py-16 text-center">
+              <p className="text-xl font-bold text-blue-800">
+                برای دیدن سفارش‌ها، نام مشتری یا شماره سفارش را جستجو کنید
+              </p>
+              <p className="mt-2 text-sm font-semibold text-blue-700">
+                با جستجوی نام مشتری، سفارش‌های همان مشتری نمایش داده می‌شود
+              </p>
+            </div>
           ) : filteredSorted.length === 0 ? (
             <p className="text-center text-blue-700 py-16 text-xl font-bold">
               سفارشی یافت نشد
@@ -1085,6 +1132,9 @@ export default function ProductionWorkflowPage() {
                   <th className={thBase}>ردیف</th>
                   <th className={thClass} onClick={() => toggleSort("customerName")}>
                     مشتری{sortIcon("customerName")}
+                  </th>
+                  <th className={thClass} onClick={() => toggleSort("customerCode")}>
+                    ش مشتری{sortIcon("customerCode")}
                   </th>
                   <th className={thClass} onClick={() => toggleSort("customerOrderNumber")}>
                     ش سفارش مشتری{sortIcon("customerOrderNumber")}
@@ -1136,6 +1186,9 @@ export default function ProductionWorkflowPage() {
                   >
                     <td className="p-3 text-center font-bold">{index + 1}</td>
                     <td className="p-3 font-bold">{g.customerName || "—"}</td>
+                    <td className="p-3 text-center font-mono text-xs font-bold text-blue-800">
+                      {g.customerCode || "—"}
+                    </td>
                     <td className="p-3 text-center font-semibold">
                       {g.customerOrderNumber || "—"}
                     </td>

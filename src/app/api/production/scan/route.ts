@@ -565,6 +565,23 @@ export async function POST(req: Request) {
       },
     })
 
+    // سفارش تولید وقتی همه‌ی اقلامش بسته شدند (تکمیل یا ضایعات) «تکمیل‌شده» می‌شود
+    const orderItems = await prisma.productionItem.findMany({
+      where: { productionOrderId: item.productionOrderId },
+      select: { status: true },
+    })
+    if (
+      orderItems.length > 0 &&
+      orderItems.every(
+        (i) => i.status === "تکمیل‌شده" || i.status === "ضایعات"
+      )
+    ) {
+      await prisma.productionOrder.updateMany({
+        where: { id: item.productionOrderId, status: { not: "تکمیل‌شده" } },
+        data: { status: "تکمیل‌شده", completedAt: now },
+      })
+    }
+
     await prisma.productionHistory.create({
       data: {
         productionOrderId: item.productionOrderId,

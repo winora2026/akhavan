@@ -49,6 +49,7 @@ type ProductionOrderDetail = {
     deliveryDate: string | null
     customer: {
       name: string
+      customerCode?: string | null
     }
   }
   items: ProductionItem[]
@@ -68,6 +69,16 @@ export default function ProductionOrderDetailPage() {
 
   const [data, setData] = useState<ProductionOrderDetail | null>(null)
   const [loading, setLoading] = useState(true)
+  // قطعاتی که در برگه‌ی خروج فعال ثبت شده‌اند (منبع «خروج خورده»)
+  const [exited, setExited] = useState<{
+    ids: Set<string>
+    barcodes: Set<string>
+  } | null>(null)
+
+  const isItemExited = (item: ProductionItem) =>
+    !!exited &&
+    (exited.ids.has(item.id) ||
+      (!!item.barcode && exited.barcodes.has(item.barcode)))
 
   useEffect(() => {
     if (id) fetchDetail()
@@ -87,10 +98,22 @@ export default function ProductionOrderDetailPage() {
   const fetchDetail = async () => {
     try {
       setLoading(true)
-      const res = await fetch(`/api/production/orders/${id}`)
+      const [res, exitRes] = await Promise.all([
+        fetch(`/api/production/orders/${id}`),
+        fetch("/api/production/exit-status", { cache: "no-store" }).catch(
+          () => null
+        ),
+      ])
       if (!res.ok) throw new Error("خطا در دریافت")
       const json = await res.json()
       setData(json)
+      if (exitRes && exitRes.ok) {
+        const d = await exitRes.json()
+        setExited({
+          ids: new Set<string>(d.exitedItemIds || []),
+          barcodes: new Set<string>(d.exitedBarcodes || []),
+        })
+      }
     } catch (error) {
       console.error(error)
       alert("خطا در بارگذاری جزئیات")
@@ -148,7 +171,10 @@ export default function ProductionOrderDetailPage() {
       return { name: "—", status: "—", sequence: 0 }
     }
     const sorted = [...stations].sort((a, b) => a.sequence - b.sequence)
-    const activeOrDone = sorted.filter((s) => s.status !== "در انتظار")
+    // ایستگاه جفتِ تراش («انجام در ایستگاه دیگر») آخرین ایستگاه واقعی نیست
+    const activeOrDone = sorted.filter(
+      (s) => s.status !== "در انتظار" && s.status !== "انجام در ایستگاه دیگر"
+    )
     if (activeOrDone.length > 0) {
       const last = activeOrDone[activeOrDone.length - 1]
       return {
@@ -165,8 +191,15 @@ export default function ProductionOrderDetailPage() {
   }
 
   /** مسیر ایستگاه‌ها: از برش (راست) شروع می‌شود و فلش‌ها به سمت ایستگاه بعدی (چپ) هستند */
-  const getStationPath = (stations: ItemStation[]) => {
+  const getStationPath = (stations: ItemStation[], itemStatus?: string) => {
     if (!stations || stations.length === 0) {
+      if (itemStatus === "ضایعات") {
+        return (
+          <span className="rounded-lg border border-amber-400 bg-amber-100 px-2 py-1 text-sm font-bold text-amber-900">
+            ضایعات
+          </span>
+        )
+      }
       return <span className="text-blue-900 font-semibold">—</span>
     }
     const sorted = [...stations].sort((a, b) => a.sequence - b.sequence)
@@ -176,6 +209,7 @@ export default function ProductionOrderDetailPage() {
         s.status === "تکمیل شده" || s.status === "تکمیل‌شده"
       const active =
         s.status === "در حال انجام" || s.status === "در حال تولید"
+      const elsewhere = s.status === "انجام در ایستگاه دیگر"
 
       let chipClass =
         "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-bold border "
@@ -183,16 +217,25 @@ export default function ProductionOrderDetailPage() {
         chipClass += "bg-green-100 text-green-900 border-green-300"
       } else if (active) {
         chipClass += "bg-blue-100 text-blue-900 border-blue-300"
+      } else if (elsewhere) {
+        chipClass += "bg-violet-100 text-violet-900 border-violet-300"
       } else {
         chipClass += "bg-slate-100 text-slate-800 border-slate-300"
       }
 
-      const icon = done ? "✓" : active ? "●" : "○"
+      const icon = done ? "✓" : active ? "●" : elsewhere ? "⇄" : "○"
       const isLast = idx === sorted.length - 1
 
       return (
         <span key={s.id} className="inline-flex items-center">
-          <span className={chipClass}>
+          <span
+            className={chipClass}
+            title={
+              elsewhere
+                ? `${s.station.name} — در ایستگاه تراش دیگر انجام شده`
+                : s.station.name
+            }
+          >
             <span aria-hidden>{icon}</span>
             {s.station.name}
           </span>
@@ -204,24 +247,36 @@ export default function ProductionOrderDetailPage() {
     })
   }
 
-  const getExitStatus = (stations: ItemStation[]) => {
-    if (!stations || stations.length === 0) {
+  const getExitStatus = (item: ProductionItem) => {
+    // برگه‌ی خروج فعال، منبع اصلی «خروج خورده» است
+    if (isItemExited(item)) {
+      return { text: "خارج شده", color: "bg-emerald-100 text-emerald-900" }
+    }
+
+    const stations = item.stations || []
+    if (!stations.length) {
+      if (item.status === "ضایعات") {
+        return { text: "ضایعات", color: "bg-amber-100 text-amber-900" }
+      }
       return { text: "خارج نشده", color: "bg-gray-100 text-gray-800" }
     }
 
     const last = getLastStation(stations)
-    const isWarehouse =
-      last.name.includes("انبار") ||
-      last.name.includes("محصول") ||
-      last.name.toLowerCase().includes("warehouse")
+    const isReadyWarehouse =
+      last.name.includes("آماده تحویل") || last.name.includes("محصول دو")
+    const isLoading = last.name.includes("بارگیری")
 
     const isCompleted =
       last.status === "تکمیل شده" || last.status === "تکمیل‌شده"
 
-    if (isWarehouse && isCompleted) {
+    if (isCompleted && isLoading) {
+      return { text: "خارج شده", color: "bg-emerald-100 text-emerald-900" }
+    }
+
+    if (isReadyWarehouse && isCompleted) {
       return {
         text: "آماده بارگیری",
-        color: "bg-emerald-100 text-emerald-900",
+        color: "bg-teal-100 text-teal-900",
       }
     }
 
@@ -278,11 +333,24 @@ export default function ProductionOrderDetailPage() {
   const totalMeterage = getTotalMeterage()
   const itemsCount = data.items?.length || 0
 
+  const exitStatuses = data.items.map((item) => getExitStatus(item))
+  const allExited =
+    exitStatuses.length > 0 && exitStatuses.every((s) => s.text === "خارج شده")
   const allReadyForLoading =
-    data.items.length > 0 &&
-    data.items.every(
-      (item) => getExitStatus(item.stations || []).text === "آماده بارگیری"
+    exitStatuses.length > 0 &&
+    exitStatuses.every(
+      (s) => s.text === "خارج شده" || s.text === "آماده بارگیری"
     )
+  const overallExitText = allExited
+    ? "خارج شده"
+    : allReadyForLoading
+      ? "آماده بارگیری"
+      : "خارج نشده"
+  const overallExitColor = allExited
+    ? "bg-emerald-100 text-emerald-900"
+    : allReadyForLoading
+      ? "bg-teal-100 text-teal-900"
+      : "bg-gray-100 text-gray-800"
 
   return (
     <div
@@ -305,6 +373,9 @@ export default function ProductionOrderDetailPage() {
             </h1>
             <p className="text-lg font-bold text-teal-800 mt-1">
               سفارش {data.order?.orderNumber} — {data.order?.customer?.name}
+            </p>
+            <p className="text-sm font-bold text-blue-800 mt-1">
+              ش مشتری: {data.order?.customer?.customerCode || "—"}
             </p>
             <p className="text-xs text-blue-700 mt-1">Esc = بازگشت به روند کاری</p>
           </div>
@@ -375,13 +446,9 @@ export default function ProductionOrderDetailPage() {
           <div className="rounded-xl bg-white/55 backdrop-blur-2xl p-4 border border-teal-500/25 text-center">
             <p className="text-sm font-bold text-blue-800 mb-1">وضعیت خروج</p>
             <span
-              className={`rounded-full px-3 py-1 text-sm font-bold ${
-                allReadyForLoading
-                  ? "bg-emerald-100 text-emerald-900"
-                  : "bg-gray-100 text-gray-800"
-              }`}
+              className={`rounded-full px-3 py-1 text-sm font-bold ${overallExitColor}`}
             >
-              {allReadyForLoading ? "آماده بارگیری" : "خارج نشده"}
+              {overallExitText}
             </span>
           </div>
         </div>
@@ -433,7 +500,7 @@ export default function ProductionOrderDetailPage() {
               <tbody>
                 {data.items.map((item, index) => {
                   const last = getLastStation(item.stations || [])
-                  const exit = getExitStatus(item.stations || [])
+                  const exit = getExitStatus(item)
 
                   return (
                     <tr
@@ -461,7 +528,7 @@ export default function ProductionOrderDetailPage() {
                       </td>
                       <td className="p-3 leading-8">
                         <div className="flex flex-wrap items-center gap-y-2">
-                          {getStationPath(item.stations || [])}
+                          {getStationPath(item.stations || [], item.status)}
                         </div>
                       </td>
                       <td className="p-3 text-center">
