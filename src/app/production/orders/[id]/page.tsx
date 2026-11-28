@@ -166,11 +166,19 @@ export default function ProductionOrderDetailPage() {
     }
   }
 
+  /**
+   * ایستگاهی که خدمتش از فاکتور حذف شده: برای حفظ سابقه با «انجام در ایستگاه دیگر»
+   * و شماره‌ترتیب ۹۰۰۰+ نگه داشته می‌شود؛ جزو مسیر فعال قطعه نیست.
+   */
+  const isRemovedFromRoute = (s: ItemStation) =>
+    s.status === "انجام در ایستگاه دیگر" && (s.sequence ?? 0) >= 9000
+
   const getLastStation = (stations: ItemStation[]) => {
-    if (!stations || stations.length === 0) {
+    const visible = (stations || []).filter((s) => !isRemovedFromRoute(s))
+    if (visible.length === 0) {
       return { name: "—", status: "—", sequence: 0 }
     }
-    const sorted = [...stations].sort((a, b) => a.sequence - b.sequence)
+    const sorted = [...visible].sort((a, b) => a.sequence - b.sequence)
     // ایستگاه جفتِ تراش («انجام در ایستگاه دیگر») آخرین ایستگاه واقعی نیست
     const activeOrDone = sorted.filter(
       (s) => s.status !== "در انتظار" && s.status !== "انجام در ایستگاه دیگر"
@@ -192,7 +200,8 @@ export default function ProductionOrderDetailPage() {
 
   /** مسیر ایستگاه‌ها: از برش (راست) شروع می‌شود و فلش‌ها به سمت ایستگاه بعدی (چپ) هستند */
   const getStationPath = (stations: ItemStation[], itemStatus?: string) => {
-    if (!stations || stations.length === 0) {
+    const visible = (stations || []).filter((s) => !isRemovedFromRoute(s))
+    if (visible.length === 0) {
       if (itemStatus === "ضایعات") {
         return (
           <span className="rounded-lg border border-amber-400 bg-amber-100 px-2 py-1 text-sm font-bold text-amber-900">
@@ -202,7 +211,7 @@ export default function ProductionOrderDetailPage() {
       }
       return <span className="text-blue-900 font-semibold">—</span>
     }
-    const sorted = [...stations].sort((a, b) => a.sequence - b.sequence)
+    const sorted = [...visible].sort((a, b) => a.sequence - b.sequence)
 
     return sorted.map((s, idx) => {
       const done =

@@ -422,7 +422,9 @@ export async function GET(req: Request) {
           // فقط خدماتی که مربوط به همین ایستگاه است؛ خالی = همه‌ی خدمات نمایش داده شود
           stationServicesText: calc.stationServices.join("\n"),
           // روند کاری قطعه: همه‌ی ایستگاه‌های مسیر به‌ترتیب (برای دیدن در کارتابل انبارها)
+          // ایستگاهی که خدمتش از فاکتور حذف شده (سابقه با شماره‌ترتیب ۹۰۰۰+) جزو مسیر نیست
           route: (item.stations || [])
+            .filter((s: any) => (s.sequence ?? 0) < 9000)
             .slice()
             .sort((a: any, b: any) => (a.sequence ?? 0) - (b.sequence ?? 0))
             .map((s: any) => ({
