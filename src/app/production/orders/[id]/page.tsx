@@ -49,7 +49,7 @@ type ProductionOrderDetail = {
     deliveryDate: string | null
     customer: {
       name: string
-      customerCode?: string | null
+      phone?: string | null
     }
   }
   items: ProductionItem[]
@@ -375,7 +375,8 @@ export default function ProductionOrderDetailPage() {
               سفارش {data.order?.orderNumber} — {data.order?.customer?.name}
             </p>
             <p className="text-sm font-bold text-blue-800 mt-1">
-              ش مشتری: {data.order?.customer?.customerCode || "—"}
+              موبایل:{" "}
+              <bdi dir="ltr">{data.order?.customer?.phone || "—"}</bdi>
             </p>
             <p className="text-xs text-blue-700 mt-1">Esc = بازگشت به روند کاری</p>
           </div>

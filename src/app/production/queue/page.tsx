@@ -27,7 +27,7 @@ type ProductionOrder = {
     customer: {
       id: string
       name: string
-      customerCode?: string | null
+      phone?: string | null
     }
   }
   items: {
@@ -58,7 +58,7 @@ type WorkflowRow = {
   orderNumber: string
   customerOrderNumber: string
   customerName: string
-  customerCode: string
+  customerPhone: string
   orderDate: string | null
   deliveryDate: string | null
   createdAt: string
@@ -72,7 +72,7 @@ type OrderGroup = {
   orderNumber: string
   customerOrderNumber: string
   customerName: string
-  customerCode: string
+  customerPhone: string
   priority: string
   status: string
   orderDate: string | null
@@ -110,7 +110,7 @@ type RouteItem = {
 type SortKey =
   | "orderNumber"
   | "customerName"
-  | "customerCode"
+  | "customerPhone"
   | "customerOrderNumber"
   | "productSummary"
   | "itemCount"
@@ -483,7 +483,7 @@ export default function ProductionWorkflowPage() {
           orderNumber: order.order?.orderNumber || "",
           customerOrderNumber: order.order?.customerOrderNumber || "",
           customerName: order.order?.customer?.name || "",
-          customerCode: order.order?.customer?.customerCode || "",
+          customerPhone: order.order?.customer?.phone || "",
           orderDate: order.order?.orderDate || null,
           deliveryDate: order.order?.deliveryDate || null,
           createdAt: order.createdAt,
@@ -513,7 +513,7 @@ export default function ProductionWorkflowPage() {
         orderNumber: first.orderNumber,
         customerOrderNumber: first.customerOrderNumber,
         customerName: first.customerName,
-        customerCode: first.customerCode,
+        customerPhone: first.customerPhone,
         priority: first.priority,
         status: first.status,
         orderDate: first.orderDate,
@@ -544,7 +544,7 @@ export default function ProductionWorkflowPage() {
       result = result.filter((g) => {
         const hay = [
           compact(g.customerName),
-          compact(g.customerCode),
+          compact(g.customerPhone),
           compact(g.orderNumber),
           compact(g.customerOrderNumber),
           ...g.rows.map((r) => compact(r.productName)),
@@ -595,8 +595,8 @@ export default function ProductionWorkflowPage() {
           return g.orderNumber
         case "customerName":
           return g.customerName
-        case "customerCode":
-          return g.customerCode
+        case "customerPhone":
+          return g.customerPhone
         case "customerOrderNumber":
           return g.customerOrderNumber
         case "productSummary":
@@ -818,13 +818,13 @@ export default function ProductionWorkflowPage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-5">
               <label className="mb-1.5 block text-sm font-bold text-blue-900">
-                جستجو (مشتری / ش مشتری / ش سفارش / ش سفارش مشتری / نام کالا)
+                جستجو (مشتری / موبایل / ش سفارش / ش سفارش مشتری / نام کالا)
               </label>
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="نام یا شماره مشتری، شماره سفارش، شماره سفارش مشتری یا نام کالا..."
+                placeholder="نام یا شماره موبایل مشتری، شماره سفارش، شماره سفارش مشتری یا نام کالا..."
                 className="w-full rounded-xl border border-teal-500/30 bg-white/50 px-4 py-2.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
               />
             </div>
@@ -901,7 +901,8 @@ export default function ProductionWorkflowPage() {
                       {openGroup.customerName}
                     </span>
                     <span className="text-sm font-bold text-blue-800">
-                      ش مشتری: {openGroup.customerCode || "—"}
+                      موبایل:{" "}
+                      <bdi dir="ltr">{openGroup.customerPhone || "—"}</bdi>
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-blue-900">
@@ -1133,8 +1134,8 @@ export default function ProductionWorkflowPage() {
                   <th className={thClass} onClick={() => toggleSort("customerName")}>
                     مشتری{sortIcon("customerName")}
                   </th>
-                  <th className={thClass} onClick={() => toggleSort("customerCode")}>
-                    ش مشتری{sortIcon("customerCode")}
+                  <th className={thClass} onClick={() => toggleSort("customerPhone")}>
+                    موبایل مشتری{sortIcon("customerPhone")}
                   </th>
                   <th className={thClass} onClick={() => toggleSort("customerOrderNumber")}>
                     ش سفارش مشتری{sortIcon("customerOrderNumber")}
@@ -1187,7 +1188,7 @@ export default function ProductionWorkflowPage() {
                     <td className="p-3 text-center font-bold">{index + 1}</td>
                     <td className="p-3 font-bold">{g.customerName || "—"}</td>
                     <td className="p-3 text-center font-mono text-xs font-bold text-blue-800">
-                      {g.customerCode || "—"}
+                      <bdi dir="ltr">{g.customerPhone || "—"}</bdi>
                     </td>
                     <td className="p-3 text-center font-semibold">
                       {g.customerOrderNumber || "—"}
