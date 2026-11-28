@@ -990,7 +990,10 @@ export default function ProductionWorkflowPage() {
                         const ri = (openRoute?.items || []).find(
                           (x) => x.id === row.itemId
                         )
-                        const steps = ri?.route || []
+                        // ایستگاهی که خدمتش از فاکتور حذف شده (سابقه با شماره‌ترتیب ۹۰۰۰+) جزو مسیر نیست
+                        const steps = (ri?.route || []).filter(
+                          (s) => (s.sequence ?? 0) < 9000
+                        )
                         return (
                           <tr
                             key={row.rowKey}
