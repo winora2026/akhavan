@@ -589,13 +589,13 @@ export default function StationQueuePage() {
   const todayFa = new Date().toLocaleDateString("fa-IR")
   // حالت کارتابل: صفحه ثابت و فقط جدول اسکرول می‌شود (تب خروج مثل قبل)
   const queueMode = !(mainTab === "exit" && isLoadingStation)
-  /** «در انتظار» را کامل می‌نویسد: در انتظار برش / در انتظار تراش ۱ ... */
-  const statusLabel = (s: string) =>
-    s === "در انتظار"
-      ? `در انتظار ${selectedStationName}`
-      : s === "در حال انجام"
+  /** «در انتظار» را کامل می‌نویسد: نام ایستگاهی که قطعه هنوز از آن رد نشده (یا همین ایستگاه) */
+  const statusLabel = (row: QueueItem) =>
+    row.status === "در انتظار"
+      ? `در انتظار ${waitingStationOf(row) || selectedStationName}`
+      : row.status === "در حال انجام"
         ? `در حال انجام در ${selectedStationName}`
-        : s
+        : row.status
 
   useEffect(() => {
     // ایستگاهِ همین تب (لینک میانبر) — مستقل از کوکی ورود مروگر
@@ -1098,6 +1098,18 @@ export default function StationQueuePage() {
     stepClosed(s.status) ||
     (isBevelLike(s.name) &&
       steps.some((o) => o.id !== s.id && isBevelLike(o.name) && stepClosed(o.status)))
+
+  /** اولین ایستگاهِ رد‌نشده‌ی قبل از این ایستگاه؛ قطعه در واقع منتظر همان ایستگاه است */
+  const waitingStationOf = (row: QueueItem): string | null => {
+    const steps = routeStepsOf(row)
+    const curSeq = row.sequence ?? 0
+    const pending = steps
+      .filter(
+        (s) => s.sequence < curSeq && s.sequence < 9000 && !stepClosedIn(steps, s)
+      )
+      .sort((a, b) => a.sequence - b.sequence)
+    return pending[0]?.name || null
+  }
 
   /** وضعیت خودکار یک قطعه در کارتابل آماده تحویل (بدون هیچ رد کردنی) */
   const readinessOf = (steps: RouteStep[]) => {
@@ -2827,7 +2839,7 @@ export default function StationQueuePage() {
                                 })()
                               ) : (
                                 <span className="whitespace-nowrap rounded-full bg-yellow-100 px-3 py-1 text-xs font-bold">
-                                  {statusLabel(row.status)}
+                                  {statusLabel(row)}
                                 </span>
                               )}
                             </td>
