@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
     }
 
     const orderId = new URL(req.url).searchParams.get("orderId")
+    const acc = new URL(req.url).searchParams.get("acc")
     if (!orderId) {
       return NextResponse.json({ error: "شناسه سفارش لازم است" }, { status: 400 })
     }
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     }
 
     const port = process.env.PORT || "3000"
-    const url = `http://127.0.0.1:${port}/p/i/${encodeURIComponent(order.id)}?t=${publicToken("i", order.id)}`
+    const url = `http://127.0.0.1:${port}/p/i/${encodeURIComponent(order.id)}?t=${publicToken("i", order.id)}${acc ? `&acc=${encodeURIComponent(acc)}` : ""}`
     const out = path.join(os.tmpdir(), `preinvoice-${order.id}-${Date.now()}.pdf`)
 
     await renderUrlToPdf(url, out)

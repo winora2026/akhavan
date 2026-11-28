@@ -5,6 +5,7 @@ import { computeOrderTotals } from "@/lib/orderTotals"
 import { isValidPublicToken } from "@/lib/publicLinks"
 import { getSession } from "@/lib/auth"
 import PrintButton from "../../PrintButton"
+import AccountPicker from "./AccountPicker"
 
 // ───────────── صفحه‌ی عمومی پیش‌فاکتور (لینک داخل پیامک ثبت سفارش) ─────────────
 // بدون ورود باز می‌شود، فقط با امضای معتبرِ همان سفارش؛ برای مشتری فقط اطلاعات پیش‌فاکتور
@@ -35,6 +36,9 @@ const faDate = (d?: Date | null) => {
 }
 
 const money = (n: any) => (Number(n) || 0).toLocaleString("en-US")
+
+const formatCardDigits = (value?: string | null) =>
+  String(value || "").replace(/\D/g, "").replace(/(.{4})/g, "$1 ").trim()
 
 const persianOnes = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"]
 const persianTens = ["", "ده", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"]
@@ -118,10 +122,10 @@ export default async function PublicInvoicePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ t?: string }>
+  searchParams: Promise<{ t?: string; acc?: string }>
 }) {
   const { id } = await params
-  const { t } = await searchParams
+  const { t, acc } = await searchParams
 
   if (!isValidPublicToken("i", id, t)) return <InvalidLink />
 
@@ -132,6 +136,25 @@ export default async function PublicInvoicePage({
     include: { customer: true, items: { orderBy: { sortOrder: "asc" } } },
   })
   if (!order) return <InvalidLink />
+
+  const accounts = await prisma.bankAccount.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+  })
+
+  // حساب پیش‌فرض همان قبلی است: فاکتور رسمی → حساب شرکت، غیررسمی → حساب مجتبی خاجی
+  const defaultAccount = accounts.length
+    ? order.isOfficialInvoice
+      ? accounts.find((a) => (a.ownerName || "").includes("صنایع اخوان شیشه خواجوی")) ||
+        accounts.find((a) => (a.name || "").includes("صنایع اخوان")) ||
+        accounts[0]
+      : accounts.find((a) => (a.name || "").trim() === "پارسیان مجتبی خاجی") ||
+        accounts.find((a) => (a.ownerName || "").includes("مجتبی خاجی")) ||
+        accounts[0]
+    : null
+  const accParam = acc || ""
+  const selectedAccount =
+    accounts.find((a) => a.id === accParam) || defaultAccount
 
   const totals = computeOrderTotals(order)
   const items = order.items as any[]
@@ -164,14 +187,24 @@ export default async function PublicInvoicePage({
       `}</style>
 
       <div className="mx-auto w-full max-w-[210mm] px-3">
-        <div className="no-print mb-3 flex items-center justify-between gap-2">
+        <div className="no-print mb-3 flex items-center justify-between gap-2 flex-wrap">
           <p className="text-sm font-bold text-gray-700">
             این پیش‌فاکتور فقط برای مشاهده‌ی شماست.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {session && accounts.length > 0 && (
+              <AccountPicker
+                accounts={accounts.map((a) => ({
+                  id: a.id,
+                  name: a.name,
+                  bankName: a.bankName,
+                }))}
+                value={accounts.some((a) => a.id === accParam) ? accParam : ""}
+              />
+            )}
             {session && (
               <a
-                href={`/api/print/pdf?orderId=${encodeURIComponent(id)}`}
+                href={`/api/print/pdf?orderId=${encodeURIComponent(id)}${selectedAccount ? `&acc=${encodeURIComponent(selectedAccount.id)}` : ""}`}
                 className="rounded-xl border border-teal-600 bg-white px-5 py-2.5 text-sm font-bold text-teal-700 shadow hover:bg-teal-50"
               >
                 دانلود PDF
@@ -380,7 +413,29 @@ export default async function PublicInvoicePage({
 
             <div className="mt-8 break-inside-avoid border-t border-gray-200 pt-4 text-sm text-gray-700 print:mt-4">
               <p className="mb-2 font-bold text-teal-800">اطلاعات واریز:</p>
-              {order.isOfficialInvoice ? (
+              {selectedAccount ? (
+                <div className={`rounded-lg p-3 leading-6 ${order.isOfficialInvoice ? "border border-teal-100 bg-teal-50/50" : "border border-gray-200 bg-gray-50"}`}>
+                  {selectedAccount.cardNumber && (
+                    <p>
+                      شماره کارت: <bdi dir="ltr">{formatCardDigits(selectedAccount.cardNumber)}</bdi>
+                    </p>
+                  )}
+                  {selectedAccount.accountNumber && (
+                    <p>
+                      شماره حساب: <bdi dir="ltr">{selectedAccount.accountNumber}</bdi>
+                    </p>
+                  )}
+                  {selectedAccount.iban && (
+                    <p>
+                      شماره شبا: <bdi dir="ltr">{selectedAccount.iban}</bdi>
+                    </p>
+                  )}
+                  <p>به نام: {selectedAccount.ownerName || selectedAccount.name}</p>
+                  {selectedAccount.bankName && (
+                    <p className="mt-1 text-xs text-gray-500">بانک {selectedAccount.bankName}</p>
+                  )}
+                </div>
+              ) : order.isOfficialInvoice ? (
                 <div className="rounded-lg border border-teal-100 bg-teal-50/50 p-3 leading-6">
                   <p>شماره کارت: 02100001936007</p>
                   <p>به نام: صنایع اخوان شیشه خواجوی</p>
