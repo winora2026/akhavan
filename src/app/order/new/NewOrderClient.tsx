@@ -70,6 +70,19 @@ const INVOICE_PRINT_HEADER_SPACE = 130
 type PrintMode = "a4" | "a4safe" | "a5"
 const PRINT_SAFE_MARGIN_MM = 6
 const PRINT_MODE_KEY = "invoicePrintMode"
+
+// حساب‌های واریزی که پایین پیش‌فاکتور چاپ می‌شوند (از /api/finance/bank-accounts)
+type DepositAccount = {
+  id: string
+  name: string
+  bankName?: string | null
+  ownerName?: string | null
+  cardNumber?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+}
+const formatCardDigits = (value?: string | null) =>
+  String(value || "").replace(/\D/g, "").replace(/(.{4})/g, "$1 ").trim()
 // تصویر هدر/فوتر پیش‌فاکتور (به‌صورت <img> گذاشته می‌شود تا حتی وقتی در پنجره‌ی چاپ «Background graphics» خاموش است چاپ شود)
 const INVOICE_BG_URL = "https://i.ibb.co/nqFvCvnR/DBBFE0-A3-2036-4200-B276-0-B652-BA49849.png"
 
@@ -451,6 +464,24 @@ export default function NewOrderClient() {
   // شماره سفارشِ پیش‌نمایش (قبل از ذخیره)؛ شماره‌ی قطعی هنگام ذخیره توسط سرور تعیین می‌شود
   const [previewOrderNumber, setPreviewOrderNumber] = useState("")
   const [printMode, setPrintMode] = useState<PrintMode>("a4")
+  // حساب واریزیِ انتخابی برای پایین پیش‌فاکتور ("" = همان پیش‌فرض قبلی). فقط برای همین
+  // پیش‌نمایش/چاپ است و ذخیره نمی‌شود؛ پیش‌فرض برای همه همان حساب قبلی می‌ماند.
+  const [depositAccounts, setDepositAccounts] = useState<DepositAccount[]>([])
+  const [depositAccountId, setDepositAccountId] = useState("")
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch("/api/finance/bank-accounts")
+        if (!res.ok) return
+        const rows = await res.json()
+        if (!cancelled && Array.isArray(rows)) setDepositAccounts(rows)
+      } catch {}
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false)
   // ایندکس مشتریِ هایلایت‌شده در لیست (برای انتخاب با کیبورد)
   const [customerActiveIndex, setCustomerActiveIndex] = useState(0)
@@ -1215,6 +1246,25 @@ export default function NewOrderClient() {
   const vatAmount = isOfficialInvoice ? Math.round(totalAfterExtra * 0.1) : 0
   // فقط بخش اعشاری مبلغ نهایی حذف می‌شود (برش)؛ محاسبات دست‌نخورده است
   const finalTotal = Math.floor(totalAfterExtra + vatAmount)
+
+  // حساب پیش‌فرض همان قبلی است: فاکتور رسمی → حساب شرکت، غیررسمی → حساب مجتبی خاجی
+  const defaultDepositAccount = useMemo(() => {
+    if (!depositAccounts.length) return null
+    if (isOfficialInvoice) {
+      return (
+        depositAccounts.find((a) => (a.ownerName || "").includes("صنایع اخوان شیشه خواجوی")) ||
+        depositAccounts.find((a) => (a.name || "").includes("صنایع اخوان")) ||
+        depositAccounts[0]
+      )
+    }
+    return (
+      depositAccounts.find((a) => (a.name || "").trim() === "پارسیان مجتبی خاجی") ||
+      depositAccounts.find((a) => (a.ownerName || "").includes("مجتبی خاجی")) ||
+      depositAccounts[0]
+    )
+  }, [depositAccounts, isOfficialInvoice])
+  const selectedDepositAccount =
+    depositAccounts.find((a) => a.id === depositAccountId) || defaultDepositAccount
 
   const quantityMismatch = manualTotalQuantity !== "" && Number(manualTotalQuantity) !== calculatedTotalQuantity
   const meterageMismatch = manualTotalMeterage !== "" && Number(manualTotalMeterage) !== Number(calculatedTotalMeterage)
@@ -3085,7 +3135,29 @@ export default function NewOrderClient() {
           {/* اطلاعات واریز — انتهای محتوا؛ در چاپ چندصفحه‌ای همیشه آخر صفحه‌ی آخر می‌آید */}
           <div className="mt-8 print:mt-4 pt-4 border-t border-gray-200 text-sm text-gray-700 break-inside-avoid">
             <p className="font-bold mb-2 text-teal-800">اطلاعات واریز:</p>
-            {isOfficialInvoice ? (
+            {selectedDepositAccount ? (
+              <div className={`rounded-lg p-3 border leading-6 ${isOfficialInvoice ? "bg-teal-50/50 border-teal-100" : "bg-gray-50 border-gray-200"}`}>
+                {selectedDepositAccount.cardNumber && (
+                  <p>
+                    شماره کارت: <bdi dir="ltr">{formatCardDigits(selectedDepositAccount.cardNumber)}</bdi>
+                  </p>
+                )}
+                {selectedDepositAccount.accountNumber && (
+                  <p>
+                    شماره حساب: <bdi dir="ltr">{selectedDepositAccount.accountNumber}</bdi>
+                  </p>
+                )}
+                {selectedDepositAccount.iban && (
+                  <p>
+                    شماره شبا: <bdi dir="ltr">{selectedDepositAccount.iban}</bdi>
+                  </p>
+                )}
+                <p>به نام: {selectedDepositAccount.ownerName || selectedDepositAccount.name}</p>
+                {selectedDepositAccount.bankName && (
+                  <p className="text-xs text-gray-500 mt-1">بانک {selectedDepositAccount.bankName}</p>
+                )}
+              </div>
+            ) : isOfficialInvoice ? (
               <div className="bg-teal-50/50 rounded-lg p-3 border border-teal-100 leading-6">
                 <p>شماره کارت: 02100001936007</p>
                 <p>به نام: صنایع اخوان شیشه خواجوی</p>
@@ -5013,6 +5085,21 @@ export default function NewOrderClient() {
                         </div>
                       </div>
                       <div className="flex gap-2">
+                        {depositAccounts.length > 0 && (
+                          <select
+                            value={depositAccountId}
+                            onChange={(e) => setDepositAccountId(e.target.value)}
+                            title="حسابی که پایین پیش‌فاکتور چاپ می‌شود (پیش‌فرض: همان حساب قبلی)"
+                            className="rounded-lg bg-white/20 px-2 py-1.5 text-sm font-bold text-white focus:outline-none max-w-[220px]"
+                          >
+                            <option value="" className="text-black">حساب پیش‌فرض</option>
+                            {depositAccounts.map((a) => (
+                              <option key={a.id} value={a.id} className="text-black">
+                                {a.name}{a.bankName ? ` — ${a.bankName}` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         <select
                           value={printMode}
                           onChange={(e) => changePrintMode(e.target.value as PrintMode)}
