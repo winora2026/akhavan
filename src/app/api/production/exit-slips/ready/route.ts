@@ -36,6 +36,17 @@ function isClosed(status: string) {
   return status === "تکمیل شده" || status === "انجام در ایستگاه دیگر"
 }
 
+/** تراش ۱ و تراش ۲ موازی‌اند؛ تکمیل یکی یعنی هر دو (برای داده‌های قدیمی که دومی استمپ نشده) */
+function isBevelPair(name: string) {
+  const c = norm(name).replace(/\s+/g, "")
+  return c.startsWith("تراش") && !c.includes("الگویی")
+}
+
+/** ایستگاهی که خدمتش از فاکتور حذف شده با شماره‌ترتیب ۹۰۰۰+ نگه داشته می‌شود؛ جزو مسیر فعال نیست */
+function isArchived(sequence?: number | null) {
+  return (sequence ?? 0) >= 9000
+}
+
 /** پیدا کردن OrderItem — اول با id، بعد با نام کالا */
 function resolveSalesItem(
   salesOrder: any,
@@ -188,8 +199,28 @@ export async function GET(req: Request) {
         !!loadingRow && (loadingRow.status === "در حال انجام" || loadingDone)
 
       const stage: Stage = inLoading ? "loading" : readyDone ? "ready" : "pending"
-      const pendingStation =
-        item.stations.find((s) => !isClosed(s.status))?.station?.name || null
+
+      // ایستگاهِ واقعیِ در انتظار: اولین خدمتی که هنوز رد نشده است، نه ایستگاه بعدیِ مسیر.
+      // انبار آماده تحویل و بارگیری ایستگاه فیزیکی نیستند و در نام‌گذاری «در انتظار» نمی‌آیند.
+      const isRowClosed = (s: (typeof item.stations)[number]) =>
+        isClosed(s.status) ||
+        (isBevelPair(s.station.name) &&
+          item.stations.some(
+            (o) =>
+              o.id !== s.id &&
+              isBevelPair(o.station.name) &&
+              isClosed(o.status)
+          ))
+      const blockers = item.stations
+        .filter(
+          (s) =>
+            !isReadyWh(s.station.name) &&
+            !isLoading(s.station.name) &&
+            !isArchived(s.sequence) &&
+            !isRowClosed(s)
+        )
+        .sort((a, b) => a.sequence - b.sequence)
+      const pendingStation = blockers[0]?.station?.name || null
       const statusText =
         stage === "loading"
           ? "در بارگیری"
@@ -197,7 +228,9 @@ export async function GET(req: Request) {
             ? "آماده خروج"
             : pendingStation
               ? `در انتظار ${pendingStation}`
-              : "در حال تولید"
+              : item.stations.length > 0
+                ? "آماده انتقال به بارگیری"
+                : "در حال تولید"
       const readyCompletedAt = readyDone ? readyRow?.completedAt ?? null : null
 
       if (sinceTime && !isNaN(sinceTime) && stage !== "pending") {
