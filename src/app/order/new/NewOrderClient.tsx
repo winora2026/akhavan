@@ -47,6 +47,8 @@ type MapImage = {
   name: string
   url: string
   type: "image" | "pdf"
+  // چرخش نمایش تصویر (درجه، مضرب ۹۰) — همراه mapImages ذخیره می‌شود
+  rotation?: number
 }
 
 const serviceUnits = ["مترمربع", "مترطول", "عددی", "درصد", "محیط", "ابعاد دایره", "چند طول چند عرض"]
@@ -196,6 +198,38 @@ const normalizeText = (value: string) => {
 // آیا این خدمت «اجرت سکوریت» است؟ (برای باز شدن پاپ‌آپ انتخاب آرم استاندارد)
 // اگر نام خدمت در فایل seed شما متفاوت است، همین شرط را با نام/کد دقیق عوض کنید.
 const isSecurityWage = (title: string) => normalizeText(title).includes("اجرت سکوریت")
+
+// کلمات بی‌اثر در جستجوی خدمات؛ با حذف آن‌ها جستجوی «چند طول و چند عرض» هم
+// خدمات طول/عرض را پیدا می‌کند (چون در نام خدمت «چند» و «و» وجود ندارد)
+const SERVICE_SEARCH_STOPWORDS = new Set(["و", "با", "چند", "از", "به", "در", "های", "ها"])
+
+// تبدیل عددِ فارسی/واژه‌ای به رقم — برای تشخیص خودکار «دو طول و یک عرض» از نام خدمت
+const PERSIAN_NUMBER_WORDS: Record<string, number> = {
+  یک: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6, هفت: 7, هشت: 8, نه: 9, ده: 10,
+}
+const parseCountToken = (token: string) => {
+  const t = normalizeText(token)
+  if (!t) return null
+  if (/^\d+$/.test(t)) return parseInt(t, 10)
+  return PERSIAN_NUMBER_WORDS[t] ?? null
+}
+
+// از نام خدمت، تعداد طول/عرض را درمی‌آورد. مثال:
+//   «دو طول +یک عرض cnc» → { length: 2, width: 1 }
+//   «یک طول و دو عرض»     → { length: 1, width: 2 }
+//   «دو طول تراش»         → { length: 2, width: 0 }
+// اگر نام هیچ اشاره‌ای به طول/عرض نداشته باشد null برمی‌گرداند.
+const parseServiceDimensions = (name: string) => {
+  const n = normalizeText(name)
+  const countPattern = "(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|\\d+)"
+  const lengthMatch = new RegExp(`${countPattern}\\s*طول`).exec(n)
+  const widthMatch = new RegExp(`${countPattern}\\s*عرض`).exec(n)
+  if (!lengthMatch && !widthMatch) return null
+  const length = lengthMatch ? parseCountToken(lengthMatch[1]) : 0
+  const width = widthMatch ? parseCountToken(widthMatch[1]) : 0
+  if (length == null && width == null) return null
+  return { length: length ?? 0, width: width ?? 0 }
+}
 
 // عدد را به حروف فارسی تبدیل می‌کند (برای نمایش «مبلغ به حروف» در پیش‌فاکتور)
 const persianOnes = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"]
@@ -461,8 +495,6 @@ export default function NewOrderClient() {
   const [selectedCustomerCode, setSelectedCustomerCode] = useState("")
   // شماره تماس مشتری (برای نمایش روی پیش‌فاکتور)
   const [customerPhone, setCustomerPhone] = useState("")
-  // شماره سفارشِ پیش‌نمایش (قبل از ذخیره)؛ شماره‌ی قطعی هنگام ذخیره توسط سرور تعیین می‌شود
-  const [previewOrderNumber, setPreviewOrderNumber] = useState("")
   const [printMode, setPrintMode] = useState<PrintMode>("a4")
   // حساب واریزیِ انتخابی برای پایین پیش‌فاکتور ("" = همان پیش‌فرض قبلی). فقط برای همین
   // پیش‌نمایش/چاپ است و ذخیره نمی‌شود؛ پیش‌فرض برای همه همان حساب قبلی می‌ماند.
@@ -578,8 +610,10 @@ export default function NewOrderClient() {
   const [debouncedBulkQuery, setDebouncedBulkQuery] = useState("")
   const bulkPriceRef = useRef<HTMLInputElement>(null)
   const [mapImages, setMapImages] = useState<MapImage[]>([])
-  const [previewFile, setPreviewFile] = useState<{ url: string; type: "image" | "pdf" } | null>(null)
+  const [previewFile, setPreviewFile] = useState<{ url: string; type: "image" | "pdf"; rotation?: number } | null>(null)
   const [showServices, setShowServices] = useState(false)
+  // در موبایل، نمایش/عدم‌نمایش ستون نقشه داخل پنجره‌ی خدمات (در دسکتاپ همیشه نمایش داده می‌شود)
+  const [showServiceMap, setShowServiceMap] = useState(false)
   const [currentItemId, setCurrentItemId] = useState<number | null>(null)
   const [tempServices, setTempServices] = useState<ServiceItem[]>([])
   const [svcTitle, setSvcTitle] = useState("")
@@ -596,6 +630,7 @@ export default function NewOrderClient() {
   // پاپ‌آپ انتخاب «با/بدون آرم استاندارد» هنگام ثبت «اجرت سکوریت»
   const [showLogoModal, setShowLogoModal] = useState(false)
   const [showInvoice, setShowInvoice] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [invoiceMode, setInvoiceMode] = useState<"detailed" | "summary" | "breakdown">("detailed")
   const [isOfficialInvoice, setIsOfficialInvoice] = useState(false)
   const [hasDiscount, setHasDiscount] = useState(false)
@@ -620,8 +655,8 @@ export default function NewOrderClient() {
   const [customDescriptions, setCustomDescriptions] = useState<string[]>([])
   const [addingDescription, setAddingDescription] = useState(false)
 
-  // مودال «کپی انتخابی» خدمات/توضیحات به قطعات دیگر
-  const [copyModal, setCopyModal] = useState<{ type: "services" | "description"; sourceId: number } | null>(null)
+  // مودال «کپی انتخابی» خدمات/توضیحات/کد نصب به قطعات دیگر
+  const [copyModal, setCopyModal] = useState<{ type: "services" | "description" | "installCode"; sourceId: number } | null>(null)
   const [copyTargetIds, setCopyTargetIds] = useState<number[]>([])
 
   // رفرنس‌های بخش «اطلاعات سفارش» برای جابجایی با اینتر
@@ -651,6 +686,34 @@ export default function NewOrderClient() {
 
   // ظرف اسکرول‌دار جدول اقلام (برای فریز شدن عناوین جدول و رفتن خودکار به ردیف تازه‌اضافه‌شده)
   const itemsScrollRef = useRef<HTMLDivElement>(null)
+  // نوار اسکرول افقیِ همگام در پایین صفحه (چون نوار خودِ جدول داخل کادر و نیمه‌ی صفحه است)
+  const bottomHScrollRef = useRef<HTMLDivElement>(null)
+  const [tableScrollW, setTableScrollW] = useState(0)
+  const [tableClientW, setTableClientW] = useState(0)
+  useEffect(() => {
+    const el = itemsScrollRef.current
+    if (!el) return
+    const update = () => {
+      setTableScrollW(el.scrollWidth)
+      setTableClientW(el.clientWidth)
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    const inner = el.querySelector("table")
+    if (inner) ro.observe(inner)
+    return () => ro.disconnect()
+  }, [items.length])
+  const syncBottomScrollFromTable = () => {
+    const el = itemsScrollRef.current
+    const bottom = bottomHScrollRef.current
+    if (el && bottom) bottom.scrollLeft = el.scrollLeft
+  }
+  const syncTableFromBottomScroll = () => {
+    const el = itemsScrollRef.current
+    const bottom = bottomHScrollRef.current
+    if (el && bottom) el.scrollLeft = bottom.scrollLeft
+  }
   const prevItemsLenRef = useRef(0)
   useEffect(() => {
     const el = itemsScrollRef.current
@@ -756,46 +819,6 @@ export default function NewOrderClient() {
       }
     })()
   }, [])
-
-  // ===== پیش‌نمایش شماره سفارش (قبل از ذخیره) =====
-  // با انتخاب/تغییر خط تولید، شماره‌ی بعدی در «اطلاعات سفارش» نشان داده می‌شود. اول از مسیر اختصاصی
-  // /api/orders/next-number (اگر در سرور ساخته شده باشد) خوانده می‌شود؛ وگرنه «بزرگ‌ترین شماره‌ی ثبت‌شده + ۱».
-  // شماره‌ی قطعی هنگام ذخیره توسط سرور تعیین می‌شود و جایگزین این پیش‌نمایش می‌شود.
-  useEffect(() => {
-    if (editId || embedPreview) return
-    let cancelled = false
-    ;(async () => {
-      let next = ""
-      try {
-        const r = await fetch(`/api/orders/next-number?productionLine=${encodeURIComponent(productionLine)}`)
-        if (r.ok) {
-          const d = await r.json()
-          const v = d?.nextOrderNumber ?? d?.orderNumber ?? d?.next
-          if (v != null && String(v).trim()) next = String(v)
-        }
-      } catch {}
-      if (!next) {
-        try {
-          const r = await fetch("/api/orders")
-          if (r.ok) {
-            const list = await r.json()
-            if (Array.isArray(list)) {
-              let max = 0
-              for (const o of list) {
-                const n = parseInt(String(o.orderNumber ?? "").replace(/[^\d]/g, ""), 10)
-                if (!isNaN(n) && n > max) max = n
-              }
-              if (max > 0) next = String(max + 1)
-            }
-          }
-        } catch {}
-      }
-      if (!cancelled) setPreviewOrderNumber(next)
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [productionLine, editId, embedPreview])
 
   // حالت چاپ انتخاب‌شده در مرورگر یادآوری می‌شود
   useEffect(() => {
@@ -1049,6 +1072,10 @@ export default function NewOrderClient() {
         if (order.salesRep) {
           setSalesRep(order.salesRep)
         }
+        // خط تولید در ستون جدا ذخیره نمی‌شود و داخل notes با قالب «خط تولید: ...» نگه داشته می‌شود؛
+        // بدون بازیابی همین مقدار، فرم ویرایش روی پیش‌فرض «دکوراتیو» می‌ماند و خط سفارش اشتباه می‌شود.
+        const savedLine = /خط تولید:\s*([^\n]+)/.exec(order.notes || "")
+        if (savedLine?.[1]?.trim()) setProductionLine(savedLine[1].trim())
 
         setOrderDate(new DateObject({ date: new Date(order.orderDate), calendar: persian, locale: persian_fa }))
         if (order.deliveryDate) {
@@ -1116,6 +1143,7 @@ export default function NewOrderClient() {
             name: img.name || `فایل ${idx + 1}`,
             url: img.url,
             type: img.type === "pdf" || String(img.url || "").toLowerCase().endsWith(".pdf") ? "pdf" : "image",
+            rotation: Number(img.rotation) || 0,
           }))
         )
 
@@ -1562,6 +1590,39 @@ export default function NewOrderClient() {
     document.body.style.userSelect = "none"
   }
 
+  /** تغییر عرض و ارتفاع هر کادر با کشیدن گوشه‌ی پایین-چپ */
+  const startCardWidthResize = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const card = e.currentTarget.parentElement as HTMLElement | null
+    if (!card) return
+    const wrap = card.parentElement
+    const startX = e.clientX
+    const startY = e.clientY
+    const startRect = card.getBoundingClientRect()
+    const startW = startRect.width
+    const startH = startRect.height
+    const maxW = wrap ? wrap.getBoundingClientRect().width : startW
+    const onMove = (ev: MouseEvent) => {
+      // صفحه RTL است؛ کشیدن به چپ عرض را بیشتر می‌کند
+      const nextW = Math.min(maxW, Math.max(260, startW + (startX - ev.clientX)))
+      card.style.width = `${Math.round(nextW)}px`
+      // کشیدن به پایین ارتفاع را بیشتر و به بالا کمتر می‌کند
+      const nextH = Math.max(120, startH + (ev.clientY - startY))
+      card.style.height = `${Math.round(nextH)}px`
+    }
+    const onUp = () => {
+      document.body.style.cursor = ""
+      document.body.style.userSelect = ""
+      window.removeEventListener("mousemove", onMove)
+      window.removeEventListener("mouseup", onUp)
+    }
+    document.body.style.cursor = "nesw-resize"
+    document.body.style.userSelect = "none"
+    window.addEventListener("mousemove", onMove)
+    window.addEventListener("mouseup", onUp)
+  }
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isResizingPanelsRef.current || !mainPanelsRef.current) return
@@ -1627,6 +1688,18 @@ export default function NewOrderClient() {
   // خودکار در «قیمت واحد» خدمت گذاشته می‌شود (در غیر این‌صورت خالی می‌ماند و دستی نوشته می‌شود)
   const pickService = (name: string) => {
     setSvcTitle(name)
+    // اگر نام خدمت به شکل «دو طول و یک عرض…» باشد، واحد خودکار روی «چند طول چند عرض»
+    // می‌رود و تعداد طول/عرض از همان نام پر می‌شود (بدون نیاز به ورود دستی)
+    const dims = parseServiceDimensions(name)
+    if (dims) {
+      setSvcUnit("چند طول چند عرض")
+      setSvcLengthCount(dims.length > 0 ? String(dims.length) : "")
+      setSvcWidthCount(dims.width > 0 ? String(dims.width) : "")
+    } else {
+      // خدمت بدون اشاره به طول/عرض: شمارنده‌ها به مقدار پیش‌فرض پنجره برگردند
+      setSvcLengthCount("1")
+      setSvcWidthCount("1")
+    }
     const svc = name ? servicesByName.get(name) : undefined
     const item = items.find((i) => i.id === currentItemId)
     const thickness = item ? getThicknessFromName(item.productName) : ""
@@ -1867,6 +1940,24 @@ export default function NewOrderClient() {
 
   const removeItem = (id: number) => setItems(items.filter((item) => item.id !== id))
 
+  // کپی کامل یک سطر (همه‌ی جزئیات: ابعاد، کد نصب، توضیحات، خدمات و استپ)
+  // بلافاصله بعد از همان ردیف اضافه می‌شود تا جای قلم مشخص باشد.
+  const duplicateItem = (id: number) => {
+    setItems((prev) => {
+      const idx = prev.findIndex((item) => item.id === id)
+      if (idx === -1) return prev
+      const src = prev[idx]
+      const copy: OrderItem = {
+        ...src,
+        id: Date.now() + Math.random(),
+        services: src.services.map((s) => ({ ...s, id: Date.now() + Math.random() })),
+      }
+      const next = [...prev]
+      next.splice(idx + 1, 0, copy)
+      return next
+    })
+  }
+
   const toggleItemFlag = (id: number) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, flagged: !item.flagged } : item)))
   }
@@ -1933,6 +2024,25 @@ export default function NewOrderClient() {
     setMapImages((prev) => prev.filter((i) => i.id !== id))
   }
 
+  const rotateMapImage = (id: number, delta: number) => {
+    setMapImages((prev) =>
+      prev.map((m) =>
+        m.id === id
+          ? { ...m, rotation: ((((m.rotation || 0) + delta) % 360) + 360) % 360 }
+          : m
+      )
+    )
+  }
+
+  /** چرخش در پیش‌نمایش تمام‌صفحه؛ همان چرخش روی تصویر نقشه‌ی همان فایل ذخیره می‌شود */
+  const rotatePreview = (delta: number) => {
+    const f = previewFile
+    if (!f) return
+    const m = mapImages.find((x) => x.url === f.url)
+    if (m) rotateMapImage(m.id, delta)
+    setPreviewFile({ ...f, rotation: ((((f.rotation || 0) + delta) % 360) + 360) % 360 })
+  }
+
   const openServices = (id: number) => {
     const item = items.find((i) => i.id === id)
     setCurrentItemId(id)
@@ -1949,6 +2059,7 @@ export default function NewOrderClient() {
     setServiceActiveIndex(0)
     setEditingServiceId(null)
     setShowLogoModal(false)
+    setShowServiceMap(false)
     setShowServices(true)
     setSvcDiameter("")
   }
@@ -2027,8 +2138,8 @@ export default function NewOrderClient() {
     setShowServices(false)
   }
 
-  // ===== کپی انتخابی خدمات/توضیحات به قطعات دیگر =====
-  const openCopyModal = (type: "services" | "description", sourceId: number) => {
+  // ===== کپی انتخابی خدمات/توضیحات/کد نصب به قطعات دیگر =====
+  const openCopyModal = (type: "services" | "description" | "installCode", sourceId: number) => {
     const source = items.find((i) => i.id === sourceId)
     setContextMenu(null)
     if (!source) return
@@ -2038,6 +2149,10 @@ export default function NewOrderClient() {
     }
     if (type === "description" && !source.description?.trim()) {
       alert("این قلم توضیحی ندارد")
+      return
+    }
+    if (type === "installCode" && !source.installCode?.trim()) {
+      alert("این قلم کد نصب ندارد")
       return
     }
     setCopyTargetIds([])
@@ -2059,6 +2174,10 @@ export default function NewOrderClient() {
     if (copyModal.type === "description") {
       setItems((prev) =>
         prev.map((item) => (copyTargetIds.includes(item.id) ? { ...item, description: source.description } : item))
+      )
+    } else if (copyModal.type === "installCode") {
+      setItems((prev) =>
+        prev.map((item) => (copyTargetIds.includes(item.id) ? { ...item, installCode: source.installCode } : item))
       )
     } else {
       setItems((prev) =>
@@ -2280,6 +2399,7 @@ export default function NewOrderClient() {
   }
 
   const handleSave = async () => {
+    if (saving) return
     if (!isOrderInfoComplete) {
       alert("لطفاً ابتدا تمام فیلدهای اطلاعات سفارش را تکمیل کنید")
       return
@@ -2288,6 +2408,7 @@ export default function NewOrderClient() {
       alert("حداقل یک قلم به سفارش اضافه کنید")
       return
     }
+    setSaving(true)
     try {
       const payload = {
         customerName,
@@ -2315,6 +2436,7 @@ export default function NewOrderClient() {
           url: m.url,
           name: m.name,
           type: m.type,
+          rotation: m.rotation || 0,
         })),
       }
 
@@ -2376,21 +2498,22 @@ export default function NewOrderClient() {
       } catch (err) {
         console.error(err)
       }
-      alert(
-        directInvoiceNumber
-          ? `فاکتور با شماره ${directInvoiceNumber} ثبت شد`
-          : editingOrderId
-            ? `سفارش با موفقیت ویرایش شد${
-                result.renumbered && result.order?.orderNumber
-                  ? ` — شماره سریال جدید (تغییر سری خط تولید): ${result.order.orderNumber}`
-                  : ""
-              }`
-            : `سفارش با شماره ${result.assignedOrderNumber || ""} با موفقیت ذخیره شد`
-      )
-      router.push(directInvoiceNumber ? "/invoices" : "/order")
+
+      if (directInvoiceNumber) {
+        alert(`فاکتور با شماره ${directInvoiceNumber} ثبت شد`)
+        router.push("/invoices")
+        return
+      }
+
+      // بعد از ذخیره از این صفحه خارج نمی‌شویم؛ پیش‌نمایش پیش‌فاکتور باز می‌شود تا
+      // کاربر همان‌جا پرینت/بررسی کند و در صورت تغییر تخفیف/رسمی/اضافات دوباره ذخیره کند.
+      if (!editingOrderId && result.order?.id) setEditingOrderId(result.order.id)
+      if (!embedPreview) setShowInvoice(true)
     } catch (error) {
       console.error(error)
       alert("خطا در ارتباط با سرور")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -2399,16 +2522,59 @@ export default function NewOrderClient() {
     const raw = serviceSearch.trim()
     if (!raw) return all
     const normalizedQuery = normalizeText(raw)
-    const tokens = normalizedQuery.split(/\s+/).filter(Boolean)
-    return all.filter((s) => tokens.every((t) => s.normalizedName.includes(t) || s.normalizedCode.includes(t)))
+    const tokens = normalizedQuery
+      .split(/\s+/)
+      .filter(Boolean)
+      .filter((t) => !SERVICE_SEARCH_STOPWORDS.has(t))
+    // اگر بعد از حذف کلمات بی‌اثر چیزی نماند (مثلاً فقط «و»)، به خود کوئری برمی‌گردیم
+    const effectiveTokens = tokens.length ? tokens : [normalizedQuery]
+
+    const scored: { service: (typeof all)[number]; score: number }[] = []
+    for (const s of all) {
+      let score = 0
+      let matchedAll = true
+      for (const t of effectiveTokens) {
+        const nameIdx = s.normalizedName.indexOf(t)
+        const codeIdx = s.normalizedCode.indexOf(t)
+        if (nameIdx === -1 && codeIdx === -1) {
+          matchedAll = false
+          break
+        }
+        // شروع نام/کد و شروع کلمه، امتیاز بیشتری می‌گیرد تا «د» اول «دیاموند» را بیاورد
+        if (nameIdx === 0) score += 100
+        else if (nameIdx > 0) {
+          score += Math.max(5, 40 - nameIdx)
+          if (/[\s+،,()\-]/.test(s.normalizedName[nameIdx - 1] || "")) score += 25
+        }
+        if (codeIdx === 0) score += 60
+        else if (codeIdx > 0) score += 10
+      }
+      if (!matchedAll) continue
+      if (s.normalizedName.includes(normalizedQuery)) score += 20
+      if (s.normalizedName.startsWith(normalizedQuery)) score += 40
+      scored.push({ service: s, score })
+    }
+
+    scored.sort((a, b) => b.score - a.score)
+    return scored.slice(0, 80).map((x) => x.service)
   }, [serviceSearch])
 
   const currentItem = items.find((i) => i.id === currentItemId)
   const currentDescItem = items.find((i) => i.id === currentDescItemId)
 
   // قلم مبدأ و قطعات مقصد برای مودال کپی انتخابی
+  // برای جلوگیری از کپی اشتباهی روی همه‌ی قطعات، مقصدهایی که از قبل خدمات/توضیحات دارند
+  // در لیست نشان داده نمی‌شوند (فقط قطعات خالی به‌عنوان مقصد باقی می‌مانند).
   const copySource = items.find((i) => i.id === copyModal?.sourceId)
-  const copyTargets = items.filter((i) => i.id !== copyModal?.sourceId)
+  const copyTargets = useMemo(() => {
+    if (!copyModal) return []
+    return items.filter((i) => {
+      if (i.id === copyModal.sourceId) return false
+      if (copyModal.type === "services") return i.services.length === 0
+      if (copyModal.type === "description") return !i.description?.trim()
+      return true
+    })
+  }, [items, copyModal])
 
   // محتوای پیش‌فاکتور به‌صورت یک تابع جدا تعریف شده تا بتوان
   // هم داخل مودالِ روی صفحه و هم در بلوکِ مخصوص چاپ (خارج از هر گونه
@@ -3217,12 +3383,12 @@ export default function NewOrderClient() {
             <div className="flex gap-3">
               <button
                 onClick={handleSave}
-                disabled={!isOrderInfoComplete || items.length === 0}
+                disabled={saving || !isOrderInfoComplete || items.length === 0}
                 className={`rounded-xl px-8 py-3.5 text-xl font-bold text-white shadow-md transition ${
-                  isOrderInfoComplete && items.length > 0 ? "bg-teal-500 hover:bg-teal-600" : "bg-gray-400 cursor-not-allowed"
+                  !saving && isOrderInfoComplete && items.length > 0 ? "bg-teal-500 hover:bg-teal-600" : "bg-gray-400 cursor-not-allowed"
                 }`}
               >
-                ذخیره
+                {saving ? "در حال ذخیره..." : "ذخیره"}
               </button>
               <button
                 onClick={() => {
@@ -3273,6 +3439,13 @@ export default function NewOrderClient() {
             >
               {/* اطلاعات سفارش — relative z-50 تا دراپ‌داون مشتری روی کارت‌های بعدی بیفتد */}
               <div className="relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
+                <div
+                  onMouseDown={startCardWidthResize}
+                  title="برای تغییر عرض و ارتفاع این کادر بکشید"
+                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-nesw-resize items-end justify-start select-none"
+                >
+                  <span className="text-[11px] leading-none text-teal-700/60">◢</span>
+                </div>
                 <h2 className="mb-2 text-lg font-bold text-blue-950">اطلاعات سفارش</h2>
 
                 {/* ردیف ۱: نام مشتری (بزرگ‌تر) + شماره سفارش + شماره سفارش مشتری + گروه مشتری (کوچک‌تر) */}
@@ -3357,16 +3530,10 @@ export default function NewOrderClient() {
                   </div>
 
                   <div className="md:col-span-1">
-                    <label className={labelCompactClass}>
-                      شماره سفارش
-                      {orderNumber === "—" && previewOrderNumber && (
-                        <span className="mr-1 text-[10px] font-semibold text-amber-600">(پیش‌نمایش)</span>
-                      )}
-                    </label>
+                    <label className={labelCompactClass}>شماره سفارش</label>
                     <input
                       type="text"
-                      value={orderNumber !== "—" ? orderNumber : previewOrderNumber || "—"}
-                      title={orderNumber === "—" && previewOrderNumber ? "شماره‌ی قطعی هنگام ذخیره تعیین می‌شود" : undefined}
+                      value={orderNumber}
                       readOnly
                       className="w-full rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800"
                     />
@@ -3602,6 +3769,13 @@ export default function NewOrderClient() {
 
               {/* افزودن / ویرایش قلم — relative z-40 تا دراپ‌داون کالا روی جدول اقلام بیفتد */}
               <div className="relative z-40 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-5 shadow-lg border border-teal-500/20">
+                <div
+                  onMouseDown={startCardWidthResize}
+                  title="برای تغییر عرض و ارتفاع این کادر بکشید"
+                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-nesw-resize items-end justify-start select-none"
+                >
+                  <span className="text-[11px] leading-none text-teal-700/60">◢</span>
+                </div>
                 <h2 className="mb-3 text-xl font-bold text-blue-950">
                   {editingItemId ? "ویرایش کالا" : "افزودن کالا جدید"}
                 </h2>
@@ -3690,7 +3864,6 @@ export default function NewOrderClient() {
                     <label className={labelCompactClass}>واحد</label>
                     <select ref={unitRef} value={newUnit} onChange={(e) => setNewUnit(e.target.value)} onKeyDown={(e) => handleEnter(e, lengthRef)} className={inputCompactClass}>
                       <option value="مترمربع">مترمربع</option>
-                      <option value="مترطول">مترطول</option>
                       <option value="عددی">عددی</option>
                     </select>
                   </div>
@@ -3808,6 +3981,13 @@ export default function NewOrderClient() {
                   کانتینر خودش اسکرول عمودی دارد (max-h) تا عناوین جدول (thead sticky) بالای آن فریز بمانند. */}
               {items.length > 0 && (
                 <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
+                  <div
+                    onMouseDown={startCardWidthResize}
+                    title="برای تغییر عرض و ارتفاع این کادر بکشید"
+                    className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-nesw-resize items-end justify-start select-none"
+                  >
+                    <span className="text-[11px] leading-none text-teal-700/60">◢</span>
+                  </div>
                   <p className="text-xs text-blue-700 mb-2">
                     برای انتخاب ردیف یک‌بار و برای ویرایش آن <strong>دوبار</strong> روی ردیف کلیک کنید. با ردیف انتخاب‌شده، کلید
                     <strong> F3 </strong> پنجره‌ی خدمات و کلید <strong> F4 </strong> پنجره‌ی توضیحات را باز می‌کند.
@@ -3845,7 +4025,9 @@ export default function NewOrderClient() {
                       ✎ ویرایش گروهی ({validSelectedIds.length})
                     </button>
                   </div>
-                  <div ref={itemsScrollRef} className="overflow-auto max-h-[56vh]">
+                  {/* نوار افقیِ جدول عمداً پنهان است تا فقط نوار افقیِ پایین صفحه دیده شود؛
+                      اسکرول افقی همچنان از همان نوار پایین (و با تنظیم scrollLeft) انجام می‌شود. */}
+                  <div ref={itemsScrollRef} onScroll={syncBottomScrollFromTable} className="overflow-y-auto overflow-x-hidden max-h-[56vh]">
                   <table className="w-full text-sm text-blue-900 border-collapse">
                     <thead className="sticky top-0 z-20 bg-teal-600">
                       <tr className="border-b border-teal-500/30 bg-teal-600 text-white text-center">
@@ -3939,7 +4121,20 @@ export default function NewOrderClient() {
                             )}
                             <bdi>{item.productName}</bdi>
                           </td>
-                          <td className="p-2.5 text-center border border-teal-100 truncate" title={item.installCode}>{item.installCode || "—"}</td>
+                          <td className="p-2.5 text-center border border-teal-100" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-center gap-1">
+                              <span className="truncate" title={item.installCode}>{item.installCode || "—"}</span>
+                              {item.installCode && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); openCopyModal("installCode", item.id) }}
+                                  title="کپی کد نصب به قطعات دیگر"
+                                  className="shrink-0 rounded-md bg-teal-500/15 hover:bg-teal-500/30 px-1.5 py-1 text-xs font-bold text-teal-800"
+                                >
+                                  ⧉
+                                </button>
+                              )}
+                            </div>
+                          </td>
                           <td className="p-2.5 text-center border border-teal-100">{item.length}</td>
                           <td className="p-2.5 text-center border border-teal-100">{item.width}</td>
                           <td className="p-2.5 text-center font-bold border border-teal-100">{item.quantity}</td>
@@ -4001,6 +4196,13 @@ export default function NewOrderClient() {
                                 }`}
                               >
                                 استپ
+                              </button>
+                              <button
+                                onClick={(e) => { e.stopPropagation(); duplicateItem(item.id) }}
+                                title="کپی کامل این سطر"
+                                className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-2 py-1 text-xs font-bold text-teal-800"
+                              >
+                                کپی
                               </button>
                               <button
                                 onClick={(e) => { e.stopPropagation(); removeItem(item.id) }}
@@ -4099,7 +4301,8 @@ export default function NewOrderClient() {
                               src={img.url}
                               alt={img.name}
                               className="w-full h-auto object-contain cursor-pointer"
-                              onClick={() => setPreviewFile({ url: img.url, type: "image" })}
+                              style={{ transform: `rotate(${img.rotation || 0}deg)` }}
+                              onClick={() => setPreviewFile({ url: img.url, type: "image", rotation: img.rotation || 0 })}
                             />
                           )}
                           <div className="flex items-center justify-between px-3 py-2 bg-teal-50/60 border-t border-teal-100 gap-2">
@@ -4117,6 +4320,27 @@ export default function NewOrderClient() {
                                 >
                                   تمام‌صفحه
                                 </button>
+                              )}
+                              {img.type !== "pdf" && (
+                                <>
+                                  <button
+                                    onClick={() => rotateMapImage(img.id, 90)}
+                                    title="چرخش ۹۰ درجه"
+                                    className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-2.5 py-1 text-sm font-bold text-teal-800"
+                                  >
+                                    ↻
+                                  </button>
+                                  <button
+                                    onClick={() => rotateMapImage(img.id, -90)}
+                                    title="چرخش ۹۰ درجه در جهت مخالف"
+                                    className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-2.5 py-1 text-sm font-bold text-teal-800"
+                                  >
+                                    ↺
+                                  </button>
+                                  {!!(img.rotation && img.rotation % 360 !== 0) && (
+                                    <span className="text-[11px] font-bold text-teal-700">{img.rotation}°</span>
+                                  )}
+                                </>
                               )}
                             </div>
                             <span className="text-xs font-bold text-teal-800 truncate max-w-[50%]">{img.name}</span>
@@ -4146,6 +4370,12 @@ export default function NewOrderClient() {
                   کپی توضیحات به قطعات دیگر
                 </button>
                 <button
+                  onClick={() => openCopyModal("installCode", contextMenu.itemId)}
+                  className="w-full text-right px-4 py-3 text-base font-bold text-blue-900 hover:bg-yellow-100 border-t border-teal-100"
+                >
+                  کپی کد نصب به قطعات دیگر
+                </button>
+                <button
                   onClick={() => setContextMenu(null)}
                   className="w-full text-right px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-t border-gray-100"
                 >
@@ -4157,6 +4387,18 @@ export default function NewOrderClient() {
             {/* نوار پایین */}
             {items.length > 0 && (
               <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-teal-500/30 shadow-lg">
+                {items.length > 0 && tableScrollW > tableClientW + 4 && (
+                  <div className="max-w-[1920px] mx-auto px-5 pt-1.5">
+                    <div
+                      ref={bottomHScrollRef}
+                      onScroll={syncTableFromBottomScroll}
+                      className="w-full overflow-x-auto"
+                      title="اسکرول افقی جدول اقلام"
+                    >
+                      <div style={{ width: tableScrollW, height: 1 }} />
+                    </div>
+                  </div>
+                )}
                 <div className="max-w-[1920px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-y-2">
                   <div className="text-sm md:text-base font-bold text-blue-900 flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span>تعداد کل: <span className="text-teal-700">{calculatedTotalQuantity}</span></span>
@@ -4219,7 +4461,31 @@ export default function NewOrderClient() {
                     onClick={(e) => e.stopPropagation()}
                   />
                 ) : (
-                  <img src={previewFile.url} alt="پیش‌نمایش" className="max-h-[95vh] max-w-[95vw] object-contain" onClick={(e) => e.stopPropagation()} />
+                  <img
+                    src={previewFile.url}
+                    alt="پیش‌نمایش"
+                    className="max-h-[95vh] max-w-[95vw] object-contain"
+                    style={{ transform: `rotate(${previewFile.rotation || 0}deg)` }}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                )}
+                {previewFile.type === "image" && (
+                  <div className="absolute top-5 right-5 flex gap-2" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => rotatePreview(90)}
+                      title="چرخش ۹۰ درجه"
+                      className="rounded-lg bg-white/20 px-4 py-2 text-xl font-bold text-white hover:bg-white/30"
+                    >
+                      ↻
+                    </button>
+                    <button
+                      onClick={() => rotatePreview(-90)}
+                      title="چرخش ۹۰ درجه در جهت مخالف"
+                      className="rounded-lg bg-white/20 px-4 py-2 text-xl font-bold text-white hover:bg-white/30"
+                    >
+                      ↺
+                    </button>
+                  </div>
                 )}
                 <button onClick={() => setPreviewFile(null)} className="absolute top-5 left-5 rounded-full bg-white/20 text-white text-2xl w-12 h-12 flex items-center justify-center">✕</button>
               </div>
@@ -4482,7 +4748,6 @@ export default function NewOrderClient() {
                         <select value={bulkUnit} onChange={(e) => setBulkUnit(e.target.value)} className={inputClass}>
                           <option value="">بدون تغییر</option>
                           <option value="مترمربع">مترمربع</option>
-                          <option value="مترطول">مترطول</option>
                           <option value="عددی">عددی</option>
                         </select>
                       </div>
@@ -4520,12 +4785,18 @@ export default function NewOrderClient() {
               <div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
                 <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl p-6">
                   <h3 className="text-xl font-bold text-blue-950 mb-2">
-                    {copyModal.type === "services" ? "کپی سختی کار به قطعات دیگر" : "کپی توضیحات به قطعات دیگر"}
+                    {copyModal.type === "services"
+                      ? "کپی سختی کار به قطعات دیگر"
+                      : copyModal.type === "description"
+                        ? "کپی توضیحات به قطعات دیگر"
+                        : "کپی کد نصب به قطعات دیگر"}
                   </h3>
                   <p className="text-sm text-blue-700 mb-3">
                     {copyModal.type === "services"
-                      ? "خدمات قبلیِ قطعات انتخاب‌شده با خدمات این قلم جایگزین می‌شود."
-                      : "توضیحات قبلیِ قطعات انتخاب‌شده با توضیحات این قلم جایگزین می‌شود."}
+                      ? "خدمات این قلم روی قطعات انتخاب‌شده کپی می‌شود. قطعاتی که از قبل خدمات دارند در لیست نمایش داده نمی‌شوند."
+                      : copyModal.type === "description"
+                        ? "توضیحات این قلم روی قطعات انتخاب‌شده کپی می‌شود. قطعاتی که از قبل توضیحات دارند در لیست نمایش داده نمی‌شوند."
+                        : "کد نصب این قلم روی قطعات انتخاب‌شده قرار می‌گیرد."}
                   </p>
 
                   <div className="mb-3 rounded-xl bg-teal-50 border border-teal-200 px-4 py-2.5 text-sm">
@@ -4546,7 +4817,11 @@ export default function NewOrderClient() {
                     <button
                       type="button"
                       onClick={() =>
-                        setCopyTargetIds(copyTargets.filter((t) => t.productName === copySource.productName).map((t) => t.id))
+                        setCopyTargetIds(
+                          copyTargets
+                            .filter((t) => normalizeText(t.productName) === normalizeText(copySource.productName))
+                            .map((t) => t.id)
+                        )
                       }
                       className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-3 py-1.5 text-xs font-bold text-teal-800"
                     >
@@ -4567,7 +4842,12 @@ export default function NewOrderClient() {
                     ) : (
                       copyTargets.map((t) => {
                         const checked = copyTargetIds.includes(t.id)
-                        const hasExisting = copyModal.type === "services" ? t.services.length > 0 : !!t.description?.trim()
+                        const hasExisting =
+                          copyModal.type === "services"
+                            ? t.services.length > 0
+                            : copyModal.type === "description"
+                              ? !!t.description?.trim()
+                              : !!t.installCode?.trim()
                         return (
                           <label
                             key={t.id}
@@ -4590,7 +4870,7 @@ export default function NewOrderClient() {
                             <span className="text-xs text-gray-600">{t.length} × {t.width}</span>
                             {hasExisting && (
                               <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">
-                                {copyModal.type === "services" ? "دارای خدمات" : "دارای توضیحات"}
+                                {copyModal.type === "services" ? "دارای خدمات" : copyModal.type === "description" ? "دارای توضیحات" : "دارای کد نصب"}
                               </span>
                             )}
                           </label>
@@ -4622,9 +4902,20 @@ export default function NewOrderClient() {
 
             {/* مودال خدمات کامل */}
             {showServices && (
-              <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-                <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-                  <h3 className="mb-4 text-2xl font-bold text-blue-950">خدمات (سختی کار)</h3>
+              <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/40 p-2 md:p-4">
+                <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl lg:flex-row">
+                  {/* ستون فرم خدمات */}
+                  <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <h3 className="text-2xl font-bold text-blue-950">خدمات (سختی کار)</h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowServiceMap((v) => !v)}
+                      className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-3 py-1.5 text-sm font-bold text-teal-800 lg:hidden"
+                    >
+                      {showServiceMap ? "بستن نقشه" : "نمایش نقشه"}
+                    </button>
+                  </div>
 
                   {currentItem && (
                     <div className="mb-4 rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-base">
@@ -4996,6 +5287,43 @@ export default function NewOrderClient() {
                       تأیید و اعمال
                     </button>
                   </div>
+                  </div>
+
+                  {/* ستون نقشه — تا هنگام انتخاب خدمات، نقشه جلوی چشم باشد */}
+                  <div
+                    className={`${showServiceMap ? "block" : "hidden"} max-h-[45vh] min-h-0 w-full shrink-0 overflow-y-auto border-t border-teal-100 bg-teal-50/50 p-3 lg:block lg:max-h-none lg:w-[360px] lg:border-t-0 lg:border-r`}
+                  >
+                    <h4 className="mb-2 text-base font-bold text-blue-950">تصویر نقشه</h4>
+                    {mapImages.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-teal-300 bg-white/60 p-4 text-center text-sm text-blue-700">
+                        هنوز تصویری برای این سفارش آپلود نشده است.
+                      </p>
+                    ) : (
+                      <div className="flex flex-col gap-3">
+                        {mapImages.map((img) => (
+                          <div key={`svc-map-${img.id}`} className="overflow-hidden rounded-lg border border-teal-200 bg-white">
+                            {img.type === "pdf" ? (
+                              <iframe
+                                src={img.url}
+                                title={img.name}
+                                className="h-[240px] w-full cursor-pointer"
+                                onClick={() => setPreviewFile({ url: img.url, type: "pdf" })}
+                              />
+                            ) : (
+                              <img
+                                src={img.url}
+                                alt={img.name}
+                                className="h-auto w-full cursor-pointer object-contain"
+                                style={{ transform: `rotate(${img.rotation || 0}deg)` }}
+                                onClick={() => setPreviewFile({ url: img.url, type: "image", rotation: img.rotation || 0 })}
+                              />
+                            )}
+                            <p className="truncate bg-teal-50/70 px-2 py-1 text-xs font-bold text-teal-800">{img.name}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -5110,6 +5438,18 @@ export default function NewOrderClient() {
                           <option value="a4safe" className="text-black">A4 با حاشیه‌ی امن</option>
                           <option value="a5" className="text-black">A5 (کم‌قلم)</option>
                         </select>
+                        {!embedPreview && (
+                          <button
+                            onClick={handleSave}
+                            disabled={saving}
+                            title="ذخیره‌ی تغییرات (تخفیف، فاکتور رسمی و اضافات) بدون بستن پیش‌نمایش"
+                            className={`rounded-lg px-3 py-1.5 text-sm font-bold ${
+                              saving ? "bg-white/10 text-white/60 cursor-not-allowed" : "bg-white text-teal-800 hover:bg-teal-50"
+                            }`}
+                          >
+                            {saving ? "در حال ذخیره..." : "ذخیره"}
+                          </button>
+                        )}
                         <button onClick={() => window.print()} className="rounded-lg bg-white/20 px-3 py-1.5 text-sm font-bold">
                           چاپ
                         </button>
@@ -5162,15 +5502,35 @@ export default function NewOrderClient() {
                             </button>
 
                             {discountMode === "percent" ? (
-                              <select
-                                value={discountPercent}
-                                onChange={(e) => setDiscountPercent(Number(e.target.value))}
-                                className="rounded-md px-2 py-1.5 text-xs font-bold text-teal-900 focus:outline-none min-w-[64px]"
-                              >
-                                {discountOptions.map((p) => (
-                                  <option key={p} value={p}>{p}٪</option>
-                                ))}
-                              </select>
+                              <div className="flex items-center gap-1">
+                                <select
+                                  value={discountPercent}
+                                  onChange={(e) => setDiscountPercent(Number(e.target.value))}
+                                  className="rounded-md px-2 py-1.5 text-xs font-bold text-teal-900 focus:outline-none min-w-[64px]"
+                                >
+                                  {!discountOptions.includes(discountPercent) && (
+                                    <option value={discountPercent}>{discountPercent}٪</option>
+                                  )}
+                                  {discountOptions.map((p) => (
+                                    <option key={p} value={p}>{p}٪</option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  step={1}
+                                  value={discountPercent}
+                                  onChange={(e) => {
+                                    const v = e.target.value
+                                    const n = v === "" ? 0 : Number(v)
+                                    setDiscountPercent(Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0)
+                                  }}
+                                  title="درصد دلخواه (۰ تا ۱۰۰)"
+                                  className="w-16 rounded-md px-1.5 py-1.5 text-xs font-bold text-teal-900 focus:outline-none"
+                                />
+                                <span className="text-xs font-bold">٪</span>
+                              </div>
                             ) : (
                               <input
                                 type="text"
