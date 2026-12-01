@@ -690,12 +690,14 @@ export default function NewOrderClient() {
   const bottomHScrollRef = useRef<HTMLDivElement>(null)
   const [tableScrollW, setTableScrollW] = useState(0)
   const [tableClientW, setTableClientW] = useState(0)
+  const [tableLeft, setTableLeft] = useState(0)
   useEffect(() => {
     const el = itemsScrollRef.current
     if (!el) return
     const update = () => {
       setTableScrollW(el.scrollWidth)
       setTableClientW(el.clientWidth)
+      setTableLeft(el.getBoundingClientRect().left)
     }
     update()
     const ro = new ResizeObserver(update)
@@ -4387,8 +4389,13 @@ export default function NewOrderClient() {
             {/* نوار پایین */}
             {items.length > 0 && (
               <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-teal-500/30 shadow-lg">
+                {/* عرض نوار پایین باید برابرِ قسمت قابل مشاهدهٔ جدول باشد،
+                    وگرنه چون نوار تمام عرض صفحه را میگیرد اسکرولش تقریباً دیده نمیشود. */}
                 {items.length > 0 && tableScrollW > tableClientW + 4 && (
-                  <div className="max-w-[1920px] mx-auto px-5 pt-1.5">
+                  <div
+                    className="pt-1.5"
+                    style={{ width: tableClientW, maxWidth: "100%", marginLeft: tableLeft }}
+                  >
                     <div
                       ref={bottomHScrollRef}
                       onScroll={syncTableFromBottomScroll}
