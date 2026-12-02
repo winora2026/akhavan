@@ -545,6 +545,7 @@ export default function StationQueuePage() {
   // قطعات انتخاب‌شده برای انتقال از داخل سفارش (id خودِ قلم تولید، نه ردیف ایستگاه)
   const [selectedReadyIds, setSelectedReadyIds] = useState<string[]>([])
   const [transferBusy, setTransferBusy] = useState(false)
+  const [returnBusy, setReturnBusy] = useState(false)
   const [showDriverModal, setShowDriverModal] = useState(false)
   const [savingExit, setSavingExit] = useState(false)
   const [currentSlip, setCurrentSlip] = useState<ExitSlip | null>(null)
@@ -1270,6 +1271,15 @@ export default function StationQueuePage() {
     [displayPendingItems]
   )
 
+  /** از میان انتخاب‌شده‌ها، فقط قطعاتی که واقعاً در بارگیری‌اند (برای برگشت از ایستگاه) */
+  const selectedLoadingIds = useMemo(
+    () =>
+      displayExitItems
+        .filter((i) => selectedExitIds.includes(i.productionItemId))
+        .map((i) => i.productionItemId),
+    [displayExitItems, selectedExitIds]
+  )
+
   const sendToLoading = async (ids: string[]): Promise<boolean> => {
     if (ids.length === 0) return false
     if (
@@ -1295,6 +1305,46 @@ export default function StationQueuePage() {
       return false
     } finally {
       setTransferBusy(false)
+    }
+  }
+
+  /** برگشت قطعات از ایستگاه بارگیری به انبار آماده تحویل */
+  const returnFromLoading = async (ids: string[]): Promise<boolean> => {
+    const loadedIds = displayExitItems
+      .filter((i) => ids.includes(i.productionItemId))
+      .map((i) => i.productionItemId)
+    if (loadedIds.length === 0) {
+      alert("قطعه‌ای در وضعیت بارگیری برای برگشت انتخاب نشده است")
+      return false
+    }
+    if (
+      !confirm(
+        `${loadedIds.length} قلم از ایستگاه بارگیری به انبار آماده تحویل برگردانده شود؟`
+      )
+    )
+      return false
+    try {
+      setReturnBusy(true)
+      const res = await fetch("/api/production/exit-slips/return-ready", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productionItemIds: loadedIds,
+          operatorName: operatorName || undefined,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا در برگشت")
+      alert(data.message || "برگشت انجام شد")
+      setSelectedExitIds((prev) => prev.filter((id) => !loadedIds.includes(id)))
+      await fetchExitReady(lockedCustomer || undefined)
+      await fetchExitHistory()
+      return true
+    } catch (e: any) {
+      alert(e.message || "خطا در برگشت")
+      return false
+    } finally {
+      setReturnBusy(false)
     }
   }
 
@@ -2392,7 +2442,9 @@ export default function StationQueuePage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <div className="leading-tight">
               <h1 className="text-lg font-bold text-blue-950">
-                کارتابل {selectedStationName}
+                {selectedStationId
+                  ? `کارتابل ${selectedStationName}`
+                  : "انتخاب ایستگاه"}
               </h1>
               <p className="text-[11px] text-blue-700">
                 {todayFa}
@@ -2470,25 +2522,44 @@ export default function StationQueuePage() {
                 روند کاری
               </Link>
               <Link
-                href="/"
+                href="/production/station-queue"
+                title="یک مرحله بازگشت؛ در صورت نبودن مرحله، انتخاب ایستگاه"
                 onClick={(e) => {
+                  // این دکمه هیچ‌وقت از کارتابل خارج نمی‌شود
+                  e.preventDefault()
                   // اگر سفارش/پنجره‌ای باز است، فقط یک مرحله برمی‌گردد
                   if (layerCountRef.current > 0) {
-                    e.preventDefault()
                     closeTopRef.current()
                     return
                   }
                   // در کارتابل بارگیری داخل خود کارتابل بماند (مشتری/سابقه انتخاب‌شده بسته شود)
                   if (isLoadingStation) {
-                    e.preventDefault()
                     if (exitFilter === "pending" && lockedCustomer) {
                       void unlockCustomer()
                       return
                     }
                     if (exitFilter === "done" && doneCustomer) {
                       setDoneCustomer(null)
+                      return
                     }
                   }
+                  // مرحله‌ای نمانده: به انتخاب ایستگاه برگرد (بدون خروج از صفحه)
+                  setStationLocked(false)
+                  setStationLockSource(null)
+                  setLockedCustomer(null)
+                  setDoneCustomer(null)
+                  setSelectedStationId("")
+                  setMainTab("queue")
+                  try {
+                    const url = new URL(window.location.href)
+                    url.searchParams.delete("station")
+                    const qs = url.searchParams.toString()
+                    window.history.replaceState(
+                      null,
+                      "",
+                      `${url.pathname}${qs ? `?${qs}` : ""}${url.hash}`
+                    )
+                  } catch {}
                 }}
                 className="rounded-lg border border-teal-500/40 bg-white px-3 py-1.5 text-sm shadow-sm font-bold text-blue-900"
               >
@@ -2526,6 +2597,7 @@ export default function StationQueuePage() {
                       }}
                       className="w-full rounded-xl border border-teal-500/30 bg-white px-3 py-1.5 text-sm font-semibold"
                     >
+                      <option value="">— انتخاب ایستگاه —</option>
                       {stations.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -3330,8 +3402,23 @@ export default function StationQueuePage() {
                     >
                       صدور برگه ({selectedExitIds.length})
                     </button>
+                    <button
+                      type="button"
+                      disabled={selectedLoadingIds.length === 0 || returnBusy}
+                      onClick={() => void returnFromLoading(selectedLoadingIds)}
+                      className="rounded-xl border border-amber-500 bg-amber-50 text-amber-900 px-4 py-2 font-bold disabled:opacity-50"
+                      title="برگشت قطعات انتخاب‌شده از ایستگاه بارگیری به انبار آماده تحویل"
+                    >
+                      برگشت به آماده تحویل ({selectedLoadingIds.length})
+                    </button>
                   </div>
                 </div>
+                <p className="mb-2 text-xs text-blue-700">
+                  قطعات «در بارگیری» را تیک بزنید تا بتوانید برگهٔ خروج صادر
+                  کنید یا با «برگشت به آماده تحویل» به انبار آماده تحویل
+                  برگردانید. دکمهٔ «برگشت» روی هر ردیف هم فقط همان قطعه را
+                  برمی‌گرداند.
+                </p>
                 {exitLoading ? (
                   <p className="text-center py-8 font-bold">...</p>
                 ) : (
@@ -3366,6 +3453,7 @@ export default function StationQueuePage() {
                         <th className="p-2">متراژ</th>
                         <th className="p-2">کد نصب</th>
                         <th className="p-2">وضعیت</th>
+                        <th className="p-2">عملیات</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3383,6 +3471,7 @@ export default function StationQueuePage() {
                               <input
                                 type="checkbox"
                                 disabled={notReady}
+                                title="انتخاب برای صدور برگه یا برگشت به آماده تحویل"
                                 checked={selectedExitIds.includes(
                                   it.productionItemId
                                 )}
@@ -3432,6 +3521,21 @@ export default function StationQueuePage() {
                                 ? "در آماده تحویل — هنوز به بارگیری منتقل نشده"
                                 : it.statusText ||
                                   (notReady ? "در حال تولید" : "آماده خروج")}
+                            </td>
+                            <td className="p-2 text-center">
+                              {it.stage === "loading" && (
+                                <button
+                                  type="button"
+                                  disabled={returnBusy}
+                                  onClick={() =>
+                                    void returnFromLoading([it.productionItemId])
+                                  }
+                                  className="rounded-lg border border-amber-500 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                                  title="برگشت این قطعه از بارگیری به انبار آماده تحویل"
+                                >
+                                  برگشت
+                                </button>
+                              )}
                             </td>
                           </tr>
                         )
