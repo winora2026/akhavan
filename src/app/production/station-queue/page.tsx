@@ -542,6 +542,8 @@ export default function StationQueuePage() {
   // انتقال به بارگیری از داخل سفارش در کارتابل انبار آماده تحویل
   const [exitLoading, setExitLoading] = useState(false)
   const [selectedExitIds, setSelectedExitIds] = useState<string[]>([])
+  // قطعات انتخاب‌شده برای انتقال از داخل سفارش (id خودِ قلم تولید، نه ردیف ایستگاه)
+  const [selectedReadyIds, setSelectedReadyIds] = useState<string[]>([])
   const [transferBusy, setTransferBusy] = useState(false)
   const [showDriverModal, setShowDriverModal] = useState(false)
   const [savingExit, setSavingExit] = useState(false)
@@ -637,6 +639,7 @@ export default function StationQueuePage() {
 
   useEffect(() => {
     setCheckedIds([])
+    setSelectedReadyIds([])
   }, [openOrderKey, selectedStationId])
 
   useEffect(() => {
@@ -1735,6 +1738,38 @@ export default function StationQueuePage() {
     await fetchQueue(true)
   }
 
+  // انتقال فقط قطعاتی که داخل سفارش تیک خوردهاند
+  const selectedReadyRows = openOrderReadyRows.filter((r) =>
+    selectedReadyIds.includes(r.productionItem.id)
+  )
+  const allReadySelected =
+    openOrderReadyRows.length > 0 &&
+    selectedReadyRows.length === openOrderReadyRows.length
+  const toggleReadyRow = (id: string) =>
+    setSelectedReadyIds((p) =>
+      p.includes(id) ? p.filter((x) => x !== id) : [...p, id]
+    )
+  const toggleAllReady = () =>
+    setSelectedReadyIds(
+      allReadySelected ? [] : openOrderReadyRows.map((r) => r.productionItem.id)
+    )
+
+  const transferSelectedReady = async () => {
+    const ids = selectedReadyRows.map((r) => r.productionItem.id)
+    if (ids.length === 0) return
+    const ok = await sendToLoading(ids)
+    if (!ok) return
+    setSelectedReadyIds([])
+    await fetchQueue(true)
+  }
+
+  const transferReadyRow = async (row: QueueItem) => {
+    const ok = await sendToLoading([row.productionItem.id])
+    if (!ok) return
+    setSelectedReadyIds((p) => p.filter((x) => x !== row.productionItem.id))
+    await fetchQueue(true)
+  }
+
   // انتقال تکیِ قطعه‌ی آماده‌ای که ردیفش در صف این ایستگاه نیست (داده‌های قبلی)
   const transferPendingItem = async (productionItemId: string) => {
     const ok = await sendToLoading([productionItemId])
@@ -2503,8 +2538,9 @@ export default function StationQueuePage() {
                   <div className="md:col-span-9">
                     <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-bold leading-relaxed text-emerald-900">
                       وضعیت هر قطعه خودکار از روی ایستگاه‌ها خوانده می‌شود.
-                      داخل سفارش، دکمهٔ «انتقال به بارگیری» قطعات آماده را یکجا
-                      به بارگیری می‌فرستد؛ مرحلهٔ «رد» در این کارتابل حذف شده است.
+                      داخل سفارش میتوانید قطعات موردنظر را تیک زده و با «انتقال
+                      انتخابشده» بفرستید، یا با «انتقال همه» یکجا انتقال دهید
+                      به بارگیری بفرستید؛ مرحلهٔ «رد» در این کارتابل حذف شده است.
                     </div>
                   </div>
                 ) : (
@@ -2637,17 +2673,28 @@ export default function StationQueuePage() {
                           → بازگشت به لیست
                         </button>
                         {isReadyWhStation && (
-                          <button
-                            type="button"
-                            disabled={
-                              openOrderReadyRows.length === 0 || transferBusy
-                            }
-                            onClick={() => void transferOpenOrder()}
-                            className="rounded-lg bg-blue-600 px-3 py-1 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-                            title="همه‌ی قطعات آماده‌ی این سفارش یکجا به بارگیری منتقل شوند"
-                          >
-                            انتقال به بارگیری ({openOrderReadyRows.length})
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={selectedReadyRows.length === 0 || transferBusy}
+                              onClick={() => void transferSelectedReady()}
+                              className="rounded-lg bg-emerald-600 px-3 py-1 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              title="فقط قطعات آمادهای که تیک خوردهاند به بارگیری منتقل شوند"
+                            >
+                              انتقال انتخاب‌شده ({selectedReadyRows.length})
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                openOrderReadyRows.length === 0 || transferBusy
+                              }
+                              onClick={() => void transferOpenOrder()}
+                              className="rounded-lg border border-blue-600 bg-white px-3 py-1 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                              title="همه‌ی قطعات آماده‌ی این سفارش یکجا به بارگیری منتقل شوند"
+                            >
+                              انتقال همه ({openOrderReadyRows.length})
+                            </button>
+                          </>
                         )}
                         <span className="text-base font-black text-blue-950">
                           سفارش {openGroup.orderNumber} — {openGroup.productSummary}
@@ -2674,8 +2721,9 @@ export default function StationQueuePage() {
                       {isReadyWhStation ? (
                         <p className="text-xs font-bold leading-relaxed text-emerald-800">
                           وضعیت هر قطعه زیر به‌صورت خودکار از ایستگاه‌ها محاسبه
-                          می‌شود؛ قطعات آماده با دکمهٔ بالا یکجا به بارگیری
-                          منتقل می‌شوند و قطعات ناآماده اینجا می‌مانند.
+                          می‌شود؛ قطعات آماده را تیک زده و «انتقال انتخاب‌شده» بزنید، یا
+                          با «انتقال همه» یکجا بفرستید. دکمهٔ «انتقال» روی هر ردیف
+                          هم فقط همان قطعه را می‌فرستد. قطعات ناآماده انتخاب نمی‌شوند.
                         </p>
                       ) : (
                         <>
@@ -2709,18 +2757,26 @@ export default function StationQueuePage() {
                     <table className="w-full border-collapse border border-gray-400 text-sm">
                       <thead>
                         <tr className="border border-gray-400 bg-teal-100">
-                          {!isReadyWhStation && (
-                            <th className={thS}>
-                              <input
-                                type="checkbox"
-                                checked={allChecked}
-                                onChange={toggleAllChecked}
-                                disabled={scanLoading || batchBusy}
-                                className="h-4 w-4 cursor-pointer"
-                                title="انتخاب همه"
-                              />
-                            </th>
-                          )}
+                          <th className={thS}>
+                            <input
+                              type="checkbox"
+                              checked={isReadyWhStation ? allReadySelected : allChecked}
+                              onChange={
+                                isReadyWhStation ? toggleAllReady : toggleAllChecked
+                              }
+                              disabled={
+                                isReadyWhStation
+                                  ? transferBusy || openOrderReadyRows.length === 0
+                                  : scanLoading || batchBusy
+                              }
+                              className="h-4 w-4 cursor-pointer"
+                              title={
+                                isReadyWhStation
+                                  ? "انتخاب / لغو انتخاب قطعات آماده"
+                                  : "انتخاب همه"
+                              }
+                            />
+                          </th>
                           <th className={thS}>ردیف</th>
                           {sortTh("کالا", "productName", itemSort, setItemSort)}
                           {sortTh("بارکد", "barcode", itemSort, setItemSort)}
@@ -2742,26 +2798,46 @@ export default function StationQueuePage() {
                             className={`cursor-pointer border border-gray-400 ${
                               selectedRowId === row.id
                                 ? "bg-yellow-100"
-                                : checkedIds.includes(row.id)
+                                : (isReadyWhStation
+                                    ? selectedReadyIds.includes(row.productionItem.id)
+                                    : checkedIds.includes(row.id))
                                   ? "bg-teal-50"
                                   : "bg-white hover:bg-orange-50"
                             }`}
                             onClick={() => setSelectedRowId(row.id)}
                           >
-                            {!isReadyWhStation && (
-                              <td
-                                className="border border-gray-400 px-2 py-1 text-center"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checkedIds.includes(row.id)}
-                                  onChange={() => toggleChecked(row.id)}
-                                  disabled={scanLoading || batchBusy}
-                                  className="h-4 w-4 cursor-pointer"
-                                />
-                              </td>
-                            )}
+                            <td
+                              className="border border-gray-400 px-2 py-1 text-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={
+                                  isReadyWhStation
+                                    ? selectedReadyIds.includes(row.productionItem.id)
+                                    : checkedIds.includes(row.id)
+                                }
+                                onChange={() =>
+                                  isReadyWhStation
+                                    ? toggleReadyRow(row.productionItem.id)
+                                    : toggleChecked(row.id)
+                                }
+                                disabled={
+                                  isReadyWhStation
+                                    ? transferBusy ||
+                                      readinessOf(routeStepsOf(row)).tone !== "ready"
+                                    : scanLoading || batchBusy
+                                }
+                                className="h-4 w-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                                title={
+                                  isReadyWhStation
+                                    ? readinessOf(routeStepsOf(row)).tone === "ready"
+                                      ? "انتقال این قطعه به بارگیری"
+                                      : "این قطعه آمادهی انتقال نیست"
+                                    : "انتخاب ردیف"
+                                }
+                              />
+                            </td>
                             <td className="border border-gray-400 px-2 py-1 text-center font-bold">
                               {index + 1}
                             </td>
@@ -2871,6 +2947,21 @@ export default function StationQueuePage() {
                                 >
                                   نمایش
                                 </button>
+                                {isReadyWhStation &&
+                                  readinessOf(routeStepsOf(row)).tone === "ready" && (
+                                    <button
+                                      type="button"
+                                      disabled={transferBusy}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        void transferReadyRow(row)
+                                      }}
+                                      className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                      title="فقط همین قطعه به بارگیری منتقل شود"
+                                    >
+                                      انتقال
+                                    </button>
+                                  )}
                                 {!isReadyWhStation && (
                                   <button
                                     type="button"
