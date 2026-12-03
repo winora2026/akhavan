@@ -534,7 +534,9 @@ export default function NewOrderClient() {
           const code = r.customerCode && !String(r.customerCode).startsWith("C-") ? String(r.customerCode) : ""
           const nName = normalizeText(name)
           const nCode = normalizeText(code)
-          if (nCode && seedCustomerCodes.has(nCode)) continue
+          // رکوردهای دیتابیس که پروفایل دارند (یعنی از صفحه‌ی مشتریان ویرایش/ثبت شده‌اند)
+          // نباید حذف شوند؛ این‌ها باید جای نسخه‌ی قدیمی فایل seed را بگیرند.
+          if (!r.profile && nCode && seedCustomerCodes.has(nCode)) continue
           if (!r.profile && seedCustomerNames.has(nName)) continue
           list.push({
             id: r.id,
@@ -1299,16 +1301,30 @@ export default function NewOrderClient() {
   const quantityMismatch = manualTotalQuantity !== "" && Number(manualTotalQuantity) !== calculatedTotalQuantity
   const meterageMismatch = manualTotalMeterage !== "" && Number(manualTotalMeterage) !== Number(calculatedTotalMeterage)
 
+  // لیست نهایی مشتریان فرم سفارش: نسخه‌ی ذخیره‌شده در دیتابیس (ویرایش‌شده/جدید)
+  // بر نسخه‌ی قدیمی فایل seed اولویت دارد تا نام و شماره‌ی به‌روز نمایش داده شود
+  const allCustomers = useMemo(() => {
+    if (!dbCustomers.length) return customersList
+    const dbCodes = new Set(dbCustomers.map((c) => c.normalizedCode).filter(Boolean))
+    const dbNames = new Set(dbCustomers.map((c) => c.normalizedName))
+    const seedRest = customersList.filter(
+      (c) =>
+        !(c.normalizedCode && dbCodes.has(c.normalizedCode)) &&
+        !dbNames.has(c.normalizedName)
+    )
+    return [...dbCustomers, ...seedRest]
+  }, [dbCustomers])
+
   const filteredCustomers = useMemo(() => {
     const q = normalizeText(customerSearch.trim())
-    if (!q) return customersList.slice(0, 8)
+    if (!q) return allCustomers.slice(0, 8)
     // همه‌ی کلمه‌های تایپ‌شده باید در نام یا کد باشند (ترتیب مهم نیست: «حسینی علی» = «علی حسینی»)
     // و به‌جای ۱۲ مورد، همه‌ی نتایج (تا ۳۰۰ مورد) در لیست اسکرول‌دار نمایش داده می‌شوند
     const tokens = q.split(/\s+/).filter(Boolean)
-    return [...dbCustomers, ...customersList]
+    return allCustomers
       .filter((c) => tokens.every((t) => c.normalizedName.includes(t) || c.normalizedCode.includes(t)))
       .slice(0, 300)
-  }, [customerSearch, dbCustomers])
+  }, [customerSearch, allCustomers])
 
   // کدی که کنار «نام مشتری» نمایش داده می‌شود: اگر از لیست انتخاب شده همان؛ وگرنه (مثلاً در حالت
   // ویرایش یا بازیابی پیش‌نویس) از روی تطابق دقیق نام پیدا می‌شود
@@ -1316,8 +1332,8 @@ export default function NewOrderClient() {
     if (selectedCustomerCode) return selectedCustomerCode
     const n = normalizeText(customerName)
     if (!n) return ""
-    return [...dbCustomers, ...customersList].find((c) => c.normalizedName === n)?.code || ""
-  }, [selectedCustomerCode, customerName, dbCustomers])
+    return allCustomers.find((c) => c.normalizedName === n)?.code || ""
+  }, [selectedCustomerCode, customerName, allCustomers])
 
   // شماره تماسی که روی پیش‌فاکتور می‌آید: اگر از لیست انتخاب شده یا از سفارش ذخیره‌شده خوانده شده همان؛
   // وگرنه از روی تطابق دقیق نام پیدا می‌شود
@@ -1325,8 +1341,8 @@ export default function NewOrderClient() {
     if (customerPhone) return customerPhone
     const n = normalizeText(customerName)
     if (!n) return ""
-    return [...dbCustomers, ...customersList].find((c) => c.normalizedName === n)?.phone || ""
-  }, [customerPhone, customerName, dbCustomers])
+    return allCustomers.find((c) => c.normalizedName === n)?.phone || ""
+  }, [customerPhone, customerName, allCustomers])
 
   // جستجوی کالا با تأخیر کوتاه (debounce) اجرا می‌شود تا حین تایپ سریع،
   // فیلترکردن ۷۵۰۰+ ردیف روی هر keystroke اجرا نشود و صفحه کند نشود
@@ -2414,6 +2430,8 @@ export default function NewOrderClient() {
     try {
       const payload = {
         customerName,
+        customerCode: customerCodeDisplay,
+        customerPhone: customerPhoneDisplay,
         customerGroup,
         productionLine,
         priority,

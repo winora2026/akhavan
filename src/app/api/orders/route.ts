@@ -69,6 +69,8 @@ export async function POST(req: NextRequest) {
 
     const {
       customerName,
+      customerCode,
+      customerPhone,
       customerGroup,
       productionLine,
       priority,
@@ -98,18 +100,44 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    let customer = await prisma.customer.findFirst({
-      where: { name: customerName.trim() },
-    })
+    const customerNameTrimmed = String(customerName).trim()
+    const customerCodeTrimmed = String(customerCode || "").trim()
+    const customerPhoneTrimmed = String(customerPhone || "").trim()
+
+    // اگر کد مشتری از فرم آمده باشد، اول با کد (کد سپیدار/seed) پیدا می‌شود تا
+    // به‌جای ساختن رکورد تکراری با کد C-...، همان مشتری اصلی استفاده شود
+    let customer = customerCodeTrimmed
+      ? await prisma.customer.findUnique({ where: { customerCode: customerCodeTrimmed } })
+      : null
+    if (!customer) {
+      customer = await prisma.customer.findFirst({
+        where: { name: customerNameTrimmed },
+      })
+    }
 
     if (!customer) {
+      let newCode = customerCodeTrimmed
+      if (newCode) {
+        const codeOwner = await prisma.customer.findUnique({
+          where: { customerCode: newCode },
+        })
+        if (codeOwner) newCode = ""
+      }
       customer = await prisma.customer.create({
         data: {
-          name: customerName.trim(),
-          customerCode: `C-${Date.now()}`,
+          name: customerNameTrimmed,
+          customerCode: newCode || `C-${Date.now()}`,
           customerGroup: customerGroup || "همکار",
+          phone: customerPhoneTrimmed || null,
           notes: productionLine ? `خط تولید: ${productionLine}` : null,
         },
+      })
+    } else if (customerPhoneTrimmed && !customer.phone) {
+      // شماره‌ای که در فرم سفارش نمایش داده می‌شود روی مشتری ذخیره می‌شود
+      // تا در «روند کاری» و بقیهٔ صفحه‌ها هم دیده شود
+      customer = await prisma.customer.update({
+        where: { id: customer.id },
+        data: { phone: customerPhoneTrimmed },
       })
     }
 

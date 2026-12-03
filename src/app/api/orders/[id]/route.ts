@@ -97,6 +97,8 @@ export async function PUT(
 
     const {
       customerName,
+      customerCode,
+      customerPhone,
       customerGroup,
       productionLine,
       priority,
@@ -131,18 +133,42 @@ export async function PUT(
       return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 })
     }
 
-    let customer = await prisma.customer.findFirst({
-      where: { name: customerName.trim() },
-    })
+    const customerNameTrimmed = String(customerName).trim()
+    const customerCodeTrimmed = String(customerCode || "").trim()
+    const customerPhoneTrimmed = String(customerPhone || "").trim()
+
+    // اول با کد مشتری (سپیدار/seed) و بعد با نام پیدا می‌شود تا رکورد تکراری ساخته نشود
+    let customer = customerCodeTrimmed
+      ? await prisma.customer.findUnique({ where: { customerCode: customerCodeTrimmed } })
+      : null
+    if (!customer) {
+      customer = await prisma.customer.findFirst({
+        where: { name: customerNameTrimmed },
+      })
+    }
 
     if (!customer) {
+      let newCode = customerCodeTrimmed
+      if (newCode) {
+        const codeOwner = await prisma.customer.findUnique({
+          where: { customerCode: newCode },
+        })
+        if (codeOwner) newCode = ""
+      }
       customer = await prisma.customer.create({
         data: {
-          name: customerName.trim(),
-          customerCode: `C-${Date.now()}`,
+          name: customerNameTrimmed,
+          customerCode: newCode || `C-${Date.now()}`,
           customerGroup: customerGroup || "همکار",
+          phone: customerPhoneTrimmed || null,
           notes: productionLine ? `خط تولید: ${productionLine}` : null,
         },
+      })
+    } else if (customerPhoneTrimmed && !customer.phone) {
+      // شماره‌ی نمایش‌داده‌شده در فرم روی مشتری ذخیره می‌شود تا در روند کاری هم بیاید
+      customer = await prisma.customer.update({
+        where: { id: customer.id },
+        data: { phone: customerPhoneTrimmed },
       })
     }
 
