@@ -1,6 +1,29 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
+import { safeDate } from "@/lib/date"
+
+// فیلدهای متنی که خالی‌شدنشان باید در دیتابیس null ذخیره شود
+const NULLABLE_STRINGS = [
+  "deviceCode",
+  "fatherName",
+  "nationalId",
+  "mobile",
+  "phone",
+  "email",
+  "gender",
+  "employmentType",
+  "jobTitle",
+  "department",
+  "groupName",
+  "shiftName",
+  "managerName",
+  "address",
+  "emergencyPhone",
+  "bankAccount",
+  "photoUrl",
+  "notes",
+] as const
 
 export async function PATCH(
   req: NextRequest,
@@ -9,44 +32,167 @@ export async function PATCH(
   try {
     const session = await getSession()
     if (!session || !["admin", "finance"].includes(session.role)) {
-      return NextResponse.json({ error: "دسترسی ندارید" }, { status: 403 })
+      return NextResponse.json({ error: "دسترسی مجاز نیست" }, { status: 403 })
     }
     const { id } = await params
     const b = await req.json()
 
-    const data: any = {}
-    if ("userId" in b) data.userId = b.userId ? String(b.userId) : null
-    for (const k of [
-      "department",
-      "groupName",
-      "shiftName",
-      "employmentType",
-      "jobTitle",
-      "mobile",
-      "phone",
-    ]) {
-      if (typeof b[k] === "string") data[k] = b[k].trim() || null
-    }
-    if (Object.keys(data).length === 0) {
-      return NextResponse.json({ error: "چیزی برای تغییر ارسال نشده" }, { status: 400 })
+    const existing = await prisma.employee.findUnique({ where: { id } })
+    if (!existing) {
+      return NextResponse.json({ error: "پرسنل یافت نشد" }, { status: 404 })
     }
 
-    const item = await prisma.employee.update({
-      where: { id },
-      data,
-      include: { leaveBalances: { where: { year: 1405 } } },
+    const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k)
+    const str = (v: unknown) => (v == null ? "" : String(v).trim())
+    const data: any = {}
+
+    // کد پرسنلی
+    if (has("personnelCode")) {
+      const code = str(b.personnelCode)
+      if (!code) {
+        return NextResponse.json(
+          { error: "کد پرسنلی الزامی است" },
+          { status: 400 }
+        )
+      }
+      data.personnelCode = code
+    }
+
+    // نام و نام خانوادگی + نام نمایشی
+    let firstName = existing.firstName
+    let lastName = existing.lastName
+    if (has("firstName")) {
+      firstName = str(b.firstName)
+      if (!firstName) {
+        return NextResponse.json(
+          { error: "نام الزامی است" },
+          { status: 400 }
+        )
+      }
+      data.firstName = firstName
+    }
+    if (has("lastName")) {
+      lastName = str(b.lastName)
+      if (!lastName) {
+        return NextResponse.json(
+          { error: "نام خانوادگی الزامی است" },
+          { status: 400 }
+        )
+      }
+      data.lastName = lastName
+    }
+    if (has("firstName") || has("lastName")) {
+      data.displayName = `${firstName} ${lastName}`.trim()
+    }
+
+    // فیلدهای متنی اختیاری
+    for (const k of NULLABLE_STRINGS) {
+      if (!has(k)) continue
+      const value = str(b[k])
+      data[k] = value || null
+    }
+
+    // تاریخ‌ها
+    if (has("birthDate")) {
+      data.birthDate = b.birthDate ? safeDate(b.birthDate) : null
+    }
+    if (has("hireDate")) {
+      data.hireDate = b.hireDate ? safeDate(b.hireDate) : null
+    }
+    if (has("endDate")) {
+      data.endDate = b.endDate ? safeDate(b.endDate) : null
+    }
+
+    if (has("isActive")) data.isActive = Boolean(b.isActive)
+    if (has("userId")) data.userId = b.userId ? String(b.userId) : null
+
+    // مانده مرخصی استحقاقی (همان سال جاری سیستم)
+    const YEAR = 1405
+    const LEAVE_TYPE = "استحقاقی"
+    const entitledDays =
+      has("entitledDays") && Number.isFinite(Number(b.entitledDays))
+        ? Number(b.entitledDays)
+        : null
+    const entitledHours =
+      has("entitledHours") && Number.isFinite(Number(b.entitledHours))
+        ? Number(b.entitledHours)
+        : null
+
+    if (
+      Object.keys(data).length === 0 &&
+      entitledDays == null &&
+      entitledHours == null
+    ) {
+      return NextResponse.json(
+        { error: "هیچ فیلدی برای به‌روزرسانی ارسال نشده" },
+        { status: 400 }
+      )
+    }
+
+    const item = await prisma.$transaction(async (tx) => {
+      const updated = await tx.employee.update({
+        where: { id },
+        data,
+        include: { leaveBalances: { where: { year: YEAR } } },
+      })
+
+      if (entitledDays != null || entitledHours != null) {
+        const bal = await tx.leaveBalance.findUnique({
+          where: {
+            employeeId_year_leaveType: {
+              employeeId: id,
+              year: YEAR,
+              leaveType: LEAVE_TYPE,
+            },
+          },
+        })
+
+        if (bal) {
+          const nextEntitled = entitledDays ?? bal.entitled
+          const nextEntitledHours = entitledHours ?? (bal.entitledHours || 0)
+          const used = bal.used || 0
+          const usedHours = bal.usedHours || 0
+          await tx.leaveBalance.update({
+            where: { id: bal.id },
+            data: {
+              entitled: nextEntitled,
+              remaining: Math.max(0, nextEntitled - used),
+              entitledHours: nextEntitledHours,
+              remainingHours: Math.max(0, nextEntitledHours - usedHours),
+            },
+          })
+        } else {
+          await tx.leaveBalance.create({
+            data: {
+              employeeId: id,
+              year: YEAR,
+              leaveType: LEAVE_TYPE,
+              entitled: entitledDays ?? 30,
+              used: 0,
+              remaining: entitledDays ?? 30,
+              entitledHours: entitledHours ?? 0,
+              usedHours: 0,
+              remainingHours: entitledHours ?? 0,
+            },
+          })
+        }
+      }
+
+      return updated
     })
+
     return NextResponse.json({ success: true, item })
   } catch (e: any) {
     if (e?.code === "P2002") {
       return NextResponse.json(
-        { error: "این کاربر قبلاً به پرسنل دیگری وصل شده است" },
+        { error: "این کد پرسنلی یا حساب کاربری قبلاً به پرسنل دیگری وصل است" },
         { status: 409 }
       )
     }
     if (e?.code === "P2025") {
       return NextResponse.json({ error: "پرسنل یافت نشد" }, { status: 404 })
     }
+    console.error(e)
     return NextResponse.json({ error: e.message }, { status: 500 })
   }
 }

@@ -166,7 +166,7 @@ export default function EmployeesPage() {
   const load = async () => {
     setLoading(true)
     try {
-      const res = await fetch("/api/hr/employees")
+      const res = await fetch("/api/hr/employees?includeInactive=1")
       const data = await res.json()
       setItems(data.items || [])
     } catch {

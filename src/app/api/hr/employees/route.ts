@@ -5,8 +5,11 @@ import { safeDate } from "@/lib/date"
 
 export async function GET(req: NextRequest) {
   try {
-    const q = (new URL(req.url).searchParams.get("q") || "").trim()
-    const where: any = { isActive: true }
+    const { searchParams } = new URL(req.url)
+    const q = (searchParams.get("q") || "").trim()
+    // صفحه‌ی «پرسنل» باید پرسنل غیرفعال را هم نشان بدهد تا بتوان دوباره فعالشان کرد
+    const includeInactive = searchParams.get("includeInactive") === "1"
+    const where: any = includeInactive ? {} : { isActive: true }
     if (q) {
       where.OR = [
         { personnelCode: { contains: q } },
