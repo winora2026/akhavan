@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 
 const BG =
@@ -21,6 +21,9 @@ type Row = {
   requestedBy?: string | null
   reviewedBy?: string | null
   reviewNote?: string | null
+  /** مرحله فعلی: SUPERVISOR | MANAGER | DONE */
+  approvalStep?: string | null
+  leaveBalanceRemaining?: number | null
   employee?: {
     displayName: string
     personnelCode: string
@@ -30,11 +33,19 @@ type Row = {
   }
 }
 
+type TabKey = "PENDING" | "APPROVED" | "REJECTED" | "ALL"
+
 const STATUS_FA: Record<string, string> = {
   PENDING: "در انتظار",
   APPROVED: "تأیید شده",
   REJECTED: "رد شده",
   CANCELLED: "لغو شده",
+}
+
+const STEP_FA: Record<string, string> = {
+  SUPERVISOR: "نزد سرپرست",
+  MANAGER: "نزد مدیریت",
+  DONE: "تمام‌شده",
 }
 
 function formatFa(d?: string) {
@@ -49,14 +60,16 @@ function formatFa(d?: string) {
 export default function LeaveApprovalsPage() {
   const [items, setItems] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState("PENDING")
+  const [tab, setTab] = useState<TabKey>("PENDING")
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [role, setRole] = useState<string>("")
 
   const load = async () => {
     setLoading(true)
     try {
+      const statusParam = tab === "ALL" ? "ALL" : tab
       const res = await fetch(
-        `/api/hr/leave-requests?status=${filter === "ALL" ? "ALL" : filter}`
+        `/api/hr/leave-requests?status=${encodeURIComponent(statusParam)}`
       )
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "خطا")
@@ -70,9 +83,30 @@ export default function LeaveApprovalsPage() {
   }
 
   useEffect(() => {
+    ;(async () => {
+      try {
+        const me = await fetch("/api/auth/me").then((r) => r.json())
+        setRole(me?.user?.role || "")
+      } catch {}
+    })()
+  }, [])
+
+  useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter])
+  }, [tab])
+
+  const counts = useMemo(() => {
+    // اگر API فقط فیلتر فعلی را برگرداند، شمارش دقیق نیست؛ برای PENDING همان لیست کافی است
+    return {
+      PENDING: items.filter((i) => i.status === "PENDING").length,
+      APPROVED: items.filter((i) => i.status === "APPROVED").length,
+      REJECTED: items.filter(
+        (i) => i.status === "REJECTED" || i.status === "CANCELLED"
+      ).length,
+      ALL: items.length,
+    }
+  }, [items])
 
   const act = async (id: string, action: "APPROVE" | "REJECT") => {
     let reviewNote = ""
@@ -88,6 +122,10 @@ export default function LeaveApprovalsPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "خطا")
+      // اگر سرپرست تأیید کرد و هنوز به مدیر نرسیده
+      if (data.nextStep === "MANAGER") {
+        alert("تأیید سرپرست ثبت شد. درخواست به کارتابل مدیریت ارسال شد.")
+      }
       await load()
     } catch (e: any) {
       alert(e.message)
@@ -96,7 +134,14 @@ export default function LeaveApprovalsPage() {
     }
   }
 
-  const pendingCount = items.filter((i) => i.status === "PENDING").length
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: "PENDING", label: "درخواست‌های جدید" },
+    { key: "APPROVED", label: "تأییدشده" },
+    { key: "REJECTED", label: "ردشده" },
+    { key: "ALL", label: "همه" },
+  ]
+
+  const canAct = ["admin", "finance"].includes(role)
 
   return (
     <div
@@ -107,8 +152,7 @@ export default function LeaveApprovalsPage() {
         backgroundImage: BG,
       }}
     >
-      <div className="max-w-6xl mx-auto">
-        {/* هدر */}
+      <div className="max-w-7xl mx-auto">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <Link
             href="/"
@@ -117,11 +161,11 @@ export default function LeaveApprovalsPage() {
             بازگشت
           </Link>
           <h1 className="text-xl md:text-2xl font-black text-blue-950">
-            کارتابل مرخصی (مدیر)
+            کارتابل درخواست‌های پرسنلی
           </h1>
-          {filter === "PENDING" && !loading && (
+          {tab === "PENDING" && !loading && (
             <span className="rounded-full bg-amber-500 text-white text-xs font-bold px-3 py-1">
-              {pendingCount} مورد در انتظار
+              {counts.PENDING} در انتظار
             </span>
           )}
           <div className="mr-auto flex flex-wrap gap-2 items-center">
@@ -129,7 +173,7 @@ export default function LeaveApprovalsPage() {
               href="/hr/leave"
               className="text-sm font-bold text-teal-800 underline"
             >
-              درخواست مرخصی
+              ثبت درخواست
             </Link>
             <Link
               href="/hr/employees"
@@ -137,20 +181,33 @@ export default function LeaveApprovalsPage() {
             >
               پرسنل
             </Link>
-            <select
-              className="rounded-xl border border-teal-300 bg-white/95 px-3 py-2 font-bold text-blue-900"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+            <Link
+              href="/hr/attendance"
+              className="text-sm font-bold text-teal-800 underline"
             >
-              <option value="PENDING">در انتظار</option>
-              <option value="APPROVED">تأیید شده</option>
-              <option value="REJECTED">رد شده</option>
-              <option value="ALL">همه</option>
-            </select>
+              تردد
+            </Link>
           </div>
         </div>
 
-        {/* جدول */}
+        {/* تب‌ها */}
+        <div className="flex flex-wrap gap-2 mb-3">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`rounded-xl px-4 py-2 text-sm font-bold border ${
+                tab === t.key
+                  ? "bg-blue-900 text-white border-blue-950"
+                  : "bg-white/90 text-blue-900 border-teal-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
         <div className="rounded-2xl bg-white/90 backdrop-blur border border-teal-200 shadow overflow-x-auto">
           {loading ? (
             <p className="p-8 text-center font-bold text-blue-900">
@@ -164,21 +221,25 @@ export default function LeaveApprovalsPage() {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-teal-700 text-white">
-                  <th className="p-2.5 border border-teal-800">پرسنل</th>
-                  <th className="p-2.5 border border-teal-800">کد</th>
-                  <th className="p-2.5 border border-teal-800">واحد</th>
-                  <th className="p-2.5 border border-teal-800">نوع</th>
-                  <th className="p-2.5 border border-teal-800">حالت</th>
-                  <th className="p-2.5 border border-teal-800">بازه</th>
-                  <th className="p-2.5 border border-teal-800">مقدار</th>
-                  <th className="p-2.5 border border-teal-800">توضیح</th>
-                  <th className="p-2.5 border border-teal-800">وضعیت</th>
-                  <th className="p-2.5 border border-teal-800">عملیات</th>
+                  <th className="p-2 border border-teal-800">پرسنل</th>
+                  <th className="p-2 border border-teal-800">کد</th>
+                  <th className="p-2 border border-teal-800">واحد</th>
+                  <th className="p-2 border border-teal-800">نوع</th>
+                  <th className="p-2 border border-teal-800">حالت</th>
+                  <th className="p-2 border border-teal-800">از / تا</th>
+                  <th className="p-2 border border-teal-800">ساعت</th>
+                  <th className="p-2 border border-teal-800">مقدار</th>
+                  <th className="p-2 border border-teal-800">مانده</th>
+                  <th className="p-2 border border-teal-800">علت</th>
+                  <th className="p-2 border border-teal-800">مرحله</th>
+                  <th className="p-2 border border-teal-800">وضعیت</th>
+                  <th className="p-2 border border-teal-800">عملیات</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((r) => {
                   const isHourly = r.durationType === "HOURLY"
+                  const step = r.approvalStep || (r.status === "PENDING" ? "MANAGER" : "DONE")
                   const rowBg =
                     r.status === "PENDING"
                       ? "bg-amber-50/80"
@@ -208,9 +269,7 @@ export default function LeaveApprovalsPage() {
                         {r.employee?.personnelCode || "—"}
                       </td>
                       <td className="p-2 border border-teal-100 text-center text-xs">
-                        {r.employee?.department ||
-                          r.employee?.groupName ||
-                          "—"}
+                        {r.employee?.department || r.employee?.groupName || "—"}
                       </td>
                       <td className="p-2 border border-teal-100 font-semibold">
                         {r.type}
@@ -228,25 +287,32 @@ export default function LeaveApprovalsPage() {
                       </td>
                       <td className="p-2 border border-teal-100 text-center text-xs whitespace-nowrap">
                         {formatFa(r.startDate)}
-                        {isHourly ? (
-                          <div className="font-bold text-blue-900" dir="ltr">
-                            {r.startTime || "—"} – {r.endTime || "—"}
-                          </div>
-                        ) : (
-                          <div>تا {formatFa(r.endDate)}</div>
-                        )}
+                        <div>تا {formatFa(r.endDate)}</div>
+                      </td>
+                      <td className="p-2 border border-teal-100 text-center text-xs" dir="ltr">
+                        {isHourly
+                          ? `${r.startTime || "—"} – ${r.endTime || "—"}`
+                          : "—"}
                       </td>
                       <td className="p-2 border border-teal-100 text-center font-black">
                         {r.amount}{" "}
-                        {r.amountUnit === "HOUR" || isHourly ? "ساعت" : "روز"}
+                        {r.amountUnit === "HOUR" || isHourly ? "س" : "روز"}
                       </td>
-                      <td className="p-2 border border-teal-100 text-xs max-w-[160px] break-words">
+                      <td className="p-2 border border-teal-100 text-center text-xs font-bold">
+                        {r.leaveBalanceRemaining != null
+                          ? `${r.leaveBalanceRemaining} روز`
+                          : "—"}
+                      </td>
+                      <td className="p-2 border border-teal-100 text-xs max-w-[140px] break-words">
                         {r.description || "—"}
                         {r.reviewNote ? (
                           <div className="mt-1 text-red-700 font-semibold">
-                            نظر مدیر: {r.reviewNote}
+                            نظر: {r.reviewNote}
                           </div>
                         ) : null}
+                      </td>
+                      <td className="p-2 border border-teal-100 text-center text-xs font-bold">
+                        {STEP_FA[step] || step}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
                         <span
@@ -269,7 +335,7 @@ export default function LeaveApprovalsPage() {
                         ) : null}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
-                        {r.status === "PENDING" ? (
+                        {r.status === "PENDING" && canAct ? (
                           <div className="flex flex-col sm:flex-row gap-1 justify-center">
                             <button
                               disabled={actionLoading === r.id}
@@ -299,8 +365,8 @@ export default function LeaveApprovalsPage() {
         </div>
 
         <p className="mt-3 text-xs font-semibold text-blue-900/80 bg-white/70 rounded-xl px-3 py-2 border border-teal-100 inline-block">
-          ردیف زرد = در انتظار تأیید · سبز = تأیید شده · قرمز کم‌رنگ = رد شده.
-          فقط نقش مدیریت / مالی امکان تأیید یا رد دارد.
+          گردش پیشنهادی: کارگر → سرپرست واحد → مدیریت. تا وقتی نقش «سرپرست» در
+          سیستم تعریف نشود، مدیریت/مالی هر دو مرحله را یکجا تأیید می‌کند.
         </p>
       </div>
     </div>

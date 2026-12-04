@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 
 type Tab = { href: string; title: string; minimized?: boolean }
@@ -10,11 +9,12 @@ const TITLE_MAP: Record<string, string> = {
   "/": "داشبورد",
   "/order/new": "ثبت سفارش",
   "/order": "پیش‌فاکتورها",
+  "/order/cancelled": "لغوشده‌ها",
   "/invoices": "فاکتورها",
   "/customers": "مشتریان",
   "/box-design": "طراحی باکس",
-   "/crm/leads": "سرنخ‌ها",
-   "/crm/calls": "تاریخچه تماس‌ها",
+  "/crm/leads": "سرنخ‌ها",
+  "/crm/calls": "تاریخچه تماس‌ها",
   "/crm/calls/dashboard": "نمای کلی تماس‌ها",
   "/crm/calls/outbound": "تماس خروجی",
   "/crm/calls/live": "تماس‌های زنده",
@@ -34,10 +34,23 @@ const TITLE_MAP: Record<string, string> = {
   "/reports": "گزارش‌ها",
   "/execution/measurement": "اندازه‌گیری",
   "/execution/install": "نصب",
-  "/order/cancelled": "لغوشده‌ها",
+  // منابع انسانی
+  "/hr": "داشبورد منابع انسانی",
+  "/hr/employees": "پرسنل",
+  "/hr/attendance": "حضور و غیاب",
+  "/hr/leave": "درخواست مرخصی",
+  "/hr/approvals": "کارتابل مرخصی",
 }
 
 const STORAGE_KEY = "akhavan_open_tabs"
+
+function resolveTitle(pathname: string) {
+  if (TITLE_MAP[pathname]) return TITLE_MAP[pathname]
+  if (pathname.startsWith("/production/orders/")) return "جزئیات تولید"
+  if (pathname.startsWith("/crm/calls/")) return "جزئیات تماس"
+  if (pathname.startsWith("/hr/")) return "منابع انسانی"
+  return pathname
+}
 
 export default function AppTabs() {
   const pathname = usePathname()
@@ -53,19 +66,12 @@ export default function AppTabs() {
 
   useEffect(() => {
     if (!pathname || pathname === "/login") return
-    const title =
-  TITLE_MAP[pathname] ||
-  (pathname.startsWith("/production/orders/")
-    ? "جزئیات تولید"
-    : pathname.startsWith("/crm/calls/")
-      ? "جزئیات تماس"
-      : pathname)
+    const title = resolveTitle(pathname)
 
     setTabs((prev) => {
       const exists = prev.find((t) => t.href === pathname)
       let next: Tab[]
       if (exists) {
-        // باز شدن دوباره = از حالت مینیمایز خارج شود
         next = prev.map((t) =>
           t.href === pathname ? { ...t, title, minimized: false } : t
         )
@@ -79,7 +85,6 @@ export default function AppTabs() {
     })
   }, [pathname])
 
-  // ارتفاع نوار تب‌ها را برای بقیه‌ی صفحه‌ها مشخص می‌کند تا محتوا از کادر صفحه بیرون نزند
   useEffect(() => {
     const hidden =
       pathname === "/login" || pathname.startsWith("/p/") || tabs.length === 0
@@ -89,8 +94,8 @@ export default function AppTabs() {
     )
   }, [pathname, tabs.length])
 
-  // /p = صفحه‌های عمومی مشتری؛ نوار تب‌های داخلی نباید آنجا دیده شود
-  if (pathname === "/login" || pathname.startsWith("/p/") || tabs.length === 0) return null
+  if (pathname === "/login" || pathname.startsWith("/p/") || tabs.length === 0)
+    return null
 
   const persist = (next: Tab[]) => {
     setTabs(next)
@@ -108,7 +113,6 @@ export default function AppTabs() {
     }
   }
 
-  /** مینیمایز: تب می‌ماند، به داشبورد می‌رویم — بدون بستن تب و بدون مینیمایز کروم */
   const minimizeTab = (href: string) => {
     const next = tabs.map((t) =>
       t.href === href ? { ...t, minimized: true } : t

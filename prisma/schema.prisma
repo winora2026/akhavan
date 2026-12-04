@@ -768,10 +768,8 @@ model LeaveRequest {
 
   startDate       DateTime
   endDate         DateTime
-  // برای ساعتی: "08:00" تا "12:00"
   startTime       String?
   endTime         String?
-  // روز یا ساعت اعشاری (مثلاً 0.5 روز / 2.5 ساعت)
   amount          Float     @default(1)
   amountUnit      String    @default("DAY") // DAY | HOUR
 
@@ -784,11 +782,18 @@ model LeaveRequest {
   reviewedAt      DateTime?
   reviewNote      String?
 
+  // گردش تأیید: SUPERVISOR → MANAGER → DONE
+  // فعلاً پیش‌فرض MANAGER تا وقتی نقش سرپرست فعال نشده، مدیر یک‌مرحله‌ای تأیید کند
+  approvalStep    String    @default("MANAGER")
+  supervisorName  String?
+  managerName     String?
+
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   @@index([employeeId, status])
   @@index([startDate, endDate])
+  @@index([approvalStep, status])
 }
 
 model LeaveBalance {

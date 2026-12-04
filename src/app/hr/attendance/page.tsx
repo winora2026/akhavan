@@ -50,6 +50,14 @@ function fmtMin(m?: number | null) {
   if (m == null || Number.isNaN(m)) return "—"
   const h = Math.floor(m / 60)
   const min = m % 60
+  if (h <= 0) return `${min} دقیقه`
+  return `${h} ساعت و ${min} دقیقه`
+}
+
+function fmtMinShort(m?: number | null) {
+  if (m == null || Number.isNaN(m)) return "—"
+  const h = Math.floor(m / 60)
+  const min = m % 60
   if (h <= 0) return `${min}د`
   return `${h}:${String(min).padStart(2, "0")}`
 }
@@ -73,7 +81,6 @@ export default function AttendancePage() {
   const [q, setQ] = useState("")
   const [employeeId, setEmployeeId] = useState("")
 
-  // ثبت دستی
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({
     employeeId: "",
@@ -84,6 +91,9 @@ export default function AttendancePage() {
     notes: "",
   })
   const [saving, setSaving] = useState(false)
+
+  /** تایم‌لاین یک روز */
+  const [timeline, setTimeline] = useState<Row | null>(null)
 
   useEffect(() => {
     ;(async () => {
@@ -104,7 +114,7 @@ export default function AttendancePage() {
       if (q.trim()) params.set("q", q.trim())
       if (employeeId) params.set("employeeId", employeeId)
 
-      const res = await fetch(`/api/hr/attendance?${params}`)
+      const res = await fetch(`/api/hr/attendance?${params.toString()}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "خطا")
       setItems(data.items || [])
@@ -153,7 +163,6 @@ export default function AttendancePage() {
     }
   }
 
-  /** Import ساده CSV: personnelCode,date,checkIn,checkOut */
   const onImportFile = async (file: File) => {
     const text = await file.text()
     const lines = text
@@ -173,17 +182,17 @@ export default function AttendancePage() {
 
     if (iCode < 0 || iDate < 0) {
       return alert(
-        "ستون کد پرسنلی و تاریخ الزامی است. مثال هدر: personnelCode,date,checkIn,checkOut"
+        "ستون کد پرسنلی و تاریخ الزامی است. مثال: personnelCode,date,checkIn,checkOut"
       )
     }
 
-    const items = []
+    const rows = []
     for (let li = 1; li < lines.length; li++) {
       const cols = lines[li].split(/[,;\t]/)
       const code = (cols[iCode] || "").trim()
       const dateRaw = (cols[iDate] || "").trim()
       if (!code || !dateRaw) continue
-      items.push({
+      rows.push({
         personnelCode: code,
         date: dateRaw,
         checkIn: iIn >= 0 ? (cols[iIn] || "").trim() : null,
@@ -192,28 +201,22 @@ export default function AttendancePage() {
       })
     }
 
-    if (!items.length) return alert("ردیفی پیدا نشد")
+    if (!rows.length) return alert("ردیفی پیدا نشد")
 
     const res = await fetch("/api/hr/attendance", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items: rows }),
     })
     const data = await res.json()
     if (!res.ok) return alert(data.error || "خطا در ورود فایل")
     alert(
-      `ثبت شد: ${data.created}${data.errors?.length ? ` | خطا: ${data.errors.length}` : ""}`
+      `ثبت شد: ${data.created}${
+        data.errors?.length ? ` | خطا: ${data.errors.length}` : ""
+      }`
     )
     load()
   }
-
-  const groups = useMemo(() => {
-    const s = new Set<string>()
-    employees.forEach((e) => {
-      if (e.groupName) s.add(e.groupName)
-    })
-    return Array.from(s)
-  }, [employees])
 
   return (
     <div
@@ -233,9 +236,12 @@ export default function AttendancePage() {
             بازگشت
           </Link>
           <h1 className="text-xl md:text-2xl font-black text-blue-950">
-            گزارش تردد روزانه
+            حضور و غیاب · گزارش تردد
           </h1>
           <div className="mr-auto flex flex-wrap gap-2">
+            <Link href="/hr" className="text-sm font-bold text-teal-800 underline">
+              داشبورد HR
+            </Link>
             <Link
               href="/hr/leave"
               className="text-sm font-bold text-teal-800 underline"
@@ -338,7 +344,6 @@ export default function AttendancePage() {
           </label>
         </div>
 
-        {/* خلاصه */}
         {summary && (
           <div className="grid grid-cols-3 gap-3 mb-4">
             <div className="rounded-xl bg-white/90 border border-teal-200 p-3 text-center">
@@ -348,26 +353,24 @@ export default function AttendancePage() {
             <div className="rounded-xl bg-white/90 border border-teal-200 p-3 text-center">
               <p className="text-xs text-blue-700">جمع کارکرد</p>
               <p className="text-xl font-black text-teal-800">
-                {fmtMin(summary.totalWorkMinutes)}
+                {fmtMinShort(summary.totalWorkMinutes)}
               </p>
             </div>
             <div className="rounded-xl bg-white/90 border border-teal-200 p-3 text-center">
               <p className="text-xs text-blue-700">جمع تأخیر</p>
               <p className="text-xl font-black text-orange-700">
-                {fmtMin(summary.totalDelayMinutes)}
+                {fmtMinShort(summary.totalDelayMinutes)}
               </p>
             </div>
           </div>
         )}
 
-        {/* جدول */}
         <div className="rounded-2xl bg-white/90 border border-teal-200 shadow overflow-x-auto">
           {loading ? (
             <p className="p-8 text-center font-bold">در حال بارگذاری...</p>
           ) : items.length === 0 ? (
             <p className="p-8 text-center font-bold text-gray-600">
-              رکوردی نیست. از ثبت دستی یا ورود CSV استفاده کنید؛ بعداً به
-              پردازش‌تردد وصل می‌شود.
+              رکوردی نیست. ثبت دستی یا ورود CSV — بعداً به دستگاه تردد وصل می‌شود.
             </p>
           ) : (
             <table className="w-full text-sm border-collapse">
@@ -376,13 +379,13 @@ export default function AttendancePage() {
                   <th className="p-2 border border-teal-800">ردیف</th>
                   <th className="p-2 border border-teal-800">کد</th>
                   <th className="p-2 border border-teal-800">نام</th>
-                  <th className="p-2 border border-teal-800">گروه</th>
+                  <th className="p-2 border border-teal-800">واحد/گروه</th>
                   <th className="p-2 border border-teal-800">تاریخ</th>
                   <th className="p-2 border border-teal-800">ورود</th>
                   <th className="p-2 border border-teal-800">خروج</th>
                   <th className="p-2 border border-teal-800">کارکرد</th>
                   <th className="p-2 border border-teal-800">تأخیر</th>
-                  <th className="p-2 border border-teal-800">شیفت</th>
+                  <th className="p-2 border border-teal-800">اضافه‌کار</th>
                   <th className="p-2 border border-teal-800">منبع</th>
                 </tr>
               </thead>
@@ -390,7 +393,9 @@ export default function AttendancePage() {
                 {items.map((r, idx) => (
                   <tr
                     key={r.id}
-                    className="odd:bg-white even:bg-teal-50/40 border-b border-teal-100"
+                    onClick={() => setTimeline(r)}
+                    className="odd:bg-white even:bg-teal-50/40 border-b border-teal-100 hover:bg-teal-100/60 cursor-pointer"
+                    title="کلیک برای تایم‌لاین روزانه"
                   >
                     <td className="p-2 text-center font-bold">{idx + 1}</td>
                     <td className="p-2 text-center font-black text-teal-800">
@@ -398,21 +403,23 @@ export default function AttendancePage() {
                     </td>
                     <td className="p-2 font-bold">{r.employee.displayName}</td>
                     <td className="p-2 text-center text-xs">
-                      {r.employee.groupName || "—"}
+                      {r.employee.department || r.employee.groupName || "—"}
                     </td>
                     <td className="p-2 text-center">{formatFa(r.date)}</td>
-                    <td className="p-2 text-center font-bold dir-ltr">
+                    <td className="p-2 text-center font-bold" dir="ltr">
                       {r.checkIn || "—"}
                     </td>
-                    <td className="p-2 text-center font-bold dir-ltr">
+                    <td className="p-2 text-center font-bold" dir="ltr">
                       {r.checkOut || "—"}
                     </td>
-                    <td className="p-2 text-center">{fmtMin(r.workMinutes)}</td>
-                    <td className="p-2 text-center text-orange-700 font-semibold">
-                      {fmtMin(r.delayMinutes)}
+                    <td className="p-2 text-center">
+                      {fmtMinShort(r.workMinutes)}
                     </td>
-                    <td className="p-2 text-center text-xs">
-                      {r.shiftName || "—"}
+                    <td className="p-2 text-center text-orange-700 font-semibold">
+                      {fmtMinShort(r.delayMinutes)}
+                    </td>
+                    <td className="p-2 text-center text-blue-800 font-semibold">
+                      {fmtMinShort(r.overtimeMin)}
                     </td>
                     <td className="p-2 text-center text-xs">
                       {r.source === "IMPORT"
@@ -429,14 +436,104 @@ export default function AttendancePage() {
         </div>
 
         <p className="mt-2 text-xs font-semibold text-blue-900/80 bg-white/70 rounded-xl px-3 py-2 border border-teal-100 inline-block">
-          فرمت CSV:{" "}
+          روی هر ردیف کلیک کنید تا تایم‌لاین همان روز باز شود. CSV:{" "}
           <span className="font-mono" dir="ltr">
             personnelCode,date,checkIn,checkOut
-          </span>{" "}
-          — کد پرسنلی باید در لیست پرسنل باشد.
+          </span>
         </p>
       </div>
 
+      {/* تایم‌لاین روزانه */}
+      {timeline && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3"
+          onClick={() => setTimeline(null)}
+        >
+          <div
+            className="bg-slate-900 text-white rounded-2xl w-full max-w-md shadow-2xl p-5"
+            onClick={(e) => e.stopPropagation()}
+            dir="rtl"
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h2 className="font-black text-lg">تایم‌لاین روزانه</h2>
+                <p className="text-sm text-slate-300 mt-1">
+                  {timeline.employee.displayName}
+                  {timeline.employee.department
+                    ? ` | ${timeline.employee.department}`
+                    : ""}
+                  {" | "}
+                  {formatFa(timeline.date)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTimeline(null)}
+                className="rounded-full bg-white/10 w-9 h-9 font-bold text-lg"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {timeline.checkIn && (
+                <TimelineItem time={timeline.checkIn} label="ورود" tone="green" />
+              )}
+              {/* استراحت نمایشی — تا وقتی لاگ جداگانه استراحت نداریم */}
+              {timeline.checkIn && timeline.checkOut && (
+                <>
+                  <TimelineItem time="12:00" label="شروع استراحت" tone="blue" />
+                  <TimelineItem time="12:30" label="پایان استراحت" tone="blue" />
+                </>
+              )}
+              {timeline.checkOut && (
+                <TimelineItem time={timeline.checkOut} label="خروج" tone="green" />
+              )}
+              {!timeline.checkIn && !timeline.checkOut && (
+                <p className="text-center text-slate-400 font-bold py-4">
+                  رویدادی ثبت نشده
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-white/10 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-400">کارکرد خالص</span>
+                <span className="font-black">{fmtMin(timeline.workMinutes)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">تأخیر</span>
+                <span className="font-bold text-orange-300">
+                  {fmtMin(timeline.delayMinutes)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">اضافه‌کاری</span>
+                <span className="font-bold text-sky-300">
+                  {fmtMin(timeline.overtimeMin)}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400">وضعیت</span>
+                <span className="rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold px-2.5 py-1">
+                  {timeline.checkIn && timeline.checkOut
+                    ? "ثبت کامل"
+                    : timeline.checkIn
+                      ? "فقط ورود"
+                      : "ناقص"}
+                </span>
+              </div>
+            </div>
+
+            <p className="mt-4 text-[11px] text-slate-500 leading-relaxed">
+              بازه استراحت فعلاً نمایشی است. محاسبه دقیق شیفت و استراحت بعد از اتصال
+              به نرم‌افزار پردازش تردد تکمیل می‌شود.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ثبت دستی */}
       {showForm && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
           <form
@@ -533,6 +630,40 @@ export default function AttendancePage() {
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+function TimelineItem({
+  time,
+  label,
+  tone,
+}: {
+  time: string
+  label: string
+  tone: "green" | "blue"
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="font-black text-lg w-14 tabular-nums" dir="ltr">
+        {time}
+      </span>
+      <div className="flex-1">
+        <div
+          className={`h-2 rounded-full ${
+            tone === "green" ? "bg-emerald-500" : "bg-sky-500"
+          }`}
+        />
+      </div>
+      <span
+        className={`rounded-full text-xs font-bold px-2.5 py-1 ${
+          tone === "green"
+            ? "bg-emerald-500/20 text-emerald-300"
+            : "bg-sky-500/20 text-sky-300"
+        }`}
+      >
+        {label}
+      </span>
     </div>
   )
 }
