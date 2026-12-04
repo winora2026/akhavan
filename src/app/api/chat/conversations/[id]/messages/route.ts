@@ -2,14 +2,20 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 
-async function canAccess(conversationId: string, userId: string, role: string) {
-  if (role === "admin") return true
+async function isMember(conversationId: string, userId: string) {
   const m = await prisma.conversationMember.findUnique({
     where: {
       conversationId_userId: { conversationId, userId },
     },
   })
   return !!m
+}
+
+// خواندن: اعضای گفتگو + مدیر (فقط برای نمای مدیریتی و به‌صورت خواندنی)
+// نوشتن: فقط اعضای گفتگو
+async function canRead(conversationId: string, userId: string, role: string) {
+  if (role === "admin") return true
+  return isMember(conversationId, userId)
 }
 
 export async function GET(
@@ -23,7 +29,7 @@ export async function GET(
     }
 
     const { id } = await ctx.params
-    const ok = await canAccess(id, session.id, session.role)
+    const ok = await canRead(id, session.id, session.role)
     if (!ok) {
       return NextResponse.json({ error: "دسترسی ندارید" }, { status: 403 })
     }
@@ -114,7 +120,8 @@ export async function POST(
     }
 
     const { id } = await ctx.params
-    const ok = await canAccess(id, session.id, session.role)
+    // مدیر می‌تواند از نمای مدیریتی داخل گفتگوی خصوصی هم پیام بفرستد
+    const ok = await canRead(id, session.id, session.role)
     if (!ok) {
       return NextResponse.json({ error: "دسترسی ندارید" }, { status: 403 })
     }

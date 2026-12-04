@@ -46,6 +46,7 @@ export default function SmsReportPage() {
   const [toDate, setToDate] = useState<any>(todayPersian())
   const [type, setType] = useState("all")
   const [status, setStatus] = useState("all")
+  const [q, setQ] = useState("")
   const [rows, setRows] = useState<Row[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [loading, setLoading] = useState(false)
@@ -66,6 +67,7 @@ export default function SmsReportPage() {
       }
       params.set("type", type)
       params.set("status", status)
+      if (q.trim()) params.set("q", q.trim())
 
       const res = await fetch(`/api/sms/report?${params.toString()}`)
       const data = await res.json().catch(() => ({}))
@@ -197,7 +199,7 @@ export default function SmsReportPage() {
                 <option value="FAILED">ناموفق</option>
               </select>
             </div>
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="mb-1 block text-sm font-bold text-blue-900">نوع پیام</label>
               <select value={type} onChange={(e) => setType(e.target.value)} className={inputCls}>
                 <option value="all">همه پیام‌ها</option>
@@ -206,19 +208,34 @@ export default function SmsReportPage() {
                 <option value="measurement">پیام ثبت اندازه‌گیری</option>
               </select>
             </div>
-            <div className="md:col-span-3 flex gap-2">
+            <div className="md:col-span-4">
+              <label className="mb-1 block text-sm font-bold text-blue-900">جستجوی مشتری</label>
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    search()
+                  }
+                }}
+                placeholder="نام مشتری، موبایل یا شماره سفارش..."
+                className={inputCls}
+              />
+            </div>
+            <div className="md:col-span-12 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={search}
                 disabled={loading}
-                className="flex-1 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-white"
+                className="w-full sm:w-40 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-white"
               >
                 {loading ? "..." : "جستجو"}
               </button>
               <button
                 type="button"
                 onClick={exportCsv}
-                className="flex-1 rounded-xl border border-teal-600 bg-white px-4 py-2.5 text-sm font-bold text-teal-800 hover:bg-teal-50"
+                className="w-full sm:w-40 rounded-xl border border-teal-600 bg-white px-4 py-2.5 text-sm font-bold text-teal-800 hover:bg-teal-50"
               >
                 خروجی اکسل
               </button>
@@ -230,7 +247,11 @@ export default function SmsReportPage() {
           {loading ? (
             <p className="py-16 text-center font-bold text-blue-800">در حال بارگذاری...</p>
           ) : rows.length === 0 ? (
-            <p className="py-16 text-center font-bold text-blue-800">پیامی در این بازه پیدا نشد</p>
+            <p className="py-16 text-center font-bold text-blue-800">
+              {q.trim()
+                ? "پیامی با این مشخصات پیدا نشد"
+                : "پیامی در این بازه پیدا نشد"}
+            </p>
           ) : (
             <table className="w-full border-collapse border border-gray-400 text-sm">
               <thead>

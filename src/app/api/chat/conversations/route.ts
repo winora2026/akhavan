@@ -9,10 +9,10 @@ export async function GET() {
       return NextResponse.json({ error: "وارد نشده‌اید" }, { status: 401 })
     }
 
-    const isAdmin = session.role === "admin"
-
+    // فقط گفتگوهایی که کاربر خودش عضو آن‌هاست؛ حتی مدیر هم در لیست عادی
+    // گفتگوهای خصوصی دیگران را نمی‌بیند (نمای مدیریتی جداگانه است).
     const memberships = await prisma.conversationMember.findMany({
-      where: isAdmin ? {} : { userId: session.id },
+      where: { userId: session.id },
       include: {
         conversation: {
           include: {
@@ -29,7 +29,7 @@ export async function GET() {
               },
             },
             messages: {
-              where: isAdmin ? {} : { deletedAt: null },
+              where: { deletedAt: null },
               orderBy: { createdAt: "desc" },
               take: 1,
               include: {
@@ -46,7 +46,7 @@ export async function GET() {
       },
     })
 
-    // یکتا کردن گفتگوها (برای ادمین که ممکن است چند membership نباشد)
+    // یکتا کردن گفتگوها
     const map = new Map<string, any>()
 
     for (const m of memberships) {
@@ -95,70 +95,6 @@ export async function GET() {
           stationName: x.user.stationName,
         })),
       })
-    }
-
-    // ادمین: همه گفتگوها حتی بدون membership
-    if (isAdmin) {
-      const all = await prisma.conversation.findMany({
-        include: {
-          members: {
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  displayName: true,
-                  role: true,
-                  stationName: true,
-                },
-              },
-            },
-          },
-          messages: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            include: {
-              sender: { select: { id: true, displayName: true } },
-              order: { select: { id: true, orderNumber: true } },
-            },
-          },
-        },
-        orderBy: { updatedAt: "desc" },
-      })
-
-      for (const c of all) {
-        if (map.has(c.id)) continue
-        const last = c.messages[0] || null
-        map.set(c.id, {
-          id: c.id,
-          type: c.type,
-          title:
-            c.title ||
-            c.members
-              .map((x) => x.user.displayName)
-              .filter(Boolean)
-              .join(" · ") ||
-            "گفتگو",
-          groupKey: c.groupKey,
-          updatedAt: c.updatedAt,
-          lastMessage: last
-            ? {
-                id: last.id,
-                body: last.deletedAt ? "[پیام حذف‌شده]" : last.body,
-                createdAt: last.createdAt,
-                senderName: last.sender.displayName,
-                deleted: !!last.deletedAt,
-                orderNumber: last.order?.orderNumber || null,
-              }
-            : null,
-          unread: 0,
-          members: c.members.map((x) => ({
-            id: x.user.id,
-            displayName: x.user.displayName,
-            role: x.user.role,
-            stationName: x.user.stationName,
-          })),
-        })
-      }
     }
 
     const list = Array.from(map.values()).sort(

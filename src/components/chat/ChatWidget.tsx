@@ -49,11 +49,41 @@ type ChatUser = {
   stationName?: string | null
 }
 
+type OversightPair = {
+  id: string
+  updatedAt: string
+  messageCount: number
+  members: ChatUser[]
+  pairTitle: string
+  lastMessage: {
+    id: string
+    body: string
+    createdAt: string
+    senderName: string
+    orderNumber?: string | null
+  } | null
+}
+
 type ToastItem = {
   id: string
   title: string
   body: string
   conversationId: string
+}
+
+function pairToConversation(p: OversightPair): Conversation {
+  return {
+    id: p.id,
+    type: "OVERSIGHT",
+    title: p.pairTitle,
+    groupKey: null,
+    updatedAt: p.updatedAt,
+    unread: 0,
+    lastMessage: p.lastMessage
+      ? { ...p.lastMessage, deleted: false }
+      : null,
+    members: p.members,
+  }
 }
 
 const LOGO = "/akhavan-logo.png"
@@ -128,8 +158,12 @@ function Avatar({
 
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<"groups" | "direct">("groups")
+  const [tab, setTab] = useState<"groups" | "direct" | "oversight">("groups")
   const [conversations, setConversations] = useState<Conversation[]>([])
+  const [pairs, setPairs] = useState<OversightPair[]>([])
+  const [loadingPairs, setLoadingPairs] = useState(false)
+  const [me, setMe] = useState<{ id: string; role: string } | null>(null)
+  const [oversightMode, setOversightMode] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [text, setText] = useState("")
@@ -155,13 +189,57 @@ export default function ChatWidget() {
   } | null>(null)
 
   const knownMsgIds = useRef<Set<string>>(new Set())
+  const notificationReady = useRef(false)
+  const audioCtxRef = useRef<AudioContext | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const playAlarm = useCallback(() => {
+    try {
+      const Ctor =
+        window.AudioContext ||
+        (window as any).webkitAudioContext
+      if (!Ctor) return
+      if (!audioCtxRef.current) audioCtxRef.current = new Ctor()
+      const ctx = audioCtxRef.current
+      if (!ctx) return
+      if (ctx.state === "suspended") ctx.resume().catch(() => {})
+      const now = ctx.currentTime
+      ;[0, 0.28, 0.56].forEach((offset, i) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = "sine"
+        osc.frequency.value = i % 2 === 0 ? 880 : 660
+        gain.gain.setValueAtTime(0.0001, now + offset)
+        gain.gain.exponentialRampToValueAtTime(0.32, now + offset + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.24)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(now + offset)
+        osc.stop(now + offset + 0.26)
+      })
+    } catch {
+      // بعضی مرورگرها تا اولین کلیک اجازه‌ی صدا نمی‌دهند
+    }
+  }, [])
+
   useEffect(() => {
     setPathname(window.location.pathname)
+    const unlock = () => {
+      try {
+        const Ctor =
+          window.AudioContext ||
+          (window as any).webkitAudioContext
+        if (!Ctor) return
+        if (!audioCtxRef.current) audioCtxRef.current = new Ctor()
+        audioCtxRef.current?.resume().catch(() => {})
+      } catch {}
+      window.removeEventListener("pointerdown", unlock)
+    }
+    window.addEventListener("pointerdown", unlock)
+    return () => window.removeEventListener("pointerdown", unlock)
   }, [])
 
   const loadConversations = useCallback(
@@ -175,42 +253,36 @@ export default function ChatWidget() {
         setConversations(list)
         setTotalUnread(list.reduce((s, c) => s + (c.unread || 0), 0))
 
+        const fresh: ToastItem[] = []
         for (const c of list) {
           const lm = c.lastMessage
           if (!lm || lm.deleted) continue
           const key = lm.createdAt + c.id + (lm.body || "")
           if (knownMsgIds.current.has(key)) continue
-          if (knownMsgIds.current.size === 0) {
-            knownMsgIds.current.add(key)
-            continue
-          }
           knownMsgIds.current.add(key)
+
+          // اولین بارگذاری صفحه (یا بعد از رفرش) نباید پیام‌های قدیمی را اعلان کند
+          if (!notificationReady.current) continue
+          // فقط پیام خوانده‌نشده و از طرف دیگران
+          if (!c.unread) continue
           if (open && activeId === c.id) continue
-          setToasts((prev) => {
-            const id = `${c.id}-${Date.now()}`
-            const next = [
-              {
-                id,
-                title: c.title || lm.senderName,
-                body: (lm.body || "").slice(0, 80),
-                conversationId: c.id,
-              },
-              ...prev,
-            ].slice(0, 3)
-            setTimeout(() => {
-              setToasts((t) => t.filter((x) => x.id !== id))
-            }, 7000)
-            return next
+
+          fresh.push({
+            id: `${c.id}-${lm.createdAt}`,
+            title: c.title || lm.senderName,
+            body: (lm.body || "").slice(0, 100),
+            conversationId: c.id,
           })
         }
+        notificationReady.current = true
 
-        if (knownMsgIds.current.size === 0 && list.length) {
-          for (const c of list) {
-            if (c.lastMessage) {
-              knownMsgIds.current.add(
-                c.lastMessage.createdAt + c.id + (c.lastMessage.body || "")
-              )
-            }
+        if (fresh.length) {
+          setToasts((prev) => [...fresh, ...prev].slice(0, 3))
+          playAlarm()
+          for (const t of fresh) {
+            setTimeout(() => {
+              setToasts((x) => x.filter((i) => i.id !== t.id))
+            }, 12000)
           }
         }
       } catch {
@@ -218,8 +290,21 @@ export default function ChatWidget() {
         if (!silent) setLoadingList(false)
       }
     },
-    [open, activeId]
+    [open, activeId, playAlarm]
   )
+
+  const loadPairs = useCallback(async (silent = false) => {
+    if (!silent) setLoadingPairs(true)
+    try {
+      const res = await fetch("/api/chat/oversight")
+      if (!res.ok) return
+      const data = await res.json()
+      setPairs(Array.isArray(data.pairs) ? data.pairs : [])
+    } catch {
+    } finally {
+      if (!silent) setLoadingPairs(false)
+    }
+  }, [])
 
   const loadMessages = useCallback(async (id: string) => {
     setLoadingMsgs(true)
@@ -254,6 +339,22 @@ export default function ChatWidget() {
       if (pollRef.current) clearInterval(pollRef.current)
     }
   }, [loadConversations])
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user) setMe({ id: d.user.id, role: d.user.role })
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (tab !== "oversight" || me?.role !== "admin") return
+    loadPairs()
+    const t = setInterval(() => loadPairs(true), 8000)
+    return () => clearInterval(t)
+  }, [tab, me, loadPairs])
 
   useEffect(() => {
     if (activeId && open) {
@@ -322,6 +423,7 @@ export default function ChatWidget() {
       setPendingFile(null)
       await loadMessages(activeId)
       await loadConversations(true)
+      if (oversightMode) await loadPairs(true)
       inputRef.current?.focus()
     } finally {
       setSending(false)
@@ -364,6 +466,7 @@ export default function ChatWidget() {
     }
     setCompose(false)
     setComposeQuery("")
+    setOversightMode(false)
     setTab("direct")
     setActiveId(data.conversationId)
     await loadConversations(true)
@@ -371,7 +474,16 @@ export default function ChatWidget() {
 
   const groups = conversations.filter((c) => c.type === "GROUP")
   const directs = conversations.filter((c) => c.type === "DIRECT")
-  const list = (tab === "groups" ? groups : directs).filter((c) => {
+  const isAdmin = me?.role === "admin"
+  const sourceList = tab === "oversight"
+    ? pairs.map(pairToConversation)
+    : tab === "groups"
+    ? groups
+    : directs
+  const list = sourceList.filter((c) => {
+    // گفتگوهای خالی و قدیمی (مثل گفتگویی که فقط باز شده و پیامی ندارد)
+    // در لیست شلوغی ایجاد نکنند؛ فقط گفتگوی در حال انتخاب نمایش داده شود.
+    if (tab === "direct" && !c.lastMessage && c.id !== activeId) return false
     if (!searchConv.trim()) return true
     const q = searchConv.trim().toLowerCase()
     return (
@@ -380,7 +492,12 @@ export default function ChatWidget() {
     )
   })
 
-  const active = conversations.find((c) => c.id === activeId) || null
+  const activePair = oversightMode
+    ? pairs.find((p) => p.id === activeId) || null
+    : null
+  const active: Conversation | null = activePair
+    ? pairToConversation(activePair)
+    : conversations.find((c) => c.id === activeId) || null
 
   const filteredUsers = users.filter((u) => {
     if (!composeQuery.trim()) return true
@@ -397,25 +514,42 @@ export default function ChatWidget() {
 
   return (
     <>
-      {/* نوتیف */}
+      {/* اعلان پیام جدید: بالای صفحه + صدا */}
       <div
-        className="fixed bottom-24 right-4 z-[90] flex flex-col gap-2 print:hidden"
+        className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 print:hidden"
         dir="rtl"
-        style={{ maxWidth: 320 }}
+        style={{ width: "min(94vw, 440px)" }}
       >
         {toasts.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => {
+              const conv = conversations.find((c) => c.id === t.conversationId)
               setOpen(true)
+              setOversightMode(false)
+              setTab(conv?.type === "GROUP" ? "groups" : "direct")
               setActiveId(t.conversationId)
               setToasts((x) => x.filter((i) => i.id !== t.id))
             }}
-            className="text-right rounded-2xl bg-white shadow-2xl border-2 border-teal-300 px-4 py-3 hover:bg-teal-50 transition"
+            className="text-right rounded-2xl bg-white shadow-2xl border-2 border-red-400 ring-4 ring-red-200/70 px-4 py-3 hover:bg-red-50 transition"
           >
-            <p className="text-sm font-black text-teal-900">{t.title}</p>
-            <p className="text-xs text-slate-700 mt-1 line-clamp-2">{t.body}</p>
+            <div className="flex items-start gap-3">
+              <span className="text-2xl leading-none animate-bounce" aria-hidden>
+                🔔
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-black text-red-700">
+                  پیام خوانده‌نشده دارید
+                </p>
+                <p className="text-sm font-black text-teal-900 mt-1 truncate">
+                  {t.title}
+                </p>
+                <p className="text-xs text-slate-700 mt-0.5 line-clamp-2 leading-5">
+                  {t.body}
+                </p>
+              </div>
+            </div>
           </button>
         ))}
       </div>
@@ -490,8 +624,9 @@ export default function ChatWidget() {
                   onClick={() => {
                     setTab("groups")
                     setActiveId(null)
+                    setOversightMode(false)
                   }}
-                  className={`flex-1 py-2.5 text-sm font-black rounded-xl ${
+                  className={`flex-1 py-2.5 text-xs sm:text-sm font-black rounded-xl ${
                     tab === "groups"
                       ? "bg-teal-600 text-white shadow"
                       : "bg-white text-teal-800 border border-teal-200"
@@ -504,8 +639,9 @@ export default function ChatWidget() {
                   onClick={() => {
                     setTab("direct")
                     setActiveId(null)
+                    setOversightMode(false)
                   }}
-                  className={`flex-1 py-2.5 text-sm font-black rounded-xl ${
+                  className={`flex-1 py-2.5 text-xs sm:text-sm font-black rounded-xl ${
                     tab === "direct"
                       ? "bg-teal-600 text-white shadow"
                       : "bg-white text-teal-800 border border-teal-200"
@@ -513,10 +649,27 @@ export default function ChatWidget() {
                 >
                   شخصی
                 </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("oversight")
+                      setActiveId(null)
+                      setOversightMode(false)
+                    }}
+                    className={`flex-1 py-2.5 text-xs sm:text-sm font-black rounded-xl ${
+                      tab === "oversight"
+                        ? "bg-amber-500 text-white shadow"
+                        : "bg-white text-amber-800 border border-amber-300"
+                    }`}
+                  >
+                    مدیریت چت‌ها
+                  </button>
+                )}
               </div>
 
               <div className="flex-1 overflow-y-auto">
-                {loadingList && (
+                {(loadingList || (tab === "oversight" && loadingPairs)) && (
                   <p className="text-teal-800 text-sm p-4 font-bold">
                     بارگذاری...
                   </p>
@@ -527,20 +680,44 @@ export default function ChatWidget() {
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => setActiveId(c.id)}
+                      onClick={() => {
+                        setActiveId(c.id)
+                        setOversightMode(c.type === "OVERSIGHT")
+                      }}
                       className={`w-full flex items-center gap-3 px-3 py-3 text-right transition border-b border-teal-50 ${
                         selected ? "bg-teal-100" : "hover:bg-teal-50/80"
                       }`}
                     >
-                      <Avatar
-                        title={c.title}
-                        group={c.type === "GROUP"}
-                        size={48}
-                      />
+                      {c.type === "OVERSIGHT" ? (
+                        <div className="flex flex-col gap-1 shrink-0">
+                          <span className="rounded-full bg-teal-100 text-teal-900 text-[10px] font-black px-2 py-0.5 max-w-[86px] truncate">
+                            {c.members[0]?.displayName || "—"}
+                          </span>
+                          <span className="rounded-full bg-amber-100 text-amber-900 text-[10px] font-black px-2 py-0.5 max-w-[86px] truncate">
+                            {c.members[1]?.displayName || "—"}
+                          </span>
+                        </div>
+                      ) : (
+                        <Avatar
+                          title={c.title}
+                          group={c.type === "GROUP"}
+                          size={48}
+                        />
+                      )}
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-center gap-2">
-                          <p className="text-slate-900 font-black text-sm truncate">
-                            {c.title}
+                          <p
+                            className={`font-black text-sm truncate ${
+                              c.type === "OVERSIGHT"
+                                ? "text-amber-900"
+                                : "text-slate-900"
+                            }`}
+                          >
+                            {c.type === "OVERSIGHT"
+                              ? `${c.members[0]?.displayName || "—"} ↔ ${
+                                  c.members[1]?.displayName || "—"
+                                }`
+                              : c.title}
                           </p>
                           {c.lastMessage && (
                             <span className="text-[11px] text-teal-700 font-bold shrink-0">
@@ -554,20 +731,26 @@ export default function ChatWidget() {
                               ? `${c.lastMessage.senderName}: ${c.lastMessage.body}`
                               : "هنوز پیامی نیست"}
                           </p>
-                          {c.unread > 0 && (
+                          {c.type === "OVERSIGHT" ? (
+                            <span className="rounded-full bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 shrink-0">
+                              مدیریت
+                            </span>
+                          ) : c.unread > 0 ? (
                             <span className="rounded-full bg-teal-600 text-white text-[11px] font-black min-w-[22px] h-5 flex items-center justify-center px-1.5">
                               {c.unread}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       </div>
                     </button>
                   )
                 })}
-                {!list.length && !loadingList && (
+                {!list.length && !loadingList && !loadingPairs && (
                   <p className="text-teal-800 text-sm p-6 text-center font-bold">
                     {tab === "groups"
                       ? "گروهی نیست."
+                      : tab === "oversight"
+                      ? "گفتگوی خصوصی‌ای برای نمایش نیست."
                       : "گفتگوی شخصی نیست. با + پیام جدید بسازید."}
                   </p>
                 )}
@@ -652,7 +835,11 @@ export default function ChatWidget() {
                   <button
                     type="button"
                     onClick={() => setShowMembers((v) => !v)}
-                    className="h-14 px-4 flex items-center gap-3 border-b border-teal-100 bg-white hover:bg-teal-50 text-right w-full"
+                    className={`h-14 px-4 flex items-center gap-3 border-b text-right w-full ${
+                      active.type === "OVERSIGHT"
+                        ? "border-amber-200 bg-amber-50 hover:bg-amber-100"
+                        : "border-teal-100 bg-white hover:bg-teal-50"
+                    }`}
                   >
                     <Avatar
                       title={active.title}
@@ -660,11 +847,19 @@ export default function ChatWidget() {
                       size={40}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-slate-900 font-black text-sm truncate">
+                      <p
+                        className={`font-black text-sm truncate ${
+                          active.type === "OVERSIGHT"
+                            ? "text-amber-900"
+                            : "text-slate-900"
+                        }`}
+                      >
                         {active.title}
                       </p>
                       <p className="text-teal-800 text-[11px] font-bold">
-                        {active.type === "GROUP"
+                        {active.type === "OVERSIGHT"
+                          ? "نمای مدیریتی · مشاهده و ارسال پیام · کلیک برای دیدن اعضا"
+                          : active.type === "GROUP"
                           ? `${active.members?.length || 0} عضو · کلیک برای دیدن اسامی`
                           : "گفتگوی خصوصی"}
                       </p>
@@ -703,6 +898,23 @@ export default function ChatWidget() {
                       <p className="text-teal-800 text-xs text-center font-bold">
                         بارگذاری پیام‌ها...
                       </p>
+                    )}
+                    {!loadingMsgs && messages.length === 0 && (
+                      <div className="flex flex-col items-center justify-center gap-2 py-16 text-teal-800/60">
+                        <span className="text-3xl">💬</span>
+                        <p className="text-sm font-black">
+                          هنوز پیامی در این گفتگو نیست.
+                        </p>
+                        {active.type === "OVERSIGHT" ? (
+                          <p className="text-xs font-bold text-amber-700">
+                            این گفتگو در نمای مدیریتی است و می‌توانید پیام بفرستید.
+                          </p>
+                        ) : (
+                          <p className="text-xs font-bold">
+                            اولین پیام را از پایین بفرستید.
+                          </p>
+                        )}
+                      </div>
                     )}
                     {messages.map((m) => (
                       <div
@@ -753,7 +965,7 @@ export default function ChatWidget() {
                             </div>
                           ) : (
                             <>
-                              {m.attachmentUrl && !m.deleted && (
+                              {m.attachmentUrl && (!m.deleted || isAdmin) && (
                                 <div className="mb-2">
                                   {m.attachmentType === "image" ? (
                                     <a
@@ -781,13 +993,22 @@ export default function ChatWidget() {
                                   )}
                                 </div>
                               )}
-                              <p className="leading-relaxed whitespace-pre-wrap font-medium">
-                                {m.deleted ? "[پیام حذف‌شده]" : m.body}
-                              </p>
+                              {m.deleted && isAdmin && m.body ? (
+                                <div className="leading-relaxed whitespace-pre-wrap font-medium">
+                                  <span className="block text-[10px] font-black opacity-80 mb-1">
+                                    پیام حذف‌شده — نمایش مدیر
+                                  </span>
+                                  <span className="italic">{m.body}</span>
+                                </div>
+                              ) : (
+                                <p className="leading-relaxed whitespace-pre-wrap font-medium">
+                                  {m.deleted ? "[پیام حذف‌شده]" : m.body}
+                                </p>
+                              )}
                             </>
                           )}
 
-                          {m.orderNumber && !m.deleted && (
+                          {m.orderNumber && (!m.deleted || isAdmin) && (
                             <p
                               className={`text-[11px] mt-1 font-black ${
                                 m.isMine ? "text-amber-100" : "text-amber-700"
@@ -856,6 +1077,12 @@ export default function ChatWidget() {
 
                   {/* ورودی */}
                   <div className="p-3 bg-white border-t-2 border-teal-100">
+                    {active.type === "OVERSIGHT" && (
+                      <p className="mb-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-black text-amber-800 leading-5">
+                        نمای مدیریتی: پیام شما به‌عنوان مدیر در این گفتگوی
+                        خصوصی ارسال می‌شود.
+                      </p>
+                    )}
                     {pendingFile && (
                       <div className="mb-2 flex items-center gap-2 rounded-xl bg-teal-50 border border-teal-200 px-3 py-2">
                         <span className="text-xs font-bold text-teal-900 flex-1 truncate">

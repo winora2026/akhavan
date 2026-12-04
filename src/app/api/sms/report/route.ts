@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
     const sp = new URL(req.url).searchParams
     const type = sp.get("type") || "all" // all | order | ready | measurement
     const statusParam = sp.get("status") || "all" // all | SENT | FAILED
+    const q = (sp.get("q") || "").trim().toLowerCase()
 
     const fromRaw = sp.get("from")
     const toRaw = sp.get("to")
@@ -238,8 +239,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    rows.sort((a, b) => (b.sentAt || "").localeCompare(a.sentAt || ""))
-    const limited = rows.slice(0, MAX_ROWS)
+    // جستجو بر اساس نام مشتری (و برای راحتی، موبایل و شماره سفارش/اندازه‌گیری)
+    const filtered = q
+      ? rows.filter((r) =>
+          [r.customerName, r.mobile, r.orderNumber].some((v) =>
+            String(v || "").toLowerCase().includes(q)
+          )
+        )
+      : rows
+
+    filtered.sort((a, b) => (b.sentAt || "").localeCompare(a.sentAt || ""))
+    const limited = filtered.slice(0, MAX_ROWS)
 
     const summary = {
       total: limited.length,
@@ -248,7 +258,7 @@ export async function GET(req: NextRequest) {
       order: limited.filter((r) => r.type === "order").length,
       ready: limited.filter((r) => r.type === "ready").length,
       measurement: limited.filter((r) => r.type === "measurement").length,
-      truncated: rows.length > MAX_ROWS,
+      truncated: filtered.length > MAX_ROWS,
     }
 
     return NextResponse.json({ rows: limited, summary })
