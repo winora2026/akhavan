@@ -120,7 +120,7 @@ export default function SmsReportPage() {
 
   return (
     <div
-      className="min-h-screen p-4 bg-cover bg-center bg-fixed"
+      className="min-h-screen p-2 sm:p-4 bg-cover bg-center md:bg-fixed"
       style={{
         backgroundImage:
           "url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')",
@@ -132,8 +132,8 @@ export default function SmsReportPage() {
       <div className="relative z-10 max-w-[1600px] mx-auto">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/90 p-4 shadow-md border border-teal-300">
           <div>
-            <h1 className="text-2xl font-bold text-blue-950">گزارش پیامک‌ها</h1>
-            <p className="mt-1 text-sm text-blue-800">
+            <h1 className="text-xl sm:text-2xl font-bold text-blue-950">گزارش پیامک‌ها</h1>
+            <p className="mt-1 text-xs sm:text-sm text-blue-800">
               پیام‌هایی که برای مشتریان ارسال شده: «ثبت سفارش»، «آماده تحویل» و «ثبت اندازه‌گیری»
             </p>
           </div>
@@ -160,9 +160,9 @@ export default function SmsReportPage() {
         </div>
 
         <div className="mb-4 rounded-2xl bg-white/90 p-4 shadow-md border border-teal-300">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div className="md:col-span-2 relative z-30">
-              <label className="mb-1 block text-sm font-bold text-blue-900">از تاریخ</label>
+          <div className="grid grid-cols-2 md:grid-cols-12 gap-2 sm:gap-3 items-end">
+            <div className="col-span-1 md:col-span-2 relative z-30">
+              <label className="mb-1 block text-xs sm:text-sm font-bold text-blue-900">از تاریخ</label>
               <DatePicker
                 value={fromDate}
                 onChange={setFromDate}
@@ -176,8 +176,8 @@ export default function SmsReportPage() {
                 zIndex={1000}
               />
             </div>
-            <div className="md:col-span-2 relative z-30">
-              <label className="mb-1 block text-sm font-bold text-blue-900">تا تاریخ</label>
+            <div className="col-span-1 md:col-span-2 relative z-30">
+              <label className="mb-1 block text-xs sm:text-sm font-bold text-blue-900">تا تاریخ</label>
               <DatePicker
                 value={toDate}
                 onChange={setToDate}
@@ -191,16 +191,16 @@ export default function SmsReportPage() {
                 zIndex={1000}
               />
             </div>
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm font-bold text-blue-900">وضعیت</label>
+            <div className="col-span-1 md:col-span-2">
+              <label className="mb-1 block text-xs sm:text-sm font-bold text-blue-900">وضعیت</label>
               <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls}>
                 <option value="all">همه وضعیت‌ها</option>
                 <option value="SENT">ارسال‌شده</option>
                 <option value="FAILED">ناموفق</option>
               </select>
             </div>
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm font-bold text-blue-900">نوع پیام</label>
+            <div className="col-span-1 md:col-span-2">
+              <label className="mb-1 block text-xs sm:text-sm font-bold text-blue-900">نوع پیام</label>
               <select value={type} onChange={(e) => setType(e.target.value)} className={inputCls}>
                 <option value="all">همه پیام‌ها</option>
                 <option value="order">پیام ثبت سفارش</option>
@@ -208,8 +208,8 @@ export default function SmsReportPage() {
                 <option value="measurement">پیام ثبت اندازه‌گیری</option>
               </select>
             </div>
-            <div className="md:col-span-4">
-              <label className="mb-1 block text-sm font-bold text-blue-900">جستجوی مشتری</label>
+            <div className="col-span-2 md:col-span-4">
+              <label className="mb-1 block text-xs sm:text-sm font-bold text-blue-900">جستجوی مشتری</label>
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -223,19 +223,19 @@ export default function SmsReportPage() {
                 className={inputCls}
               />
             </div>
-            <div className="md:col-span-12 flex justify-end gap-2">
+            <div className="col-span-2 md:col-span-12 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={search}
                 disabled={loading}
-                className="w-full sm:w-40 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-white"
+                className="flex-1 sm:flex-none sm:w-40 rounded-xl bg-teal-500 hover:bg-teal-600 disabled:opacity-50 px-4 py-2.5 text-sm font-bold text-white"
               >
                 {loading ? "..." : "جستجو"}
               </button>
               <button
                 type="button"
                 onClick={exportCsv}
-                className="w-full sm:w-40 rounded-xl border border-teal-600 bg-white px-4 py-2.5 text-sm font-bold text-teal-800 hover:bg-teal-50"
+                className="flex-1 sm:flex-none sm:w-40 rounded-xl border border-teal-600 bg-white px-4 py-2.5 text-sm font-bold text-teal-800 hover:bg-teal-50"
               >
                 خروجی اکسل
               </button>
@@ -243,7 +243,7 @@ export default function SmsReportPage() {
           </div>
         </div>
 
-        <div className="overflow-auto rounded-2xl bg-white shadow-md p-4 border border-teal-300">
+        <div className="rounded-2xl bg-white shadow-md p-2 sm:p-4 border border-teal-300">
           {loading ? (
             <p className="py-16 text-center font-bold text-blue-800">در حال بارگذاری...</p>
           ) : rows.length === 0 ? (
@@ -253,6 +253,74 @@ export default function SmsReportPage() {
                 : "پیامی در این بازه پیدا نشد"}
             </p>
           ) : (
+            <>
+              {/* موبایل: کارت به‌جای جدول عریض */}
+              <div className="md:hidden space-y-2">
+                {rows.map((r, i) => (
+                  <article
+                    key={r.id}
+                    className="rounded-xl border border-teal-200 bg-white p-3 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-black text-blue-950">
+                          <span className="text-teal-700">{i + 1}. </span>
+                          {r.customerName}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-bold text-blue-700">
+                          شماره: {r.orderNumber}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold ${
+                          r.status === "SENT"
+                            ? "bg-green-100 text-green-800"
+                            : r.status === "FAILED"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {r.statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span
+                        className={`rounded-lg px-2 py-1 ${
+                          r.type === "order"
+                            ? "bg-blue-100 text-blue-800"
+                            : r.type === "ready"
+                              ? "bg-purple-100 text-purple-800"
+                              : "bg-orange-100 text-orange-800"
+                        }`}
+                      >
+                        {r.typeLabel}
+                      </span>
+                      <span
+                        className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-slate-800"
+                        dir="ltr"
+                      >
+                        {r.mobile || "بدون موبایل"}
+                      </span>
+                      <span className="text-slate-600">
+                        {formatDateTime(r.sentAt)}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-xs leading-6 text-slate-800 line-clamp-4">
+                      {r.text}
+                    </p>
+                    {r.note && (
+                      <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                        {r.note}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+
+              {/* دسکتاپ: جدول کامل */}
+              <div className="hidden md:block overflow-auto">
             <table className="w-full border-collapse border border-gray-400 text-sm">
               <thead>
                 <tr className="bg-teal-100">
@@ -313,6 +381,8 @@ export default function SmsReportPage() {
                 ))}
               </tbody>
             </table>
+              </div>
+            </>
           )}
         </div>
 

@@ -590,7 +590,9 @@ export default function ChatWidget() {
         >
           <div className="w-full max-w-5xl h-[min(90vh,740px)] bg-white rounded-2xl shadow-2xl overflow-hidden flex border border-teal-200">
             {/* سایدبار */}
-            <div className="w-full sm:w-[340px] flex flex-col bg-white border-l border-teal-100">
+            <div
+              className={`${activeId || compose ? "hidden sm:flex" : "flex"} w-full sm:w-[340px] flex-col bg-white border-l border-teal-100`}
+            >
               <div className="px-3 pt-3 pb-2 flex items-center gap-2 bg-gradient-to-l from-teal-600 to-teal-500">
                 <button
                   type="button"
@@ -758,7 +760,9 @@ export default function ChatWidget() {
             </div>
 
             {/* پنل اصلی */}
-            <div className="hidden sm:flex flex-1 flex-col bg-[#eef8f5]">
+            <div
+              className={`${activeId || compose ? "flex" : "hidden sm:flex"} flex-1 flex-col bg-[#eef8f5] min-w-0`}
+            >
               {!activeId && !compose && (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 text-teal-800/60">
                   <img src={LOGO} alt="اخوان" className="w-16 h-16 object-contain opacity-80" />
@@ -832,42 +836,63 @@ export default function ChatWidget() {
 
               {activeId && active && !compose && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => setShowMembers((v) => !v)}
-                    className={`h-14 px-4 flex items-center gap-3 border-b text-right w-full ${
+                  <div
+                    className={`h-14 px-2 sm:px-4 flex items-center gap-2 border-b ${
                       active.type === "OVERSIGHT"
-                        ? "border-amber-200 bg-amber-50 hover:bg-amber-100"
-                        : "border-teal-100 bg-white hover:bg-teal-50"
+                        ? "border-amber-200 bg-amber-50"
+                        : "border-teal-100 bg-white"
                     }`}
                   >
-                    <Avatar
-                      title={active.title}
-                      group={active.type === "GROUP"}
-                      size={40}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className={`font-black text-sm truncate ${
-                          active.type === "OVERSIGHT"
-                            ? "text-amber-900"
-                            : "text-slate-900"
-                        }`}
-                      >
-                        {active.title}
-                      </p>
-                      <p className="text-teal-800 text-[11px] font-bold">
-                        {active.type === "OVERSIGHT"
-                          ? "نمای مدیریتی · مشاهده و ارسال پیام · کلیک برای دیدن اعضا"
-                          : active.type === "GROUP"
-                          ? `${active.members?.length || 0} عضو · کلیک برای دیدن اسامی`
-                          : "گفتگوی خصوصی"}
-                      </p>
-                    </div>
-                    <span className="text-teal-700 text-xs font-black">
-                      {showMembers ? "بستن" : "اعضا"}
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveId(null)
+                        setOversightMode(false)
+                        setShowMembers(false)
+                      }}
+                      className="sm:hidden shrink-0 rounded-lg px-2 py-2 text-teal-900 text-xl font-black leading-none hover:bg-teal-50"
+                      aria-label="بازگشت به لیست گفتگوها"
+                      title="بازگشت به لیست"
+                    >
+                      →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowMembers((v) => !v)}
+                      className={`flex flex-1 min-w-0 items-center gap-3 text-right rounded-lg py-1 ${
+                        active.type === "OVERSIGHT"
+                          ? "hover:bg-amber-100"
+                          : "hover:bg-teal-50"
+                      }`}
+                    >
+                      <Avatar
+                        title={active.title}
+                        group={active.type === "GROUP"}
+                        size={40}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`font-black text-sm truncate ${
+                            active.type === "OVERSIGHT"
+                              ? "text-amber-900"
+                              : "text-slate-900"
+                          }`}
+                        >
+                          {active.title}
+                        </p>
+                        <p className="text-teal-800 text-[11px] font-bold">
+                          {active.type === "OVERSIGHT"
+                            ? "نمای مدیریتی · مشاهده و ارسال پیام · کلیک برای دیدن اعضا"
+                            : active.type === "GROUP"
+                            ? `${active.members?.length || 0} عضو · کلیک برای دیدن اسامی`
+                            : "گفتگوی خصوصی"}
+                        </p>
+                      </div>
+                      <span className="text-teal-700 text-xs font-black">
+                        {showMembers ? "بستن" : "اعضا"}
+                      </span>
+                    </button>
+                  </div>
 
                   {showMembers && (
                     <div className="border-b border-teal-100 bg-teal-50 max-h-52 overflow-y-auto">

@@ -101,7 +101,7 @@ export default function LoginPage() {
 
       <form
         onSubmit={onSubmit}
-        className="relative z-10 w-full max-w-md rounded-2xl bg-white/95 shadow-2xl p-8 border border-teal-100 backdrop-blur-sm"
+        className="relative z-10 w-full max-w-md rounded-2xl bg-white/95 shadow-2xl p-5 sm:p-8 border border-teal-100 backdrop-blur-sm"
         autoComplete="on"
       >
         <div className="text-center mb-8">

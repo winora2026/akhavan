@@ -63,6 +63,44 @@ html body {
   }
 }
 
+/* ───────── بهبود نمایش در موبایل ───────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 767px) {
+  /* لمس روانتر روی موبایل */
+  button,
+  [role="button"],
+  a,
+  select,
+  input[type="checkbox"],
+  input[type="radio"] {
+    touch-action: manipulation;
+  }
+
+  /* جدول‌های عریض بدون بریدن محتوا، داخل خودشان اسکرول شوند */
+  .overflow-auto,
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+  }
+}
+
+/* جلوگیری از زوم خودکار iOS هنگام فوکوس روی ورودی‌ها */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 /* ارتفاع محتوای صفحه‌ها با احتساب نوار تب‌های بالا (متغیر --app-tabs-h را AppTabs تنظیم می‌کند) */
 @utility app-h {
   height: calc(100vh - var(--app-tabs-h, 2.5rem));
