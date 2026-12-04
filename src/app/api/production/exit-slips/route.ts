@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { cleanCode, nameKey, seedCodeByName } from "@/lib/sepidar/customerCodes"
 
 export const dynamic = "force-dynamic"
 
@@ -24,6 +25,20 @@ function textVariants(q: string) {
   const arabic = base.replace(/ی/g, "ي").replace(/ک/g, "ك")
   const persian = base.replace(/ي/g, "ی").replace(/ك/g, "ک")
   return Array.from(new Set([base, arabic, persian])).filter(Boolean)
+}
+
+/**
+ * کد مشتریِ درست برای چاپ: کد واقعیِ ثبت‌شده در دیتابیس، و اگر کدِ موقتِ خودکار
+ * (مثل «C-1759123456789» که هنگام ساخت مشتری از صفحه‌ی سفارش ساخته می‌شود) بود،
+ * کدِ واقعیِ همان نام از لیست مشتریان قدیمی — همان قاعده‌ی صفحه‌ی فاکتورها.
+ */
+function resolveCustomerCode(
+  name: string | null | undefined,
+  dbCode: string | null | undefined
+): string | null {
+  const real = cleanCode(dbCode)
+  if (real) return real
+  return seedCodeByName.get(nameKey(name || "")) || null
 }
 
 function isLoadingName(name: string) {
@@ -79,7 +94,7 @@ async function withCustomerCodes<
       byName.get(s.customerName)
     return {
       ...s,
-      customerCode: c?.code ?? null,
+      customerCode: resolveCustomerCode(s.customerName, c?.code),
       customerPhone: s.customerPhone ?? c?.phone ?? null,
     }
   })
