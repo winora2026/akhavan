@@ -91,6 +91,7 @@ export default function AttendancePage() {
     notes: "",
   })
   const [saving, setSaving] = useState(false)
+  const [syncing, setSyncing] = useState(false)
 
   /** تایم‌لاین یک روز */
   const [timeline, setTimeline] = useState<Row | null>(null)
@@ -160,6 +161,38 @@ export default function AttendancePage() {
       alert(err.message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  /** دریافت تردد از دیتابیس دستگاه ساعت‌زنی */
+  const syncFromDevice = async () => {
+    if (!from?.toDate || !to?.toDate) return alert("بازه تاریخ را انتخاب کنید")
+    setSyncing(true)
+    try {
+      const res = await fetch("/api/hr/attendance/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: from.toDate().toISOString(),
+          to: to.toDate().toISOString(),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا در دریافت از دستگاه")
+      const parts = [
+        `تردد خام دستگاه: ${data.devicePunches}`,
+        `ثبت جدید: ${data.created}`,
+        `به‌روزرسانی: ${data.updated}`,
+      ]
+      if (data.unmatchedCodes?.length)
+        parts.push(`کد بدون پرسنل: ${data.unmatchedCodes.join("، ")}`)
+      if (data.invalidTimes) parts.push(`ساعت نامعتبر: ${data.invalidTimes}`)
+      alert(parts.join("\n"))
+      load()
+    } catch (e: any) {
+      alert(e.message)
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -329,6 +362,13 @@ export default function AttendancePage() {
           >
             + ثبت دستی
           </button>
+          <button
+            onClick={syncFromDevice}
+            disabled={syncing}
+            className="rounded-xl bg-indigo-700 text-white font-bold px-4 py-2 text-sm disabled:opacity-60"
+          >
+            {syncing ? "در حال دریافت..." : "دریافت از دستگاه تردد"}
+          </button>
           <label className="rounded-xl border border-teal-400 bg-white px-4 py-2 font-bold text-teal-800 cursor-pointer text-sm">
             ورود CSV
             <input
@@ -370,7 +410,7 @@ export default function AttendancePage() {
             <p className="p-8 text-center font-bold">در حال بارگذاری...</p>
           ) : items.length === 0 ? (
             <p className="p-8 text-center font-bold text-gray-600">
-              رکوردی نیست. ثبت دستی یا ورود CSV — بعداً به دستگاه تردد وصل می‌شود.
+              رکوردی نیست. دکمه‌ی «دریافت از دستگاه تردد» را بزنید یا ثبت دستی/CSV کنید.
             </p>
           ) : (
             <table className="w-full text-sm border-collapse">
@@ -422,11 +462,13 @@ export default function AttendancePage() {
                       {fmtMinShort(r.overtimeMin)}
                     </td>
                     <td className="p-2 text-center text-xs">
-                      {r.source === "IMPORT"
-                        ? "فایل"
-                        : r.source === "API"
-                          ? "API"
-                          : "دستی"}
+                      {r.source === "DEVICE"
+                        ? "دستگاه"
+                        : r.source === "IMPORT"
+                          ? "فایل"
+                          : r.source === "API"
+                            ? "API"
+                            : "دستی"}
                     </td>
                   </tr>
                 ))}
