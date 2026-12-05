@@ -8,7 +8,7 @@ import persian_fa from "react-date-object/locales/persian_fa"
 
 type Row = {
   id: string
-  type: "order" | "ready" | "measurement"
+  type: "order" | "ready" | "measurement" | "measurement_fixed"
   typeLabel: string
   customerName: string
   mobile: string | null
@@ -27,6 +27,7 @@ type Summary = {
   order: number
   ready: number
   measurement: number
+  measurement_fixed: number
   truncated: boolean
 }
 
@@ -205,7 +206,8 @@ export default function SmsReportPage() {
                 <option value="all">همه پیام‌ها</option>
                 <option value="order">پیام ثبت سفارش</option>
                 <option value="ready">پیام آماده تحویل</option>
-                <option value="measurement">پیام ثبت اندازه‌گیری</option>
+                <option value="measurement">ثبت اندازه‌گیری</option>
+                <option value="measurement_fixed">اندازه‌گیری فیکس شده</option>
               </select>
             </div>
             <div className="col-span-2 md:col-span-4">
@@ -291,7 +293,9 @@ export default function SmsReportPage() {
                             ? "bg-blue-100 text-blue-800"
                             : r.type === "ready"
                               ? "bg-purple-100 text-purple-800"
-                              : "bg-orange-100 text-orange-800"
+                              : r.type === "measurement_fixed"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-orange-100 text-orange-800"
                         }`}
                       >
                         {r.typeLabel}
@@ -350,7 +354,9 @@ export default function SmsReportPage() {
                             ? "bg-blue-100 text-blue-800"
                             : r.type === "ready"
                               ? "bg-purple-100 text-purple-800"
-                              : "bg-orange-100 text-orange-800"
+                              : r.type === "measurement_fixed"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-orange-100 text-orange-800"
                         }`}
                       >
                         {r.typeLabel}
@@ -405,6 +411,9 @@ export default function SmsReportPage() {
             </span>
             <span>
               ثبت اندازه‌گیری: <span className="text-orange-700">{summary?.measurement ?? 0}</span>
+            </span>
+            <span>
+              اندازه‌گیری فیکس شده: <span className="text-amber-700">{summary?.measurement_fixed ?? 0}</span>
             </span>
           </div>
           {summary?.truncated && (

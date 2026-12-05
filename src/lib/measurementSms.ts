@@ -1,16 +1,46 @@
-// ───────────── پیامک خودکار ثبت درخواست اندازه‌گیری ─────────────
-// بعد از ثبت درخواست در صفحه‌ی /execution/measurement، به اولین شماره‌ی موبایلِ ثبت‌شده
-// یک پیامک تأیید ارسال می‌شود. نتیجه در همان رکورد (smsStatus / smsSentAt) ذخیره می‌شود.
-// - با MEASUREMENT_SMS_ENABLED=true در .env فعال می‌شود.
-// - هیچ‌وقت ارور پرتاب نمی‌کند تا ثبت درخواست خراب نشود.
+// ───────────── پیامک‌های اندازه‌گیری ─────────────
+// 1) ثبت درخواست: بعد از ثبت در /execution/measurement به اولین موبایل معتبر ارسال می‌شود.
+//    نتیجه در همان رکورد (smsStatus / smsSentAt) ذخیره می‌شود.
+//    - با MEASUREMENT_SMS_ENABLED=true در .env فعال می‌شود.
+// 2) فیکس‌شدن زمان: وقتی نصاب زمان را با مشتری هماهنگ می‌کند، پیامک دیگری ارسال می‌شود
+//    (از صفحه اندازه‌گیری) و همان smsStatus/smsSentAt روی رکورد به‌روز می‌شود.
+// هیچ‌وقت ارور پرتاب نمی‌شود تا ثبت/ویرایش درخواست خراب نشود.
 
 import { prisma } from "@/lib/prisma"
 import { normalizeIranMobile, sendSms } from "@/lib/sms"
+
+export const MEASUREMENT_INSTALLER_NAME = "آقای صادق منفرد"
+export const MEASUREMENT_INSTALLER_PHONE = "09127372431"
 
 export function buildMeasurementSms(customerName: string, measurementNumber: string) {
   return (
     `مشتری گرامی ${customerName}، درخواست اندازه‌گیری شما با شماره ${measurementNumber} ` +
     `در شرکت شیشه و آینه اخوان ثبت شد. هماهنگی حضور در محل انجام می‌شود. تماس: ۰۲۱۹۱۰۰۵۱۰۳`
+  )
+}
+
+function formatFaDate(dt?: Date | string | null) {
+  if (!dt) return "—"
+  try {
+    return new Date(dt).toLocaleDateString("fa-IR")
+  } catch {
+    return "—"
+  }
+}
+
+export function buildMeasurementAppointmentSms(row: {
+  customerName: string
+  appointmentDate?: Date | string | null
+  appointmentTimeFrom?: string | null
+  appointmentTimeTo?: string | null
+}) {
+  const dateFa = formatFaDate(row.appointmentDate)
+  const from = row.appointmentTimeFrom || "—"
+  const to = row.appointmentTimeTo || "—"
+  return (
+    `مشتری گرامی ${row.customerName}،\n` +
+    `${MEASUREMENT_INSTALLER_NAME}، نصاب شرکت شیشه و آینه اخوان، در تاریخ ${dateFa} بین ساعت ${from} تا ${to} برای اندازه‌گیری در محل شما حضور می‌یابد.\n` +
+    `هماهنگی مجدد: ${MEASUREMENT_INSTALLER_PHONE}`
   )
 }
 

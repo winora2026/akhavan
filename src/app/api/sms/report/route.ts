@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import { buildOrderSms, normalizeIranMobile, pickCustomerPhone } from "@/lib/sms"
 import { buildReadyForDeliverySms } from "@/lib/orderReadySms"
-import { buildMeasurementSms } from "@/lib/measurementSms"
+import { buildMeasurementSms, buildMeasurementAppointmentSms } from "@/lib/measurementSms"
 import { exitPublicLink, orderPublicLink } from "@/lib/publicLinks"
 import { normalizeFaText, compactFaText } from "@/lib/fa"
 
@@ -20,7 +20,7 @@ const MAX_ROWS = 800
 
 type ReportRow = {
   id: string
-  type: "order" | "ready" | "measurement"
+  type: "order" | "ready" | "measurement" | "measurement_fixed"
   typeLabel: string
   customerName: string
   mobile: string | null
@@ -195,8 +195,8 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // ── پیام «ثبت اندازه‌گیری» ──
-    if (type === "all" || type === "measurement") {
+    // ── پیام‌های «اندازه‌گیری» (ثبت درخواست / فیکس شدن زمان) ──
+    if (type === "all" || type === "measurement" || type === "measurement_fixed") {
       const statuses =
         statusParam === "SENT"
           ? ["SENT"]
@@ -227,18 +227,34 @@ export async function GET(req: NextRequest) {
           }
         } catch {}
         const sentAt: Date | null = m.smsSentAt || m.updatedAt || m.createdAt
+        // اگر زمان اندازه‌گیری فیکس شده، آخرین پیامک مربوط به «فیکس شدن زمان» است
+        // (ارسال از صفحه اندازه‌گیری همان smsStatus/smsSentAt را به‌روز می‌کند).
+        const isFixed = Boolean(m.appointmentFixed && m.appointmentDate)
+        const rowType: ReportRow["type"] = isFixed ? "measurement_fixed" : "measurement"
+        // وقتی فیلتر نوع خاصی انتخاب شده، فقط همان نوع را نشان بده
+        if (type === "measurement" && isFixed) continue
+        if (type === "measurement_fixed" && !isFixed) continue
         rows.push({
           id: `measurement-${m.id}`,
-          type: "measurement",
-          typeLabel: "ثبت اندازه‌گیری",
+          type: rowType,
+          typeLabel: isFixed ? "اندازه‌گیری فیکس شده" : "ثبت اندازه‌گیری",
           customerName: m.customerName,
           mobile,
           orderNumber: m.measurementNumber,
           sentAt: sentAt ? sentAt.toISOString() : null,
           status: st,
           statusLabel: STATUS_LABEL[st],
-          text: buildMeasurementSms(m.customerName, m.measurementNumber),
-          note: "ارسال خودکار هنگام ثبت درخواست",
+          text: isFixed
+            ? buildMeasurementAppointmentSms({
+                customerName: m.customerName,
+                appointmentDate: m.appointmentDate,
+                appointmentTimeFrom: m.appointmentTimeFrom,
+                appointmentTimeTo: m.appointmentTimeTo,
+              })
+            : buildMeasurementSms(m.customerName, m.measurementNumber),
+          note: isFixed
+            ? "ارسال هنگام فیکس‌شدن زمان اندازه‌گیری"
+            : "ارسال خودکار هنگام ثبت درخواست",
         })
       }
     }
@@ -269,6 +285,7 @@ export async function GET(req: NextRequest) {
       order: limited.filter((r) => r.type === "order").length,
       ready: limited.filter((r) => r.type === "ready").length,
       measurement: limited.filter((r) => r.type === "measurement").length,
+      measurement_fixed: limited.filter((r) => r.type === "measurement_fixed").length,
       truncated: filtered.length > MAX_ROWS,
     }
 
