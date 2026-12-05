@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma"
 import { normalizeIranMobile, sendSms } from "@/lib/sms"
 
-export const MEASUREMENT_INSTALLER_NAME = "آقای صادق منفرد"
+export const MEASUREMENT_INSTALLER_NAME = "آقای هادی زنگنه"
 export const MEASUREMENT_INSTALLER_PHONE = "09127372431"
 
 export function buildMeasurementSms(customerName: string, measurementNumber: string) {
@@ -33,14 +33,18 @@ export function buildMeasurementAppointmentSms(row: {
   appointmentDate?: Date | string | null
   appointmentTimeFrom?: string | null
   appointmentTimeTo?: string | null
+  installerName?: string | null
+  installerPhone?: string | null
 }) {
   const dateFa = formatFaDate(row.appointmentDate)
   const from = row.appointmentTimeFrom || "—"
   const to = row.appointmentTimeTo || "—"
+  const installerName = String(row.installerName || "").trim() || MEASUREMENT_INSTALLER_NAME
+  const installerPhone = String(row.installerPhone || "").trim() || MEASUREMENT_INSTALLER_PHONE
   return (
     `مشتری گرامی ${row.customerName}،\n` +
-    `${MEASUREMENT_INSTALLER_NAME}، نصاب شرکت شیشه و آینه اخوان، در تاریخ ${dateFa} بین ساعت ${from} تا ${to} برای اندازه‌گیری در محل شما حضور می‌یابد.\n` +
-    `هماهنگی مجدد: ${MEASUREMENT_INSTALLER_PHONE}`
+    `${installerName}، نصاب شرکت شیشه و آینه اخوان، در تاریخ ${dateFa} بین ساعت ${from} تا ${to} برای اندازه‌گیری در محل شما حضور می‌یابد.\n` +
+    `هماهنگی مجدد: ${installerPhone}`
   )
 }
 

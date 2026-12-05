@@ -6,8 +6,8 @@ import DatePicker, { DateObject } from "react-multi-date-picker"
 import persian from "react-date-object/calendars/persian"
 import persian_fa from "react-date-object/locales/persian_fa"
 
-const INSTALLER_NAME = "آقای هادی زنگنه"
-const INSTALLER_PHONE = "09127372431"
+const DEFAULT_INSTALLER_NAME = "آقای هادی زنگنه"
+const DEFAULT_INSTALLER_PHONE = "09127372431"
 
 type Measurement = {
   id: string
@@ -168,14 +168,18 @@ function buildSmsText(row: {
   appointmentDate?: string | null
   appointmentTimeFrom?: string | null
   appointmentTimeTo?: string | null
+  installerName?: string | null
+  installerPhone?: string | null
 }) {
   const dateFa = formatFa(row.appointmentDate)
   const from = row.appointmentTimeFrom || "—"
   const to = row.appointmentTimeTo || "—"
+  const name = String(row.installerName || "").trim() || DEFAULT_INSTALLER_NAME
+  const phone = String(row.installerPhone || "").trim() || DEFAULT_INSTALLER_PHONE
   return (
     `مشتری گرامی ${row.customerName}،\n` +
-    `${INSTALLER_NAME}، نصاب شرکت شیشه و آینه اخوان، در تاریخ ${dateFa} بین ساعت ${from} تا ${to} برای اندازه‌گیری در محل شما حضور می‌یابد.\n` +
-    `هماهنگی مجدد: ${INSTALLER_PHONE}`
+    `${name}، نصاب شرکت شیشه و آینه اخوان، در تاریخ ${dateFa} بین ساعت ${from} تا ${to} برای اندازه‌گیری در محل شما حضور می‌یابد.\n` +
+    `هماهنگی مجدد: ${phone}`
   )
 }
 
@@ -207,6 +211,8 @@ export default function MeasurementPage() {
   const [editing, setEditing] = useState<Measurement | null>(null)
   const [saving, setSaving] = useState(false)
   const [currentUser, setCurrentUser] = useState("")
+  const [installerName, setInstallerName] = useState(DEFAULT_INSTALLER_NAME)
+  const [installerPhone, setInstallerPhone] = useState(DEFAULT_INSTALLER_PHONE)
 
   // فرم ثبت (فروش)
   const [introducerName, setIntroducerName] = useState("")
@@ -492,8 +498,8 @@ export default function MeasurementPage() {
               measurementDate?.toDate?.()?.toISOString?.() ||
               new Date(Date.now() + 2 * 86400000).toISOString(),
             notes,
-            installerName: INSTALLER_NAME,
-            installerPhone: INSTALLER_PHONE,
+            installerName: installerName.trim() || DEFAULT_INSTALLER_NAME,
+            installerPhone: installerPhone.trim() || DEFAULT_INSTALLER_PHONE,
             ...(editing ? {} : { salesRep: currentUser }),
           }),
         }
@@ -522,6 +528,8 @@ export default function MeasurementPage() {
     setDetail(row)
     setResultNotes(row.resultNotes || "")
     setResultLocation(parseLocation(row.resultLocation))
+    setInstallerName(row.installerName || DEFAULT_INSTALLER_NAME)
+    setInstallerPhone(row.installerPhone || DEFAULT_INSTALLER_PHONE)
     setResultFiles(
       parseJsonArray(row.resultMedia).map((url) => ({
         url,
@@ -634,6 +642,8 @@ export default function MeasurementPage() {
     const text = buildSmsText({
       customerName: row.customerName,
       ...payload,
+      installerName: installerName.trim() || DEFAULT_INSTALLER_NAME,
+      installerPhone: installerPhone.trim() || DEFAULT_INSTALLER_PHONE,
     })
     try {
       const res = await fetch("/api/sms/send", {
@@ -685,9 +695,9 @@ export default function MeasurementPage() {
         appointmentTimeTo: apptTo,
         appointmentFixed: true,
         measurementDate: iso,
-        installerName: INSTALLER_NAME,
-        installerPhone: INSTALLER_PHONE,
-        assignedTo: currentUser || INSTALLER_NAME,
+        installerName: installerName.trim() || DEFAULT_INSTALLER_NAME,
+        installerPhone: installerPhone.trim() || DEFAULT_INSTALLER_PHONE,
+        assignedTo: currentUser || installerName.trim() || DEFAULT_INSTALLER_NAME,
         status: "PENDING",
         ...(reschedule
           ? { notes: `${detail.notes || ""}\n[موکول] به ${formatFa(iso)} ${apptFrom}-${apptTo}`.trim() }
@@ -736,9 +746,9 @@ export default function MeasurementPage() {
           voiceNotes: voiceFiles.map((f) => f.url),
           resultLocation: resultLocation ? JSON.stringify(resultLocation) : null,
           status: markDone ? "DONE" : detail.status,
-          assignedTo: currentUser || INSTALLER_NAME,
-          installerName: INSTALLER_NAME,
-          installerPhone: INSTALLER_PHONE,
+          assignedTo: currentUser || installerName.trim() || DEFAULT_INSTALLER_NAME,
+          installerName: installerName.trim() || DEFAULT_INSTALLER_NAME,
+          installerPhone: installerPhone.trim() || DEFAULT_INSTALLER_PHONE,
         }),
       })
       const data = await res.json()
@@ -795,9 +805,9 @@ export default function MeasurementPage() {
                   {r.body}
                 </p>
                 <p className="text-xs text-amber-800 mt-1">
-                  نصاب: {INSTALLER_NAME} —{" "}
-                  <a className="underline" href={`tel:${INSTALLER_PHONE}`}>
-                    {INSTALLER_PHONE}
+                  نصاب: {installerName || DEFAULT_INSTALLER_NAME} —{" "}
+                  <a className="underline" href={`tel:${installerPhone || DEFAULT_INSTALLER_PHONE}`}>
+                    {installerPhone || DEFAULT_INSTALLER_PHONE}
                   </a>
                 </p>
                 <button
@@ -826,9 +836,9 @@ export default function MeasurementPage() {
             </h1>
           </div>
           <div className="text-xs md:text-sm font-bold text-blue-900 bg-white/80 rounded-xl px-3 py-2 border border-teal-200">
-            نصاب: {INSTALLER_NAME}{" "}
-            <a href={`tel:${INSTALLER_PHONE}`} className="text-teal-700 underline dir-ltr">
-              {INSTALLER_PHONE}
+            نصاب: {installerName || DEFAULT_INSTALLER_NAME}{" "}
+            <a href={`tel:${installerPhone || DEFAULT_INSTALLER_PHONE}`} className="text-teal-700 underline dir-ltr">
+              {installerPhone || DEFAULT_INSTALLER_PHONE}
             </a>
           </div>
           <button
@@ -1082,7 +1092,7 @@ export default function MeasurementPage() {
 
         <p className="mt-2 text-xs text-blue-900/80 font-semibold">
           ثبت درخواست توسط کارشناس فروش است. تعیین وقت، پیامک مشتری و تکمیل
-          نتیجه توسط نصاب ({INSTALLER_NAME}) انجام می‌شود. برای تماس مستقیم روی
+          نتیجه توسط نصاب ({installerName || DEFAULT_INSTALLER_NAME}) انجام می‌شود. برای تماس مستقیم روی
           شماره تلفن بزنید.
         </p>
       </div>
@@ -1332,9 +1342,9 @@ export default function MeasurementPage() {
               ))}
             </p>
             <p className="text-xs text-blue-800 mb-3">
-              کارشناس: {detail.salesRep || "—"} | نصاب: {INSTALLER_NAME}{" "}
-              <a className="underline dir-ltr" href={`tel:${INSTALLER_PHONE}`}>
-                {INSTALLER_PHONE}
+              کارشناس: {detail.salesRep || "—"} | نصاب: {installerName || DEFAULT_INSTALLER_NAME}{" "}
+              <a className="underline dir-ltr" href={`tel:${installerPhone || DEFAULT_INSTALLER_PHONE}`}>
+                {installerPhone || DEFAULT_INSTALLER_PHONE}
               </a>
             </p>
 
@@ -1353,6 +1363,26 @@ export default function MeasurementPage() {
                       : ""}
                   </p>
                 )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                  <div>
+                    <label className="text-xs font-bold block mb-1">نام نصاب</label>
+                    <input
+                      className="w-full rounded-xl border px-2 py-2 text-sm"
+                      value={installerName}
+                      onChange={(e) => setInstallerName(e.target.value)}
+                      placeholder="نام نصاب"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold block mb-1">موبایل نصاب</label>
+                    <input
+                      className="w-full rounded-xl border px-2 py-2 text-sm dir-ltr"
+                      value={installerPhone}
+                      onChange={(e) => setInstallerPhone(e.target.value)}
+                      placeholder="0912..."
+                    />
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2">
                   <div>
                     <label className="text-xs font-bold block mb-1">تاریخ</label>

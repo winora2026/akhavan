@@ -250,6 +250,8 @@ export async function GET(req: NextRequest) {
                 appointmentDate: m.appointmentDate,
                 appointmentTimeFrom: m.appointmentTimeFrom,
                 appointmentTimeTo: m.appointmentTimeTo,
+                installerName: m.installerName,
+                installerPhone: m.installerPhone,
               })
             : buildMeasurementSms(m.customerName, m.measurementNumber),
           note: isFixed
