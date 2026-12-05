@@ -762,6 +762,31 @@ export default function MeasurementPage() {
     }
   }
 
+  const revertToPending = async (row: Measurement) => {
+    if (
+      !confirm(
+        `درخواست ${row.measurementNumber} (${row.customerName}) به لیست انجام‌نشده‌ها برگردد؟`
+      )
+    )
+      return
+    setActionLoading(true)
+    try {
+      const res = await fetch(`/api/measurements/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "PENDING" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا")
+      setDetail(null)
+      fetchList()
+    } catch (e: any) {
+      alert(e.message || "خطا")
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   const PhoneLinks = ({ raw }: { raw?: string | null }) => {
     const list = parseJsonArray(raw)
     if (!list.length) return <span>—</span>
@@ -1068,6 +1093,15 @@ export default function MeasurementPage() {
                               ? "نصاب / وقت"
                               : "مشاهده"}
                           </button>
+                          {row.status === "DONE" && (
+                            <button
+                              onClick={() => revertToPending(row)}
+                              title="برگرداندن به لیست انجام‌نشده‌ها"
+                              className="rounded-lg bg-amber-600 text-white text-xs font-bold px-2.5 py-1.5 hover:bg-amber-700"
+                            >
+                              برگرداندن
+                            </button>
+                          )}
                           <button
                             onClick={() => openEdit(row)}
                             className="rounded-lg border border-blue-800 text-blue-900 text-xs font-bold px-2.5 py-1.5 hover:bg-blue-50"
@@ -1613,6 +1647,15 @@ export default function MeasurementPage() {
                     اتمام و انتقال به انجام‌شده
                   </button>
                 </>
+              )}
+              {detail.status === "DONE" && (
+                <button
+                  disabled={actionLoading}
+                  className="rounded-xl bg-amber-600 text-white font-bold px-4 py-2 disabled:opacity-50"
+                  onClick={() => revertToPending(detail)}
+                >
+                  برگرداندن به انجام‌نشده
+                </button>
               )}
             </div>
           </div>

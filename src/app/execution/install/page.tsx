@@ -424,6 +424,31 @@ export default function InstallationPage() {
       installerPhone: INSTALLER_PHONE,
     })
 
+  const revertToPending = async (row: Job) => {
+    if (
+      !confirm(
+        `سفارش ${row.orderNumber} (${row.customerName}) به لیست انجام‌نشده‌ها برگردد؟`
+      )
+    )
+      return
+    setActionLoading(true)
+    try {
+      const res = await fetch(`/api/installations/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "PENDING" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا")
+      setDetail(null)
+      fetchList()
+    } catch (e: any) {
+      alert(e.message || "خطا")
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
   const statusBadge = (row: Job) => {
     if (row.status === "DONE")
       return (
@@ -682,6 +707,15 @@ export default function InstallationPage() {
                         >
                           {row.status === "DONE" ? "مشاهده" : "نصاب / نتیجه"}
                         </button>
+                        {row.status === "DONE" && (
+                          <button
+                            onClick={() => revertToPending(row)}
+                            title="برگرداندن به لیست انجام‌نشده‌ها"
+                            className="ml-1 rounded-lg bg-amber-600 text-white text-xs font-bold px-2.5 py-1.5"
+                          >
+                            برگرداندن
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )
@@ -947,6 +981,15 @@ export default function InstallationPage() {
                     اتمام نصب
                   </button>
                 </>
+              )}
+              {detail.status === "DONE" && (
+                <button
+                  disabled={actionLoading}
+                  className="rounded-xl bg-amber-600 text-white font-bold px-4 py-2 disabled:opacity-50"
+                  onClick={() => revertToPending(detail)}
+                >
+                  برگرداندن به انجام‌نشده
+                </button>
               )}
             </div>
           </div>
