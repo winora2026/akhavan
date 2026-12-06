@@ -1,9 +1,6 @@
 import sql from "mssql"
-import DateObject from "react-date-object"
-import persian from "react-date-object/calendars/persian"
-import persian_fa from "react-date-object/locales/persian_fa"
 import { prisma } from "@/lib/prisma"
-import { safeDate, tehranDateString, tehranDayStart } from "@/lib/date"
+import { safeDate, tehranDateString, tehranDayStart, tehranYmd } from "@/lib/date"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
@@ -79,11 +76,30 @@ async function query<T = any>(text: string, params?: { name: string; value: unkn
   return result.recordset || []
 }
 
+/** تقویم شمسی برای تبدیل تاریخ (با Intl تا به تقویم داخلی و منطقهٔ زمانی سرور وابسته نباشد) */
+const PERSIAN_DATE_FORMAT = new Intl.DateTimeFormat("en-u-ca-persian", {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  timeZone: "UTC",
+})
+
 /** تاریخ شمسی به عدد yyyymmdd (برای دیتابیس‌هایی که تاریخ شمسی عددی ذخیره می‌کنند) */
 export function toJalaliInt(value: Date | string): number {
   const d = value instanceof Date ? value : safeDate(value)
-  const o = new DateObject({ date: d, calendar: persian, locale: persian_fa })
-  return Number(o.year) * 10000 + Number(o.month.number) * 100 + Number(o.day)
+  const parts = PERSIAN_DATE_FORMAT.formatToParts(d)
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0)
+  return get("year") * 10000 + get("month") * 100 + get("day")
+}
+
+/**
+ * عدد شمسی روز تقویمی تهران برای یک لحظهٔ زمانی.
+ * (تبدیل مستقیم لحظهٔ UTC برای پایان بازه یک روز عقب می‌افتد)
+ */
+function tehranJalaliInt(value: Date | string): number {
+  const { year, month, day } = tehranYmd(value)
+  // ظهر همان روز میلادی؛ تا اختلاف منطقهٔ زمانی سرور روی تبدیل شمسی اثر نگذارد
+  return toJalaliInt(new Date(Date.UTC(year, month - 1, day, 12, 0, 0)))
 }
 
 function ymdToDate(ymd: number): Date | null {
@@ -212,8 +228,8 @@ export async function fetchTpsProcessedPunches(
       AND ISNULL(isDel, 0) = 0
   `
   const rows = await query<{ code: unknown; day: unknown; time: unknown; kind: unknown }>(text, [
-    { name: "from", value: String(toJalaliInt(from)) },
-    { name: "to", value: String(toJalaliInt(to)) },
+    { name: "from", value: String(tehranJalaliInt(from)) },
+    { name: "to", value: String(tehranJalaliInt(to)) },
   ])
 
   const punches: TpsPunch[] = []
