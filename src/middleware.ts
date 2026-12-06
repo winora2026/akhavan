@@ -9,6 +9,15 @@ const SECRET = new TextEncoder().encode(
 // /p = صفحه‌های عمومی مشتری (پیش‌فاکتور و برگه‌ی خروج) که با لینک امضاشده باز می‌شوند
 const PUBLIC = ["/login", "/api/auth/login", "/api/auth/seed", "/p"]
 
+// سینک خودکار حضور و غیاب از کرون سرور، بدون کوکی نشست و فقط با توکن مخصوص
+const SYNC_PATH = "/api/hr/attendance/sync"
+
+function hasValidSyncToken(req: NextRequest) {
+  const expected = process.env.ATTENDANCE_SYNC_TOKEN?.trim()
+  const given = req.headers.get("x-attendance-sync-token")?.trim()
+  return !!expected && !!given && given === expected
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
@@ -18,6 +27,10 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/favicon") ||
     pathname.match(/\.(.*)$/)
   ) {
+    return NextResponse.next()
+  }
+
+  if (pathname === SYNC_PATH && hasValidSyncToken(req)) {
     return NextResponse.next()
   }
 
