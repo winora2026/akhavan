@@ -58,10 +58,15 @@ export function recordToPunch(record: {
   return { code, date: tehranDayStart(instant), time: `${pad(hour)}:${pad(minute)}`, kind: null }
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** چند بار تلاش برای خواندن سالم دستگاه (بعضی وقت‌ها اولین خواندن ناهم‌تراز برمی‌گردد) */
+const MAX_ATTEMPTS = 3
+
 /**
  * خواندن همهٔ ترددهای دستگاه و نگه‌داشتن آن‌هایی که در بازهٔ روزهای تهران هستند.
- * خطای اتصال (مثلاً وقتی برنامهٔ قدیمی به دستگاه وصل است) به بالادست پرتاب می‌شود
- * تا سینک با دیتابیس TPS ادامه پیدا کند.
+ * اگر لاگ ناهم‌تراز یا ناقص خوانده شود (کد خالی یا تاریخ نامعتبر)، دوباره تلاش می‌کند
+ * و در نهایت به‌جای ثبت دادهٔ خراب، خطا می‌دهد تا سینک با دیتابیس TPS ادامه پیدا کند.
  */
 export async function fetchZkPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
   if (!zkConfig.enabled) return []
@@ -69,28 +74,50 @@ export async function fetchZkPunches(from: Date | string, to: Date | string): Pr
   const startMs = tehranDayStart(from).getTime()
   const endMs = tehranDayStart(to).getTime()
 
-  const zk = new ZKLib(zkConfig.ip, zkConfig.port, zkConfig.timeoutMs, zkConfig.inport)
-  try {
-    // در بعضی مدل‌ها مقدار برگشتی false است ولی اتصال برقرار می‌شود
-    await zk.createSocket()
-    const res = await zk.getAttendances()
-    const rows = res?.data ?? []
-
-    const punches: TpsPunch[] = []
-    for (const row of rows) {
-      const punch = recordToPunch(row)
-      if (!punch) continue
-      const t = punch.date.getTime()
-      if (t < startMs || t > endMs) continue
-      punches.push(punch)
-    }
-    return punches
-  } finally {
-    // اتصال به دستگاه باز نماند تا برنامهٔ قدیمی هم بتواند وصل شود
+  let lastError = ""
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const zk = new ZKLib(zkConfig.ip, zkConfig.port, zkConfig.timeoutMs, zkConfig.inport)
     try {
-      await zk.disconnect()
-    } catch {
-      // نادیده گرفتن خطای قطع اتصال
+      // در بعضی مدل‌ها مقدار برگشتی false است ولی اتصال برقرار می‌شود
+      await zk.createSocket()
+      // مکث کوتاه تا دستگاه آمادهٔ ارسال لاگ شود
+      await sleep(150)
+      const info = await zk.getInfo().catch(() => null)
+      const res = await zk.getAttendances()
+      const rows = res?.data ?? []
+
+      const punches: TpsPunch[] = []
+      for (const row of rows) {
+        const punch = recordToPunch(row)
+        if (punch) punches.push(punch)
+      }
+
+      // اعتبارسنجی: تقریباً همهٔ رکوردها باید معتبر باشند و تعدادشان با حافظهٔ دستگاه بخواند
+      const expected = info?.logCounts ?? 0
+      const aligned =
+        rows.length > 0 &&
+        punches.length >= Math.ceil(rows.length * 0.9) &&
+        (expected === 0 || rows.length >= Math.floor(expected * 0.95))
+
+      if (aligned) {
+        return punches.filter((p) => {
+          const t = p.date.getTime()
+          return t >= startMs && t <= endMs
+        })
+      }
+      lastError = `لاگ ناهم‌تراز خوانده شد (${punches.length}/${rows.length})`
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e)
+    } finally {
+      // اتصال به دستگاه باز نماند تا برنامهٔ قدیمی هم بتواند وصل شود
+      try {
+        await zk.disconnect()
+      } catch {
+        // نادیده گرفتن خطای قطع اتصال
+      }
     }
+    await sleep(700)
   }
+
+  throw new Error(`خواندن مستقیم از دستگاه ممکن نشد: ${lastError || "خطای نامشخص"}`)
 }
