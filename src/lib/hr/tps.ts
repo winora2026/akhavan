@@ -10,8 +10,12 @@ import { safeDate, tehranDateString, tehranDayStart } from "@/lib/date"
  * سرور: 192.168.10.89 روی پورت 14330  |  دیتابیس: GBgVKH
  *   (اینستنس DESKTOP-N4TTTU3\TPS است و SQL Browser پورت را به 14330 می‌دهد)
  * جدول لاگ تردد: ACCHECKINOUT  →  ستون‌های Userid و CHECKTIME (میلادی "yyyy/MM/dd HH:mm:ss")
+ * جدول تردد پردازش‌شده: Gvkhrooj  →  STID (کد دستگاه)، DATE_ (شمسی yyyymmdd)، TIME_ (HHMM)،
+ *   KINDVKH (۱ ورود / ۲ خروج)، isDel
  * جدول پرسنل دستگاه: STUDENTS  →  ستون‌های STID (همان Userid دستگاه)، FNAME، LNAME
- * نکته: در جدول قدیمی Gvkhrooj ستون KINDVKH «نوع تردد» (۱ ورود / ۲ خروج) است، نه کد پرسنل.
+ *
+ * چرا از هر دو جدول خوانده می‌شود: در ACCHECKINOUT بعضی خروج‌ها (مثلاً خروج‌های عصر) وجود ندارد،
+ * ولی همان ترددها در Gvkhrooj ثبت شده‌اند؛ پس ترددهای دو جدول با هم ادغام (بدون تکرار) می‌شوند.
  */
 export const tpsConfig = {
   host: process.env.TPS_MSSQL_HOST || "192.168.10.89",
@@ -24,6 +28,12 @@ export const tpsConfig = {
   columnCode: process.env.TPS_COL_CODE || "Userid",
   /** ستون زمان تردد (میلادی، تاریخ و ساعت با هم) */
   columnPunch: process.env.TPS_COL_PUNCH || "CHECKTIME",
+  /** جدول تردد پردازش‌شدهٔ دستگاه (تاریخ شمسی + نوع تردد) */
+  processedTable: process.env.TPS_MSSQL_PROCESSED_TABLE || "Gvkhrooj",
+  processedCodeColumn: process.env.TPS_COL_PROCESSED_CODE || "STID",
+  processedDateColumn: process.env.TPS_COL_PROCESSED_DATE || "DATE_",
+  processedTimeColumn: process.env.TPS_COL_PROCESSED_TIME || "TIME_",
+  processedKindColumn: process.env.TPS_COL_PROCESSED_KIND || "KINDVKH",
   personTable: process.env.TPS_MSSQL_PERSON_TABLE || "STUDENTS",
   personIdColumn: process.env.TPS_PERSON_ID_COLUMN || "STID",
   personFirstColumn: process.env.TPS_PERSON_FIRST_COLUMN || "FNAME",
@@ -130,6 +140,8 @@ export type TpsPunch = {
   code: string
   date: Date
   time: string | null
+  /** ۱ ورود، ۲ خروج (فقط در جدول پردازش‌شدهٔ دستگاه مشخص است) */
+  kind?: 1 | 2 | null
 }
 
 /** وضعیت اتصال و ساختار جدول — برای عیب‌یابی بدون نمایش رمز */
@@ -181,8 +193,48 @@ export async function fetchTpsUsers(): Promise<Map<string, string>> {
   return map
 }
 
-/** خواندن ترددهای خام یک بازه — مرز روزها به وقت تهران محاسبه می‌شود */
-export async function fetchTpsPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
+/**
+ * خواندن ترددهای جدول پردازش‌شدهٔ دستگاه (Gvkhrooj).
+ * این جدول خروج‌هایی را هم دارد که در ACCHECKINOUT ثبت نشده‌اند و نوع تردد (ورود/خروج) را مشخص می‌کند.
+ */
+export async function fetchTpsProcessedPunches(
+  from: Date | string,
+  to: Date | string
+): Promise<TpsPunch[]> {
+  const text = `
+    SELECT [${tpsConfig.processedCodeColumn}] AS code,
+           [${tpsConfig.processedDateColumn}] AS day,
+           [${tpsConfig.processedTimeColumn}] AS time,
+           [${tpsConfig.processedKindColumn}] AS kind
+    FROM [dbo].[${tpsConfig.processedTable}]
+    WHERE RTRIM([${tpsConfig.processedDateColumn}]) >= @from
+      AND RTRIM([${tpsConfig.processedDateColumn}]) <= @to
+      AND ISNULL(isDel, 0) = 0
+  `
+  const rows = await query<{ code: unknown; day: unknown; time: unknown; kind: unknown }>(text, [
+    { name: "from", value: String(toJalaliInt(from)) },
+    { name: "to", value: String(toJalaliInt(to)) },
+  ])
+
+  const punches: TpsPunch[] = []
+  for (const row of rows) {
+    const code = String(row.code ?? "").trim()
+    if (!code) continue
+    const digits = String(row.day ?? "").replace(/\D/g, "")
+    // ردیف‌های قدیمی با تاریخ غیراستاندارد (مثل «200104») نادیده گرفته می‌شوند
+    if (digits.length !== 8) continue
+    const date = ymdToDate(Number(digits))
+    if (!date) continue
+    const time = normalizeDeviceTime(row.time)
+    if (!time) continue
+    const kind = Number(row.kind) === 1 ? 1 : Number(row.kind) === 2 ? 2 : null
+    punches.push({ code, date: tehranDayStart(date), time, kind })
+  }
+  return punches
+}
+
+/** خواندن ترددهای خام ACCHECKINOUT یک بازه — مرز روزها به وقت تهران محاسبه می‌شود */
+async function fetchTpsRawPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
   const text = `
     SELECT [${tpsConfig.columnCode}] AS code,
            [${tpsConfig.columnPunch}] AS punch
@@ -201,9 +253,36 @@ export async function fetchTpsPunches(from: Date | string, to: Date | string): P
     if (!code) continue
     const parsed = parsePunch(row.punch)
     if (!parsed) continue
-    punches.push({ code, date: tehranDayStart(parsed.day), time: parsed.time })
+    punches.push({ code, date: tehranDayStart(parsed.day), time: parsed.time, kind: null })
   }
   return punches
+}
+
+const punchKey = (p: TpsPunch) => `${p.code}|${p.date.getTime()}|${p.time ?? ""}`
+
+/**
+ * خواندن همهٔ ترددهای یک بازه از هر دو جدول دستگاه و ادغام بدون تکرار.
+ * جدول پردازش‌شده (Gvkhrooj) اولویت دارد چون نوع تردد (ورود/خروج) را دارد.
+ */
+export async function fetchTpsPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
+  const [processed, raw] = await Promise.all([
+    // نبود یک جدول نباید کل دریافت را متوقف کند
+    fetchTpsProcessedPunches(from, to).catch(() => [] as TpsPunch[]),
+    fetchTpsRawPunches(from, to).catch(() => [] as TpsPunch[]),
+  ])
+
+  const byKey = new Map<string, TpsPunch>()
+  for (const p of processed) byKey.set(punchKey(p), p)
+  for (const p of raw) {
+    const k = punchKey(p)
+    if (!byKey.has(k)) byKey.set(k, p)
+  }
+
+  return [...byKey.values()].sort((a, b) => {
+    const d = a.date.getTime() - b.date.getTime()
+    if (d !== 0) return d
+    return (a.time ?? "").localeCompare(b.time ?? "")
+  })
 }
 
 /**
@@ -292,7 +371,7 @@ export async function syncTpsAttendance(options: {
     {
       employee: (typeof employees)[number]
       date: Date
-      times: { raw: string | null; minutes: number | null }[]
+      times: { raw: string | null; minutes: number | null; kind: 1 | 2 | null }[]
     }
   >()
 
@@ -308,7 +387,7 @@ export async function syncTpsAttendance(options: {
     matchedPunches++
     const key = `${employee.id}|${p.date.getTime()}`
     const existing = groups.get(key)
-    const entry = { raw: p.time, minutes: null as number | null }
+    const entry = { raw: p.time, minutes: null as number | null, kind: p.kind ?? null }
     if (p.time) entry.minutes = Number(p.time.split(":")[0]) * 60 + Number(p.time.split(":")[1])
     if (existing) existing.times.push(entry)
     else groups.set(key, { employee, date: p.date, times: [entry] })
@@ -346,8 +425,22 @@ export async function syncTpsAttendance(options: {
 
     const fmt = (mins: number) =>
       `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`
-    const checkIn = fmt(valid[0].minutes as number)
-    const checkOut = valid.length > 1 ? fmt(valid[valid.length - 1].minutes as number) : null
+
+    // نوع تردد (۱ ورود / ۲ خروج) از جدول پردازش‌شدهٔ دستگاه؛ اگر نبود، اولین/آخرین تردد روز
+    const ins = valid.filter((t) => t.kind !== 2)
+    const outs = valid.filter((t) => t.kind === 2)
+    const inPunch = ins[0] ?? valid[0]
+    const outPunch = outs.length
+      ? outs[outs.length - 1]
+      : valid.length > 1
+        ? valid[valid.length - 1]
+        : null
+    const checkIn = fmt(inPunch.minutes as number)
+    // خروج فقط وقتی معتبر است که بعد از ورود باشد
+    const checkOut =
+      outPunch && (outPunch.minutes as number) > (inPunch.minutes as number)
+        ? fmt(outPunch.minutes as number)
+        : null
     const workMinutes = minutesBetween(checkIn, checkOut)
 
     // group.date خودش لحظهٔ آغاز روز به وقت تهران است
