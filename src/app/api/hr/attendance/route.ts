@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
-import { safeDate } from "@/lib/date"
+import { safeDate, tehranDayEnd, tehranDayStart } from "@/lib/date"
 import { resolveEmployee } from "@/lib/hr"
 
+// مرز روز به وقت تهران محاسبه می‌شود تا تاریخ شمسی انتخاب‌شده در فرم با رکوردها یکی باشد
 function startOfDay(d: Date) {
-  const x = new Date(d)
-  x.setHours(0, 0, 0, 0)
-  return x
+  return tehranDayStart(d)
 }
 
 function endOfDay(d: Date) {
-  const x = new Date(d)
-  x.setHours(23, 59, 59, 999)
-  return x
+  return tehranDayEnd(d)
 }
 
 /** اختلاف دقیقه بین دو ساعت "HH:mm" */

@@ -3,7 +3,7 @@ import DateObject from "react-date-object"
 import persian from "react-date-object/calendars/persian"
 import persian_fa from "react-date-object/locales/persian_fa"
 import { prisma } from "@/lib/prisma"
-import { safeDate } from "@/lib/date"
+import { safeDate, tehranDateString, tehranDayStart } from "@/lib/date"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
@@ -117,13 +117,6 @@ export function normalizeDeviceTime(raw: unknown): string | null {
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`
 }
 
-/** "yyyy/MM/dd HH:mm:ss" برای مقایسهٔ متنی با ستون CHECKTIME */
-function toSqlDateTime(date: Date, endOfDay = false): string {
-  const p = (n: number) => String(n).padStart(2, "0")
-  const day = `${date.getFullYear()}/${p(date.getMonth() + 1)}/${p(date.getDate())}`
-  return endOfDay ? `${day} 23:59:59` : `${day} 00:00:00`
-}
-
 function minutesBetween(a?: string | null, b?: string | null) {
   if (!a || !b) return null
   const [ah, am] = a.split(":").map(Number)
@@ -188,10 +181,8 @@ export async function fetchTpsUsers(): Promise<Map<string, string>> {
   return map
 }
 
-/** خواندن ترددهای خام یک بازه (تاریخ‌های ورودی میلادی هستند) */
+/** خواندن ترددهای خام یک بازه — مرز روزها به وقت تهران محاسبه می‌شود */
 export async function fetchTpsPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
-  const fromDate = safeDate(from)
-  const toDate = safeDate(to)
   const text = `
     SELECT [${tpsConfig.columnCode}] AS code,
            [${tpsConfig.columnPunch}] AS punch
@@ -200,8 +191,8 @@ export async function fetchTpsPunches(from: Date | string, to: Date | string): P
     ORDER BY [${tpsConfig.columnPunch}] ASC
   `
   const rows = await query<{ code: unknown; punch: unknown }>(text, [
-    { name: "from", value: toSqlDateTime(fromDate) },
-    { name: "to", value: toSqlDateTime(toDate, true) },
+    { name: "from", value: `${tehranDateString(from)} 00:00:00` },
+    { name: "to", value: `${tehranDateString(to)} 23:59:59` },
   ])
 
   const punches: TpsPunch[] = []
@@ -210,23 +201,20 @@ export async function fetchTpsPunches(from: Date | string, to: Date | string): P
     if (!code) continue
     const parsed = parsePunch(row.punch)
     if (!parsed) continue
-    punches.push({ code, date: parsed.date, time: parsed.time })
+    punches.push({ code, date: tehranDayStart(parsed.day), time: parsed.time })
   }
   return punches
 }
 
 /**
- * زمان تردد دستگاه را به تاریخ+ساعت تبدیل می‌کند.
- * حالت رایج: "2026/12/05 09:37:08" (میلادی) — حالت قدیمی: 14040101 + "0937"
+ * زمان تردد دستگاه را به روز (میلادی yyyy/mm/dd) و ساعت تبدیل می‌کند.
+ * حالت رایج: "2026/12/05 09:37:08" — حالت قدیمی: 14040101 + "0937"
  */
-function parsePunch(raw: unknown): { date: Date; time: string | null } | null {
+function parsePunch(raw: unknown): { day: string; time: string | null } | null {
   if (raw == null) return null
   if (raw instanceof Date) {
-    const d = new Date(raw)
-    if (Number.isNaN(d.getTime())) return null
-    const day = safeDate(`${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`)
-    day.setHours(0, 0, 0, 0)
-    return { date: day, time: normalizeDeviceTime(raw) }
+    if (Number.isNaN(raw.getTime())) return null
+    return { day: tehranDateString(raw), time: normalizeDeviceTime(raw) }
   }
   const s = String(raw).trim()
   if (!s) return null
@@ -234,21 +222,22 @@ function parsePunch(raw: unknown): { date: Date; time: string | null } | null {
   const gregorian = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/)
   if (gregorian) {
     const [, y, m, d, hh, mm] = gregorian
-    const date = safeDate(`${Number(y)}/${Number(m)}/${Number(d)}`)
-    date.setHours(0, 0, 0, 0)
-    if (Number.isNaN(date.getTime())) return null
+    const month = Number(m)
+    const day = Number(d)
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null
+    const dayText = `${Number(y)}/${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`
     const time =
       hh != null && mm != null && Number(hh) < 24 && Number(mm) < 60
         ? `${String(Number(hh)).padStart(2, "0")}:${mm}`
         : null
-    return { date, time }
+    return { day: dayText, time }
   }
 
   const digits = s.replace(/\D/g, "")
-  if (digits.length >= 12) {
-    const date = ymdToDate(Number(digits.slice(0, 8)))
-    if (!date) return null
-    return { date, time: normalizeDeviceTime(digits.slice(8)) }
+  if (digits.length >= 8) {
+    const jDate = ymdToDate(Number(digits.slice(0, 8)))
+    if (!jDate) return null
+    return { day: tehranDateString(jDate), time: normalizeDeviceTime(digits.slice(8)) }
   }
   return null
 }
@@ -317,7 +306,7 @@ export async function syncTpsAttendance(options: {
       continue
     }
     matchedPunches++
-    const key = `${employee.id}|${p.date.toISOString().slice(0, 10)}`
+    const key = `${employee.id}|${p.date.getTime()}`
     const existing = groups.get(key)
     const entry = { raw: p.time, minutes: null as number | null }
     if (p.time) entry.minutes = Number(p.time.split(":")[0]) * 60 + Number(p.time.split(":")[1])
@@ -327,8 +316,8 @@ export async function syncTpsAttendance(options: {
 
   const result: TpsSyncResult = {
     success: true,
-    from: safeDate(from).toISOString().slice(0, 10),
-    to: safeDate(to).toISOString().slice(0, 10),
+    from: tehranDateString(from),
+    to: tehranDateString(to),
     devicePunches: punches.length,
     matchedPunches,
     days: groups.size,
@@ -361,16 +350,15 @@ export async function syncTpsAttendance(options: {
     const checkOut = valid.length > 1 ? fmt(valid[valid.length - 1].minutes as number) : null
     const workMinutes = minutesBetween(checkIn, checkOut)
 
+    // group.date خودش لحظهٔ آغاز روز به وقت تهران است
     const dayStart = new Date(group.date)
-    dayStart.setHours(0, 0, 0, 0)
-    const dayEnd = new Date(dayStart)
-    dayEnd.setHours(23, 59, 59, 999)
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1)
 
     if (dryRun) {
       preview.push({
         code: group.employee.personnelCode,
         name: group.employee.displayName,
-        date: dayStart.toISOString().slice(0, 10),
+        date: tehranDateString(dayStart),
         checkIn,
         checkOut,
         workMinutes,
