@@ -476,7 +476,9 @@ export async function createProductionOrderFromSales(
     },
   })
 
+  // اقلام «استپ» (flagged) وارد تولید نمی‌شوند؛ تا زمان خروج از استپ (برداشتن علامت) در پیش‌فاکتور می‌مانند
   for (const item of order.items) {
+    if (item.flagged) continue
     await createPieceWithRoute(productionOrder.id, item, allStations, isRental, null)
   }
 
@@ -807,7 +809,7 @@ export async function syncProductionOrderFromSales(
     return {
       ok: true,
       created: true,
-      added: order.items.length,
+      added: order.items.filter((i: any) => !i.flagged).length,
       edited: 0,
       removed: 0,
       unchanged: 0,
@@ -843,7 +845,10 @@ export async function syncProductionOrderFromSales(
     const sp = sig ? splitSig(sig) : null
     return { p, sig, core: sp?.core ?? coreOfProd(p), vars: sp?.vars ?? null }
   })
-  const newInfo = order.items.map((si: any) => {
+  // اقلام «استپ» در تولید نیستند؛ اگر قبلاً وارد تولید شده بودند، با منطق «حذف‌شده از فاکتور» حذف/نگه‌داشته می‌شوند
+  const newInfo = order.items
+    .filter((si: any) => !si.flagged)
+    .map((si: any) => {
     const full = itemSignature(si)
     const sp = splitSig(full)!
     return { si, full, core: sp.core, vars: sp.vars }
