@@ -1,7 +1,24 @@
 import { NextRequest, NextResponse } from "next/server"
+import { timingSafeEqual } from "node:crypto"
 import { getSession } from "@/lib/auth"
 import { safeDate } from "@/lib/date"
 import { isTpsConfigured, probeTps, syncTpsAttendance, tpsConfig } from "@/lib/hr/tps"
+
+/** بازهٔ پیش‌فرض سینک خودکار (کرون): دو روز اخیر */
+const AUTO_SYNC_DAYS = 2
+
+/**
+ * سینک خودکار از کرون سرور با هدر x-attendance-sync-token و توکن ATTENDANCE_SYNC_TOKEN.
+ * اگر توکن در env تنظیم نشده باشد، این راه بسته است و فقط کاربر واردشده می‌تواند سینک کند.
+ */
+function hasValidSyncToken(req: NextRequest) {
+  const expected = process.env.ATTENDANCE_SYNC_TOKEN?.trim()
+  const given = req.headers.get("x-attendance-sync-token")?.trim()
+  if (!expected || !given) return false
+  const a = Buffer.from(given)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
 
 /** وضعیت اتصال به دستگاه تردد — بدون نمایش رمز */
 export async function GET() {
@@ -45,7 +62,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession()
-    if (!session || !["admin", "finance"].includes(session.role)) {
+    const roleOk = !!session && ["admin", "finance"].includes(session.role)
+    if (!roleOk && !hasValidSyncToken(req)) {
       return NextResponse.json({ error: "دسترسی ندارید" }, { status: 403 })
     }
     if (!isTpsConfigured()) {
@@ -57,7 +75,10 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}))
     const to = body.to ? safeDate(body.to) : new Date()
-    const from = body.from ? safeDate(body.from) : new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000)
+    const daysBack = body.from ? 0 : body.auto === true ? AUTO_SYNC_DAYS : 7
+    const from = body.from
+      ? safeDate(body.from)
+      : new Date(to.getTime() - daysBack * 24 * 60 * 60 * 1000)
 
     const result = await syncTpsAttendance({
       from,

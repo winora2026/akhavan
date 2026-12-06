@@ -64,15 +64,61 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const MAX_ATTEMPTS = 3
 
 /**
- * خواندن همهٔ ترددهای دستگاه و نگه‌داشتن آن‌هایی که در بازهٔ روزهای تهران هستند.
+ * کش آخرین خواندن موفق دستگاه در حافظهٔ همین پروسه.
+ * دستگاه با این پروتکل «فقط رکوردهای جدید» نمی‌دهد و همیشه کل لاگ را می‌فرستد؛
+ * پس هر بار اول شمارندهٔ لاگ دستگاه خوانده می‌شود (یک بستهٔ کوچک) و اگر تغییری نکرده
+ * باشد، همان نتیجهٔ قبلی استفاده می‌شود و هیچ خواندن سنگینی انجام نمی‌شود.
+ */
+type ZkCache = { key: string; logCounts: number; punches: TpsPunch[] }
+const cacheHolder = globalThis as unknown as { __zkAttendanceCache?: ZkCache }
+
+/** فقط شمارندهٔ لاگ دستگاه را می‌خواند؛ در صورت خطا null */
+async function readDeviceLogCount(): Promise<number | null> {
+  const zk = new ZKLib(zkConfig.ip, zkConfig.port, zkConfig.timeoutMs, zkConfig.inport)
+  try {
+    await zk.createSocket()
+    const info = await zk.getInfo()
+    return Number.isFinite(info?.logCounts) ? info.logCounts : null
+  } catch {
+    return null
+  } finally {
+    try {
+      await zk.disconnect()
+    } catch {
+      // نادیده گرفتن خطای قطع اتصال
+    }
+  }
+}
+
+/**
+ * خواندن ترددهای دستگاه در بازهٔ روزهای تهران.
  * اگر لاگ ناهم‌تراز یا ناقص خوانده شود (کد خالی یا تاریخ نامعتبر)، دوباره تلاش می‌کند
  * و در نهایت به‌جای ثبت دادهٔ خراب، خطا می‌دهد تا سینک با دیتابیس TPS ادامه پیدا کند.
  */
-export async function fetchZkPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
+export async function fetchZkPunches(
+  from: Date | string,
+  to: Date | string,
+  options: { force?: boolean } = {}
+): Promise<TpsPunch[]> {
   if (!zkConfig.enabled) return []
 
   const startMs = tehranDayStart(from).getTime()
   const endMs = tehranDayStart(to).getTime()
+  const inRange = (list: TpsPunch[]) =>
+    list.filter((p) => {
+      const t = p.date.getTime()
+      return t >= startMs && t <= endMs
+    })
+
+  const cacheKey = `${zkConfig.ip}:${zkConfig.port}`
+  const cached = cacheHolder.__zkAttendanceCache
+  if (cached && cached.key === cacheKey && !options.force) {
+    const currentCount = await readDeviceLogCount()
+    if (currentCount != null && currentCount === cached.logCounts) {
+      // تردد جدیدی روی دستگاه ثبت نشده؛ همان نتیجهٔ خواندن قبلی کافی است
+      return inRange(cached.punches)
+    }
+  }
 
   let lastError = ""
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -100,10 +146,12 @@ export async function fetchZkPunches(from: Date | string, to: Date | string): Pr
         (expected === 0 || rows.length >= Math.floor(expected * 0.95))
 
       if (aligned) {
-        return punches.filter((p) => {
-          const t = p.date.getTime()
-          return t >= startMs && t <= endMs
-        })
+        cacheHolder.__zkAttendanceCache = {
+          key: cacheKey,
+          logCounts: expected || rows.length,
+          punches,
+        }
+        return inRange(punches)
       }
       lastError = `لاگ ناهم‌تراز خوانده شد (${punches.length}/${rows.length})`
     } catch (e) {
