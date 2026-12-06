@@ -7,20 +7,21 @@ import { safeDate } from "@/lib/date"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
- * دیتابیس: GBGvkhrooj  |  جدول: Gvkhrooj
- * ستون‌های مهم: DATE (شمسی yyyymmdd)، TIME (HHMM)، KINDVKH (کد پرسنل روی دستگاه)
+ * دیتابیس: GBgVKH  |  جدول: Gvkhrooj  |  اینستنس: DESKTOP-N4TTTU3\TPS روی پورت 14330
+ * ستون‌های مهم: DATE_ (شمسی yyyymmdd)، TIME_ (HHMM)، KINDVKH (کد پرسنل روی دستگاه)
+ * ردیف‌های حذف‌شدهٔ دستگاه (isDel = 1) خوانده نمی‌شوند.
  */
 export const tpsConfig = {
-  host: process.env.TPS_MSSQL_HOST || "192.168.193.199",
-  port: Number(process.env.TPS_MSSQL_PORT || 1433),
+  host: process.env.TPS_MSSQL_HOST || "192.168.10.89",
+  port: Number(process.env.TPS_MSSQL_PORT || 14330),
   instanceName: process.env.TPS_MSSQL_INSTANCE || "",
   user: process.env.TPS_MSSQL_USER || "sa",
   password: process.env.TPS_MSSQL_PASSWORD || "",
-  database: process.env.TPS_MSSQL_DATABASE || "GBGvkhrooj",
+  database: process.env.TPS_MSSQL_DATABASE || "GBgVKH",
   table: process.env.TPS_MSSQL_TABLE || "Gvkhrooj",
   columnCode: process.env.TPS_COL_CODE || "KINDVKH",
-  columnDate: process.env.TPS_COL_DATE || "DATE",
-  columnTime: process.env.TPS_COL_TIME || "TIME",
+  columnDate: process.env.TPS_COL_DATE || "DATE_",
+  columnTime: process.env.TPS_COL_TIME || "TIME_",
   deviceName: process.env.TPS_DEVICE_NAME || "دستگاه تردد",
 }
 
@@ -162,6 +163,7 @@ export async function fetchTpsPunches(from: Date | string, to: Date | string): P
            [${tpsConfig.columnTime}] AS jtime
     FROM [dbo].[${tpsConfig.table}]
     WHERE [${tpsConfig.columnDate}] BETWEEN @from AND @to
+      AND ISNULL([isDel], 0) = 0
     ORDER BY [${tpsConfig.columnDate}] ASC, [${tpsConfig.columnTime}] ASC
   `
   const rows = await query<{ code: unknown; jdate: unknown; jtime: unknown }>(text, [
