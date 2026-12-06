@@ -1,6 +1,7 @@
 import sql from "mssql"
 import { prisma } from "@/lib/prisma"
 import { safeDate, tehranDateString, tehranDayStart, tehranYmd } from "@/lib/date"
+import { fetchZkPunches } from "./zk"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
@@ -277,14 +278,27 @@ async function fetchTpsRawPunches(from: Date | string, to: Date | string): Promi
 const punchKey = (p: TpsPunch) => `${p.code}|${p.date.getTime()}|${p.time ?? ""}`
 
 /**
- * خواندن همهٔ ترددهای یک بازه از هر دو جدول دستگاه و ادغام بدون تکرار.
- * جدول پردازش‌شده (Gvkhrooj) اولویت دارد چون نوع تردد (ورود/خروج) را دارد.
+ * خواندن همهٔ ترددهای یک بازه از سه منبع و ادغام بدون تکرار:
+ *   ۱) جدول پردازش‌شدهٔ دستگاه (Gvkhrooj) — اولویت اول، چون نوع تردد (ورود/خروج) را دارد
+ *   ۲) جدول خام دستگاه در دیتابیس TPS (ACCHECKINOUT)
+ *   ۳) خود دستگاه به‌صورت مستقیم (تا حتی وقتی برنامهٔ قدیمی اجرا نشده، ترددها بیایند)
  */
-export async function fetchTpsPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
-  const [processed, raw] = await Promise.all([
+export async function fetchTpsPunchesDetailed(
+  from: Date | string,
+  to: Date | string
+): Promise<{ punches: TpsPunch[]; livePunches: number }> {
+  const [processed, raw, live] = await Promise.all([
     // نبود یک جدول نباید کل دریافت را متوقف کند
     fetchTpsProcessedPunches(from, to).catch(() => [] as TpsPunch[]),
     fetchTpsRawPunches(from, to).catch(() => [] as TpsPunch[]),
+    // خطای اتصال به دستگاه هم نباید سینک دیتابیس را خراب کند
+    fetchZkPunches(from, to).catch((e: unknown) => {
+      console.error(
+        "[hr/tps] خواندن مستقیم از دستگاه انجام نشد:",
+        e instanceof Error ? e.message : e
+      )
+      return [] as TpsPunch[]
+    }),
   ])
 
   const byKey = new Map<string, TpsPunch>()
@@ -293,12 +307,23 @@ export async function fetchTpsPunches(from: Date | string, to: Date | string): P
     const k = punchKey(p)
     if (!byKey.has(k)) byKey.set(k, p)
   }
+  for (const p of live) {
+    const k = punchKey(p)
+    if (!byKey.has(k)) byKey.set(k, p)
+  }
 
-  return [...byKey.values()].sort((a, b) => {
+  const punches = [...byKey.values()].sort((a, b) => {
     const d = a.date.getTime() - b.date.getTime()
     if (d !== 0) return d
     return (a.time ?? "").localeCompare(b.time ?? "")
   })
+
+  return { punches, livePunches: live.length }
+}
+
+/** فهرست ترددهای یک بازه (بدون آمار خواندن مستقیم) */
+export async function fetchTpsPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
+  return (await fetchTpsPunchesDetailed(from, to)).punches
 }
 
 /**
@@ -342,6 +367,8 @@ export type TpsSyncResult = {
   from: string
   to: string
   devicePunches: number
+  /** تعداد ترددهایی که مستقیم از خود دستگاه خوانده شد */
+  deviceLive: number
   matchedPunches: number
   days: number
   created: number
@@ -366,7 +393,7 @@ export async function syncTpsAttendance(options: {
   dryRun?: boolean
 }): Promise<TpsSyncResult> {
   const { from, to, dryRun = false } = options
-  const punches = await fetchTpsPunches(from, to)
+  const { punches, livePunches } = await fetchTpsPunchesDetailed(from, to)
 
   const employees = await prisma.employee.findMany({
     where: { isActive: true },
@@ -414,6 +441,7 @@ export async function syncTpsAttendance(options: {
     from: tehranDateString(from),
     to: tehranDateString(to),
     devicePunches: punches.length,
+    deviceLive: livePunches,
     matchedPunches,
     days: groups.size,
     created: 0,

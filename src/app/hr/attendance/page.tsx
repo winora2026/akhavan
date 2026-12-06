@@ -181,6 +181,7 @@ export default function AttendancePage() {
       if (!res.ok) throw new Error(data.error || "خطا در دریافت از دستگاه")
       const parts = [
         `تردد خام دستگاه: ${data.devicePunches}`,
+        ...(data.deviceLive ? [`مستقیم از دستگاه: ${data.deviceLive}`] : []),
         `ثبت جدید: ${data.created}`,
         `به‌روزرسانی: ${data.updated}`,
       ]
