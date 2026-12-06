@@ -473,16 +473,21 @@ export async function syncTpsAttendance(options: {
     // نوع تردد (۱ ورود / ۲ خروج) از جدول پردازش‌شدهٔ دستگاه؛ اگر نبود، اولین/آخرین تردد روز
     const ins = valid.filter((t) => t.kind !== 2)
     const outs = valid.filter((t) => t.kind === 2)
+    // وقتی روز فقط یک تردد دارد و در نیمهٔ دوم روز است (مثل کسی که ورودش ثبت نشده)،
+    // همان یک تردد «خروج» است نه «ورود».
+    const singleEvening =
+      valid.length === 1 && outs.length === 0 && (valid[0].minutes as number) >= 12 * 60
     const inPunch = ins[0] ?? valid[0]
     const outPunch = outs.length
       ? outs[outs.length - 1]
       : valid.length > 1
         ? valid[valid.length - 1]
         : null
-    const checkIn = fmt(inPunch.minutes as number)
+    const checkIn = singleEvening ? null : fmt(inPunch.minutes as number)
     // خروج فقط وقتی معتبر است که بعد از ورود باشد
-    const checkOut =
-      outPunch && (outPunch.minutes as number) > (inPunch.minutes as number)
+    const checkOut = singleEvening
+      ? fmt(valid[0].minutes as number)
+      : outPunch && (outPunch.minutes as number) > (inPunch.minutes as number)
         ? fmt(outPunch.minutes as number)
         : null
     const workMinutes = minutesBetween(checkIn, checkOut)
