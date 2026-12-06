@@ -7,9 +7,11 @@ import { safeDate } from "@/lib/date"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
- * دیتابیس: GBgVKH  |  جدول: Gvkhrooj  |  اینستنس: DESKTOP-N4TTTU3\TPS روی پورت 14330
- * ستون‌های مهم: DATE_ (شمسی yyyymmdd)، TIME_ (HHMM)، KINDVKH (کد پرسنل روی دستگاه)
- * ردیف‌های حذف‌شدهٔ دستگاه (isDel = 1) خوانده نمی‌شوند.
+ * سرور: 192.168.10.89 روی پورت 14330  |  دیتابیس: GBgVKH
+ *   (اینستنس DESKTOP-N4TTTU3\TPS است و SQL Browser پورت را به 14330 می‌دهد)
+ * جدول لاگ تردد: ACCHECKINOUT  →  ستون‌های Userid و CHECKTIME (میلادی "yyyy/MM/dd HH:mm:ss")
+ * جدول پرسنل دستگاه: STUDENTS  →  ستون‌های STID (همان Userid دستگاه)، FNAME، LNAME
+ * نکته: در جدول قدیمی Gvkhrooj ستون KINDVKH «نوع تردد» (۱ ورود / ۲ خروج) است، نه کد پرسنل.
  */
 export const tpsConfig = {
   host: process.env.TPS_MSSQL_HOST || "192.168.10.89",
@@ -18,10 +20,14 @@ export const tpsConfig = {
   user: process.env.TPS_MSSQL_USER || "sa",
   password: process.env.TPS_MSSQL_PASSWORD || "",
   database: process.env.TPS_MSSQL_DATABASE || "GBgVKH",
-  table: process.env.TPS_MSSQL_TABLE || "Gvkhrooj",
-  columnCode: process.env.TPS_COL_CODE || "KINDVKH",
-  columnDate: process.env.TPS_COL_DATE || "DATE_",
-  columnTime: process.env.TPS_COL_TIME || "TIME_",
+  table: process.env.TPS_MSSQL_TABLE || "ACCHECKINOUT",
+  columnCode: process.env.TPS_COL_CODE || "Userid",
+  /** ستون زمان تردد (میلادی، تاریخ و ساعت با هم) */
+  columnPunch: process.env.TPS_COL_PUNCH || "CHECKTIME",
+  personTable: process.env.TPS_MSSQL_PERSON_TABLE || "STUDENTS",
+  personIdColumn: process.env.TPS_PERSON_ID_COLUMN || "STID",
+  personFirstColumn: process.env.TPS_PERSON_FIRST_COLUMN || "FNAME",
+  personLastColumn: process.env.TPS_PERSON_LAST_COLUMN || "LNAME",
   deviceName: process.env.TPS_DEVICE_NAME || "دستگاه تردد",
 }
 
@@ -63,7 +69,7 @@ async function query<T = any>(text: string, params?: { name: string; value: unkn
   return result.recordset || []
 }
 
-/** تاریخ شمسی به عدد yyyymmdd برای فیلتر روی ستون DATE دستگاه */
+/** تاریخ شمسی به عدد yyyymmdd (برای دیتابیس‌هایی که تاریخ شمسی عددی ذخیره می‌کنند) */
 export function toJalaliInt(value: Date | string): number {
   const d = value instanceof Date ? value : safeDate(value)
   const o = new DateObject({ date: d, calendar: persian, locale: persian_fa })
@@ -111,6 +117,13 @@ export function normalizeDeviceTime(raw: unknown): string | null {
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`
 }
 
+/** "yyyy/MM/dd HH:mm:ss" برای مقایسهٔ متنی با ستون CHECKTIME */
+function toSqlDateTime(date: Date, endOfDay = false): string {
+  const p = (n: number) => String(n).padStart(2, "0")
+  const day = `${date.getFullYear()}/${p(date.getMonth() + 1)}/${p(date.getDate())}`
+  return endOfDay ? `${day} 23:59:59` : `${day} 00:00:00`
+}
+
 function minutesBetween(a?: string | null, b?: string | null) {
   if (!a || !b) return null
   const [ah, am] = a.split(":").map(Number)
@@ -134,7 +147,7 @@ export async function probeTps() {
     [{ name: "table", value: tpsConfig.table }]
   )
   const rows = await query(
-    `SELECT TOP 5 * FROM [dbo].[${tpsConfig.table}] ORDER BY STID DESC`
+    `SELECT TOP 5 * FROM [dbo].[${tpsConfig.table}] ORDER BY [${tpsConfig.columnPunch}] DESC`
   )
   const count = await query<{ c: number }>(`SELECT COUNT(*) AS c FROM [dbo].[${tpsConfig.table}]`)
   return {
@@ -153,32 +166,91 @@ export async function probeTps() {
   }
 }
 
+/** فهرست پرسنل ثبت‌شده روی دستگاه: کد دستگاه ← نام */
+export async function fetchTpsUsers(): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  try {
+    const rows = await query<Record<string, unknown>>(
+      `SELECT [${tpsConfig.personIdColumn}] AS code,
+              [${tpsConfig.personFirstColumn}] AS fname,
+              [${tpsConfig.personLastColumn}] AS lname
+       FROM [dbo].[${tpsConfig.personTable}]`
+    )
+    for (const row of rows) {
+      const code = String(row.code ?? "").trim()
+      if (!code) continue
+      const name = `${String(row.fname ?? "").trim()} ${String(row.lname ?? "").trim()}`.trim()
+      map.set(code, name)
+    }
+  } catch {
+    // جدول پرسنل دستگاه اجباری نیست؛ فقط برای نمایش نام در گزارش خطا استفاده می‌شود
+  }
+  return map
+}
+
 /** خواندن ترددهای خام یک بازه (تاریخ‌های ورودی میلادی هستند) */
 export async function fetchTpsPunches(from: Date | string, to: Date | string): Promise<TpsPunch[]> {
-  const fromInt = toJalaliInt(from)
-  const toInt = toJalaliInt(to)
+  const fromDate = safeDate(from)
+  const toDate = safeDate(to)
   const text = `
     SELECT [${tpsConfig.columnCode}] AS code,
-           [${tpsConfig.columnDate}] AS jdate,
-           [${tpsConfig.columnTime}] AS jtime
+           [${tpsConfig.columnPunch}] AS punch
     FROM [dbo].[${tpsConfig.table}]
-    WHERE [${tpsConfig.columnDate}] BETWEEN @from AND @to
-      AND ISNULL([isDel], 0) = 0
-    ORDER BY [${tpsConfig.columnDate}] ASC, [${tpsConfig.columnTime}] ASC
+    WHERE [${tpsConfig.columnPunch}] >= @from AND [${tpsConfig.columnPunch}] <= @to
+    ORDER BY [${tpsConfig.columnPunch}] ASC
   `
-  const rows = await query<{ code: unknown; jdate: unknown; jtime: unknown }>(text, [
-    { name: "from", value: fromInt },
-    { name: "to", value: toInt },
+  const rows = await query<{ code: unknown; punch: unknown }>(text, [
+    { name: "from", value: toSqlDateTime(fromDate) },
+    { name: "to", value: toSqlDateTime(toDate, true) },
   ])
 
   const punches: TpsPunch[] = []
   for (const row of rows) {
     const code = String(row.code ?? "").trim()
-    const date = ymdToDate(Number(row.jdate))
-    if (!code || !date) continue
-    punches.push({ code, date, time: normalizeDeviceTime(row.jtime) })
+    if (!code) continue
+    const parsed = parsePunch(row.punch)
+    if (!parsed) continue
+    punches.push({ code, date: parsed.date, time: parsed.time })
   }
   return punches
+}
+
+/**
+ * زمان تردد دستگاه را به تاریخ+ساعت تبدیل می‌کند.
+ * حالت رایج: "2026/12/05 09:37:08" (میلادی) — حالت قدیمی: 14040101 + "0937"
+ */
+function parsePunch(raw: unknown): { date: Date; time: string | null } | null {
+  if (raw == null) return null
+  if (raw instanceof Date) {
+    const d = new Date(raw)
+    if (Number.isNaN(d.getTime())) return null
+    const day = safeDate(`${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`)
+    day.setHours(0, 0, 0, 0)
+    return { date: day, time: normalizeDeviceTime(raw) }
+  }
+  const s = String(raw).trim()
+  if (!s) return null
+
+  const gregorian = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/)
+  if (gregorian) {
+    const [, y, m, d, hh, mm] = gregorian
+    const date = safeDate(`${Number(y)}/${Number(m)}/${Number(d)}`)
+    date.setHours(0, 0, 0, 0)
+    if (Number.isNaN(date.getTime())) return null
+    const time =
+      hh != null && mm != null && Number(hh) < 24 && Number(mm) < 60
+        ? `${String(Number(hh)).padStart(2, "0")}:${mm}`
+        : null
+    return { date, time }
+  }
+
+  const digits = s.replace(/\D/g, "")
+  if (digits.length >= 12) {
+    const date = ymdToDate(Number(digits.slice(0, 8)))
+    if (!date) return null
+    return { date, time: normalizeDeviceTime(digits.slice(8)) }
+  }
+  return null
 }
 
 export type TpsSyncResult = {
@@ -265,6 +337,14 @@ export async function syncTpsAttendance(options: {
     unmatchedCodes: [...unmatched].sort(),
     invalidTimes,
     dryRun,
+  }
+
+  // نام پرسنل دستگاه برای کدهایی که در نرم‌افزار پرسنل متناظر ندارند
+  if (result.unmatchedCodes.length) {
+    const users = await fetchTpsUsers()
+    result.unmatchedCodes = result.unmatchedCodes.map((code) =>
+      users.get(code) ? `${code} (${users.get(code)})` : code
+    )
   }
 
   const preview: NonNullable<TpsSyncResult["preview"]> = []
