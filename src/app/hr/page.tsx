@@ -111,7 +111,7 @@ export default function HrDashboardPage() {
       title: "غایبین",
       value: stats.todayAbsent,
       sub: "فعال منهای حاضر امروز",
-      href: "/hr/attendance",
+      href: "/hr/absent",
       color: "from-amber-500 to-orange-600",
     },
     {

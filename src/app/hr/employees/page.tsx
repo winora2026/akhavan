@@ -1405,13 +1405,11 @@ export default function EmployeesPage() {
                 onChange={(v) => setForm({ ...form, bankAccount: v })}
                 ltr
               />
-              {!form.id && (
-                <Field
-                  label="مانده استحقاقی اولیه (روز)"
-                  value={form.entitledDays}
-                  onChange={(v) => setForm({ ...form, entitledDays: v })}
-                />
-              )}
+              <Field
+                label="استحقاقی سالانه (روز) — مانده = این عدد منهای مرخصی تأییدشده"
+                value={form.entitledDays}
+                onChange={(v) => setForm({ ...form, entitledDays: v })}
+              />
               <div className="col-span-2">
                 <label className="text-xs font-bold">کاربر سیستم</label>
                 <select

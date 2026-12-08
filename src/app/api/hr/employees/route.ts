@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import { safeDate } from "@/lib/date"
 import { normalizeRules } from "@/lib/hr/employee-rules"
+import { recalcLeaveBalances } from "@/lib/hr/leave-balance"
 
 // فیلدهای متنی تب «فردی» و «استخدامی» (پنجرهٔ «مشخصات افراد» TPS)
 const PROFILE_STRINGS = [
@@ -57,6 +58,11 @@ export async function GET(req: NextRequest) {
         { department: { contains: q } },
       ]
     }
+    // مانده مرخصی همیشه از روی درخواست‌های تأییدشده بازمحاسبه می‌شود
+    try {
+      await recalcLeaveBalances()
+    } catch {}
+
     const items = await prisma.employee.findMany({
       where,
       orderBy: { personnelCode: "asc" },

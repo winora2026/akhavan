@@ -1,74 +1,27 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
+import {
+  ensureLeaveBalance,
+  persianYear,
+  recalcLeaveBalances,
+  resolveLeaveType,
+} from "@/lib/hr/leave-balance"
 
-function approxPersianYear(d = new Date()) {
-  const gy = d.getFullYear()
-  const gm = d.getMonth() + 1
-  return gm < 3 ? gy - 622 : gy - 621
-}
-
-function resolveLeaveType(type: string) {
-  if (type.includes("استعلاجی")) return "استعلاجی"
-  if (type.includes("بدون")) return "بدون‌حقوق"
-  if (type.includes("تشویقی")) return "تشویقی"
-  return "استحقاقی"
-}
-
+/**
+ * بعد از تأیید، مانده از روی همهٔ درخواست‌های تأییدشده بازمحاسبه می‌شود.
+ * این کار از کسر دوباره یا جاماندن عدد جلوگیری می‌کند.
+ */
 async function deductBalance(existing: {
   employeeId: string
   type: string
-  amount: number
-  amountUnit: string
+  startDate: Date
 }) {
-  const year = approxPersianYear()
-  const leaveType = resolveLeaveType(existing.type)
-
-  let bal = await prisma.leaveBalance.findUnique({
-    where: {
-      employeeId_year_leaveType: {
-        employeeId: existing.employeeId,
-        year,
-        leaveType,
-      },
-    },
-  })
-
-  // فقط برای استحقاقی اگر نبود، مانده ۳۰ روز بساز
-  if (!bal && leaveType === "استحقاقی") {
-    bal = await prisma.leaveBalance.create({
-      data: {
-        employeeId: existing.employeeId,
-        year,
-        leaveType,
-        entitled: 30,
-        remaining: 30,
-        used: 0,
-      },
-    })
+  const year = persianYear(new Date(existing.startDate))
+  if (resolveLeaveType(existing.type) === "استحقاقی") {
+    await ensureLeaveBalance(existing.employeeId, year)
   }
-
-  if (!bal) return
-
-  if (existing.amountUnit === "HOUR") {
-    const usedH = (bal.usedHours || 0) + existing.amount
-    await prisma.leaveBalance.update({
-      where: { id: bal.id },
-      data: {
-        usedHours: usedH,
-        remainingHours: Math.max(0, (bal.entitledHours || 0) - usedH),
-      },
-    })
-  } else {
-    const used = (bal.used || 0) + existing.amount
-    await prisma.leaveBalance.update({
-      where: { id: bal.id },
-      data: {
-        used,
-        remaining: Math.max(0, (bal.entitled || 0) - used),
-      },
-    })
-  }
+  await recalcLeaveBalances(year)
 }
 
 export async function PATCH(
@@ -196,7 +149,7 @@ export async function PATCH(
       include: { employee: true },
     })
 
-    await deductBalance(existing)
+    await deductBalance(existing as any)
 
     return NextResponse.json({
       success: true,
