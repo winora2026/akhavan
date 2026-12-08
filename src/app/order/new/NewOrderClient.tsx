@@ -445,19 +445,66 @@ function tokenizeFaName(s: string) {
   return normalizeFaName(s).split(" ").filter((t) => t.length > 0)
 }
 function matchGlassListRow(productName: string, rows: { name: string; prices: Record<string, number> }[]) {
-  const pTokens = tokenizeFaName(productName)
-  if (pTokens.length === 0) return null
-  let best: { row: (typeof rows)[number]; score: number } | null = null
-  for (const row of rows) {
-    const rTokens = tokenizeFaName(row.name)
-    if (rTokens.length === 0) continue
-    const allInProduct = rTokens.every((t) => pTokens.includes(t))
-    const allInRow = pTokens.every((t) => rTokens.includes(t))
-    if (!allInProduct && !allInRow) continue
-    const score = rTokens.length * 10 + (allInProduct && allInRow ? 100 : allInProduct ? 50 : 10)
-    if (!best || score > best.score) best = { row, score }
+  const norm = normalizeFaName(productName)
+  // لاکوبل
+  if (norm.includes("لاکوبل") || norm.includes("لاكوبل")) {
+    const isMat = norm.includes("مات") || norm.includes("ساتینا") || norm.includes("ساتينا")
+    const isGlitter = norm.includes("اکلیلی") || norm.includes("اكليلي") || norm.includes("اکليلي") || norm.includes("اكلیلی")
+    const isBlack = norm.includes("مشکی") || norm.includes("مشکي")
+    const isWhiteColor = norm.includes("سفید") || norm.includes("سفيد") || norm.includes("رنگی") || norm.includes("رنگي")
+    let name = ""
+    if (isMat) {
+      if (isGlitter) name = "شیشه لاکوبل اکلیلی (مات) ساتینا"
+      else if (isBlack && !isWhiteColor) name = "شیشه لاکوبل مشکی (مات) ساتینا"
+      else name = "شیشه لاکوبل سفید و رنگی (مات) ساتینا"
+    } else {
+      if (isGlitter) name = "شیشه لاکوبل اکلیلی"
+      else if (isBlack && !isWhiteColor) name = "شیشه لاکوبل مشکی"
+      else name = "شیشه لاکوبل رنگی و سفید"
+    }
+    return rows.find((r) => normalizeFaName(r.name) === normalizeFaName(name)) || null
   }
-  return best?.row || null
+
+  const hasMirror = norm.includes("اینه") || norm.includes("اينه") || norm.includes("ميرال") || norm.includes("mirror")
+  const hasBronze = norm.includes("برنز")
+  const hasDodi = norm.includes("دودی") || norm.includes("دودي")
+  const hasMesi = norm.includes("مسی") || norm.includes("مسي")
+  const hasSatina = norm.includes("ساتینا") || norm.includes("ساتينا")
+  const hasReflex = norm.includes("رفلکس") || norm.includes("رفلكس")
+  const hasMeshjarBarfi = norm.includes("مشجر") && (norm.includes("برفی") || norm.includes("برفي"))
+
+  let target = ""
+  if (hasMirror) {
+    if (hasBronze) target = "آینه برنز"
+    else if (hasDodi) target = "آینه دودی"
+    else if (hasMesi) target = "آینه مسی"
+    else target = "آینه ساده سوپرکلیر" // سفید/سوپرکلیر/لوکس/کریستال/طلایی/آبی/آنتیک/پتینه و ...
+  } else {
+    if (hasReflex && hasDodi) target = "شیشه رفلکس دودی"
+    else if (hasMeshjarBarfi) target = "4مشجربرفی"
+    else if (hasSatina) target = "شیشه ساتینا"
+    else if (hasBronze) target = "شیشه برنز"
+    else if (hasDodi) target = "شیشه دودی"
+    else if (norm.includes("سفید") || norm.includes("سفيد") || norm.includes("سوپر") || norm.includes("کلیر") || norm.includes("كلير") || norm.includes("فلوت") || norm.includes("clear")) target = "شیشه سفید"
+  }
+
+  if (!target) {
+    // fallback: token overlap
+    const pTokens = tokenizeFaName(productName)
+    if (pTokens.length === 0) return null
+    let best: { row: (typeof rows)[number]; score: number } | null = null
+    for (const row of rows) {
+      const rTokens = tokenizeFaName(row.name)
+      if (rTokens.length === 0) continue
+      const allInProduct = rTokens.every((t) => pTokens.includes(t))
+      const allInRow = pTokens.every((t) => rTokens.includes(t))
+      if (!allInProduct && !allInRow) continue
+      const score = rTokens.length * 10 + (allInProduct && allInRow ? 100 : allInProduct ? 50 : 10)
+      if (!best || score > best.score) best = { row, score }
+    }
+    return best?.row || null
+  }
+  return rows.find((r) => normalizeFaName(r.name) === normalizeFaName(target)) || null
 }
 function getGlassPriceByGroup(productName: string, customerGroup: string) {
   // کالای اجرتی: قیمت شیشه/آینه صفر است (لیست A/B برای خود کالا اعمال نمی‌شود)
