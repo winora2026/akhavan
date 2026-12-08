@@ -10,6 +10,7 @@ import customersSeedRaw from "../../customers/customers-seed.json"
 import productsSeedRaw from "../../products/products-seed.json"
 import servicesSeedRaw from "../../services/services-seed.json"
 import descriptionsSeedRaw from "../../descriptions/descriptions-seed.json"
+import { GLASS_PRICE_LIST_A, GLASS_PRICE_LIST_B, SERVICE_PRICE_LIST_A, SERVICE_PRICE_LIST_B } from "./priceLists"
 
 type ServiceItem = {
   id: number
@@ -426,6 +427,70 @@ const servicesList = (servicesSeedRaw as any[]).map((s: any) => {
     normalizedName: normalizeText(name),
   }
 })
+
+function normalizeFaName(s: string) {
+  return String(s || "")
+    .replace(/[\u200c\u200f\u200e\u0640]/g, " ")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/آ/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ؤ|ئ/g, "و")
+    .toLowerCase()
+    .replace(/[^0-9a-z\u0600-\u06ff]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+function tokenizeFaName(s: string) {
+  return normalizeFaName(s).split(" ").filter((t) => t.length > 0)
+}
+function matchGlassListRow(productName: string, rows: { name: string; prices: Record<string, number> }[]) {
+  const pTokens = tokenizeFaName(productName)
+  if (pTokens.length === 0) return null
+  let best: { row: (typeof rows)[number]; score: number } | null = null
+  for (const row of rows) {
+    const rTokens = tokenizeFaName(row.name)
+    if (rTokens.length === 0) continue
+    const allInProduct = rTokens.every((t) => pTokens.includes(t))
+    const allInRow = pTokens.every((t) => rTokens.includes(t))
+    if (!allInProduct && !allInRow) continue
+    const score = rTokens.length * 10 + (allInProduct && allInRow ? 100 : allInProduct ? 50 : 10)
+    if (!best || score > best.score) best = { row, score }
+  }
+  return best?.row || null
+}
+function getGlassPriceByGroup(productName: string, customerGroup: string) {
+  // کالای اجرتی: قیمت شیشه/آینه صفر است (لیست A/B برای خود کالا اعمال نمی‌شود)
+  if (normalizeFaName(productName).includes("اجر")) return null
+  const isHamkar = String(customerGroup || "").trim() === "همکار"
+  const rows = isHamkar ? GLASS_PRICE_LIST_A : GLASS_PRICE_LIST_B
+  const row = matchGlassListRow(productName, rows)
+  if (!row) return null
+  const norm = normalizeFaName(productName)
+  const thMatch = norm.match(/(\d+(?:[.\/]\d+)?)\s*(?:میل|ميل)/)
+  if (!thMatch) {
+    const vals = Object.values(row.prices).filter((n) => typeof n === "number" && n > 0)
+    return vals.length === 1 ? (vals[0] as number) : null
+  }
+  const th = thMatch[1].replace("/", ".")
+  const candidates = [th, th.replace(/\.0+$/, ""), Number(th).toString()]
+  for (const c of candidates) {
+    const v = (row.prices as Record<string, number>)[c]
+    if (typeof v === "number" && v > 0) return v
+  }
+  return null
+}
+function getServicePriceByGroup(serviceName: string, thickness: string, customerGroup: string, fallbackPrices?: Record<string, number>, isAjratiContext?: boolean) {
+  // اجرتی: لیست A نداریم، خدمات همیشه با لیست B
+  const isHamkar = !isAjratiContext && String(customerGroup || "").trim() === "همکار"
+  const rows = isHamkar ? SERVICE_PRICE_LIST_A : SERVICE_PRICE_LIST_B
+  const norm = normalizeFaName(serviceName)
+  const row = rows.find((r) => normalizeFaName(r.name) === norm) || null
+  const prices = row?.prices || fallbackPrices
+  if (!prices || !thickness) return 0
+  const v = (prices as Record<string, number>)[thickness] || (prices as Record<string, number>)[thickness.replace(/\.0+$/, "")] || 0
+  return typeof v === "number" ? v : 0
+}
 
 // ضخامت شیشه (میل) از روی نام کالا، مثلاً «6 میل آینه سفید» → "6"
 const getThicknessFromName = (productName: string): string => {
@@ -1371,7 +1436,10 @@ export default function NewOrderClient() {
   // باشد). اگر با این روش نتیجه‌ای پیدا نشد، به جستجوی معمولیِ زیررشته‌ای برمی‌گردیم.
   const filteredProducts = useMemo(() => {
     const raw = debouncedProductQuery.trim()
-    if (!raw) return productsList.slice(0, 8)
+    // خط تولید «اجرتی»: فقط کالاهایی که در نامشان «اجرتی» دارند
+    const isAjratiLine = normalizeText(productionLine) === normalizeText("اجرتی")
+    const baseList = isAjratiLine ? productsList.filter((p) => normalizeText(p.name).includes("اجرتی")) : productsList
+    if (!raw) return baseList.slice(0, 8)
 
     const normalizedQuery = normalizeText(raw)
     const tokens = normalizedQuery.split(/\s+/).filter(Boolean)
@@ -1381,7 +1449,7 @@ export default function NewOrderClient() {
       const escaped = normalizedQuery.replace(/\./g, "\\.")
       // عدد باید یک «واحد» مستقل باشد (نه بخشی از عدد بزرگ‌تر) و بلافاصله «میل» بیاید
       const thicknessRegex = new RegExp(`(^|[^0-9.])${escaped}\\s*میل`)
-      const thicknessMatches = productsList.filter((p) => thicknessRegex.test(p.normalizedName))
+      const thicknessMatches = baseList.filter((p) => thicknessRegex.test(p.normalizedName))
       if (thicknessMatches.length) {
         return thicknessMatches
           .sort((a, b) => {
@@ -1393,7 +1461,7 @@ export default function NewOrderClient() {
       }
     }
 
-    const results = productsList.filter((p) =>
+    const results = baseList.filter((p) =>
       tokens.every(
         (t) => p.normalizedName.includes(t) || p.normalizedCode.includes(t)
       )
@@ -1408,7 +1476,7 @@ export default function NewOrderClient() {
     }
 
     return results.slice(0, 20)
-  }, [debouncedProductQuery])
+  }, [debouncedProductQuery, productionLine])
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedBulkQuery(bulkProduct), 120)
@@ -1693,16 +1761,16 @@ export default function NewOrderClient() {
 
   // انتخاب یک کالا از نتایج جستجو (چه با کلیک موس، چه با اینتر از کیبورد) — در هر
   // دو حالت بلافاصله فوکوس به «قیمت واحد» می‌رود تا بدون نیاز به موس، مستقیم قیمت تایپ شود
-  const selectProduct = (p: { name: string; code: string }) => {
+  const selectProduct = (p: { name: string; code: string; price?: number }) => {
     setNewProduct(p.name)
     setNewProductCode(p.code)
     setDebouncedProductQuery(p.name)
-    // اگر برای کالا قیمت ثبت شده باشد، خودکار در «قیمت واحد» گذاشته می‌شود؛
-    // قیمت قابل ویرایش/پاک‌کردن است و فوکوس با متنِ انتخاب‌شده می‌آید تا تایپ مستقیم جایش را بگیرد
-    const price = (p as { price?: number }).price || 0
+    // قیمت شیشه/آینه بر اساس گروه مشتری (همکار=A، نقدی=B). کالای اجرتی قیمت کالا ندارد.
+    const groupPrice = getGlassPriceByGroup(p.name, customerGroup)
+    const basePrice = typeof groupPrice === "number" && groupPrice > 0 ? groupPrice : (p.price || 0)
     // کالاهای «اجرتی…» اگر قیمتی ندارند، به‌صورت پیش‌فرض قیمت واحد = ۰ می‌شوند (قابل ویرایش)
     const isRentalProduct = normalizeText(p.name).startsWith("اجرتی")
-    setNewUnitPrice(price > 0 ? formatWithCommas(String(Math.round(price))) : isRentalProduct ? "0" : "")
+    setNewUnitPrice(basePrice > 0 ? formatWithCommas(String(Math.round(basePrice))) : isRentalProduct ? "0" : "")
     setShowProductDropdown(false)
     setProductActiveIndex(0)
     setTimeout(() => {
@@ -1730,7 +1798,9 @@ export default function NewOrderClient() {
     const svc = name ? servicesByName.get(name) : undefined
     const item = items.find((i) => i.id === currentItemId)
     const thickness = item ? getThicknessFromName(item.productName) : ""
-    const price = svc?.prices && thickness ? svc.prices[thickness] || 0 : 0
+    const isAjratiCtx = normalizeText(productionLine) === normalizeText("اجرتی") || normalizeText(item?.productName || "").startsWith("اجرتی")
+    // اجرتی: لیست A ندارد، خدمات همیشه لیست B. غیر اجرتی: همکار=A، نقدی=B.
+    const price = getServicePriceByGroup(name, thickness, customerGroup, svc?.prices || undefined, isAjratiCtx)
     setSvcUnitPrice(price > 0 ? formatWithCommas(String(Math.round(price))) : "")
   }
 
