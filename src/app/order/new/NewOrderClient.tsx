@@ -527,12 +527,46 @@ function getGlassPriceByGroup(productName: string, customerGroup: string) {
   }
   return null
 }
+function matchServicePriceRow(serviceName: string, rows: { name: string; prices: Record<string, number> }[]) {
+  const n = normalizeFaName(serviceName)
+  const c = n.replace(/\s+/g, "")
+  // exact normalized match
+  let row = rows.find((r) => normalizeFaName(r.name).replace(/\s+/g, "") === c) || null
+  if (row) return row
+
+  // fuzzy match for known A/B service rows (names may include prefixes like "دو طول ...")
+  row = rows.find((r) => {
+    const rn = normalizeFaName(r.name)
+    const rc = rn.replace(/\s+/g, "")
+    if (rc === "ابرویی" || rc === "ابروئی" || rc === "ابرووی") return n.includes("ابرو")
+    if (rc === "لول45درجه") return n.includes("لول") && n.includes("45")
+    if (rc === "دیاموندمینی") return n.includes("دیاموند") && n.includes("مینی")
+    if (rc === "دیاموند") return n.includes("دیاموند") && !n.includes("مینی")
+    if (rc === "لولمعمولی") return n.includes("لول") && n.includes("معمولی")
+    if (rc === "لولبراق") return n.includes("لول") && n.includes("براق")
+    if (rc === "لولدالبری" || rc === "لולדالبرى") return n.includes("لول") && (n.includes("دالبری") || n.includes("دالبر"))
+    if (rc === "تراشمینی") return n.includes("تراش") && n.includes("مینی")
+    if (rc === "تراشالگویی") return n.includes("تراش") && (n.includes("الگویی") || n.includes("الگوی") || n.includes("الگو"))
+    if (rc === "تراش15" || rc === "تراش1.5") return n.includes("تراش") && (n.includes("1 5") || c.includes("15")) && !n.includes("2 5") && !n.includes("3 5")
+    // "تراش3-2.5" in list means تراش 2.5 (2.5-3)
+    if (rc === "تراش325" || rc === "تراش32.5" || rc === "تراش3-2.5") return n.includes("تراش") && (n.includes("2 5") || c.includes("25")) && !n.includes("3 5")
+    // "تراش 3/5-5" means تراش 3.5
+    if (rc === "تراش355" || rc === "تراش35-5" || rc === "تراش3/5-5") return n.includes("تراش") && (n.includes("3 5") || c.includes("35")) && !n.includes("2 5")
+    if (rc === "مته6تا50") return n.includes("مته") && (n.includes("6") && (n.includes("50") || n.includes("تا")))
+    if (rc === "مته70تا80") return n.includes("مته") && (n.includes("70") || n.includes("80"))
+    if (rc === "مته100") return n.includes("مته") && n.includes("100")
+    if (rc === "مته60") return n.includes("مته") && n.includes("60") && !n.includes("6") && !n.includes("100")
+    return false
+  }) || null
+
+  return row
+}
+
 function getServicePriceByGroup(serviceName: string, thickness: string, customerGroup: string, fallbackPrices?: Record<string, number>, isAjratiContext?: boolean) {
   // اجرتی: لیست A نداریم، خدمات همیشه با لیست B
   const isHamkar = !isAjratiContext && String(customerGroup || "").trim() === "همکار"
   const rows = isHamkar ? SERVICE_PRICE_LIST_A : SERVICE_PRICE_LIST_B
-  const norm = normalizeFaName(serviceName)
-  const row = rows.find((r) => normalizeFaName(r.name) === norm) || null
+  const row = matchServicePriceRow(serviceName, rows)
   const prices = row?.prices || fallbackPrices
   if (!prices || !thickness) return 0
   const v = (prices as Record<string, number>)[thickness] || (prices as Record<string, number>)[thickness.replace(/\.0+$/, "")] || 0
