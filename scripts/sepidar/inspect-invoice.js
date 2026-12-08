@@ -19,13 +19,17 @@ const arg = (name, def) => {
   return hit ? hit.slice(name.length + 3) : def
 }
 
-const NUMBERS = arg(
-  "numbers",
-  "75280,75343,75373,75422,75584,75596,75649,75666,75672"
-)
-  .split(",")
-  .map((n) => Number(n.trim()))
-  .filter((n) => Number.isFinite(n) && n > 0)
+const toList = (s) =>
+  String(s || "")
+    .split(",")
+    .map((n) => Number(n.trim()))
+    .filter((n) => Number.isFinite(n) && n > 0)
+
+// فاکتورهای مودیان‌ثبت‌شده با --exclude کنار گذاشته می‌شوند (فعلاً آرین پارس توربو)
+const EXCLUDE = toList(arg("exclude", ""))
+const NUMBERS = toList(
+  arg("numbers", "75280,75343,75373,75422,75584,75596,75649,75666,75672")
+).filter((n) => !EXCLUDE.includes(n))
 
 const OUT = arg("out", "")
 
@@ -59,8 +63,9 @@ async function main() {
   }
 
   const pool = await sql.connect(config)
-  const report = { at: new Date().toISOString(), numbers: NUMBERS, tables: {}, invoices: [] }
+  const report = { at: new Date().toISOString(), numbers: NUMBERS, excluded: EXCLUDE, tables: {}, invoices: [] }
   console.log(`numbers: ${NUMBERS.join(", ")}`)
+  if (EXCLUDE.length) console.log(`کنار گذاشته شد (مودیان): ${EXCLUDE.join(", ")}`)
 
   const meta = await pool.request().query("SELECT DB_NAME() AS db, @@VERSION AS ver")
   console.log(`db: ${meta.recordset[0].db}`)
