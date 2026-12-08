@@ -50,8 +50,9 @@ export async function recalcLeaveBalances(year: number = persianYear()) {
   const jobs = []
   for (const b of balances) {
     const s = sums.get(b.employeeId) || { days: 0, hours: 0 }
-    const used = round2(s.days)
-    const usedHours = round2(s.hours)
+    // استفاده‌شده تا امروز + مرخصی‌های تأییدشده‌ی همین سال
+    const used = round2((b.usedOpening || 0) + s.days)
+    const usedHours = round2((b.usedOpeningHours || 0) + s.hours)
     const remaining = round2(Math.max(0, (b.entitled || 0) - used))
     const remainingHours = round2(Math.max(0, (b.entitledHours || 0) - usedHours))
 
@@ -78,7 +79,8 @@ export async function recalcLeaveBalances(year: number = persianYear()) {
 export async function ensureLeaveBalance(
   employeeId: string,
   year: number = persianYear(),
-  entitled = 30
+  entitled = 30,
+  usedOpening = 0
 ) {
   const existing = await prisma.leaveBalance.findUnique({
     where: {
@@ -92,9 +94,11 @@ export async function ensureLeaveBalance(
       year,
       leaveType: "استحقاقی",
       entitled,
-      used: 0,
-      remaining: entitled,
+      usedOpening,
+      used: usedOpening,
+      remaining: Math.max(0, entitled - usedOpening),
       entitledHours: 0,
+      usedOpeningHours: 0,
       usedHours: 0,
       remainingHours: 0,
     },

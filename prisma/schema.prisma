@@ -897,9 +897,11 @@ model LeaveBalance {
   year            Int // 1405
   leaveType       String   @default("استحقاقی") // تفکیک نوع مانده
   entitled        Float    @default(0) // روز
-  used            Float    @default(0)
+  usedOpening     Float    @default(0) // استفاده‌شده تا امروز (قبل از ثبت سیستم)
+  used            Float    @default(0) // استفاده‌شده تا امروز = usedOpening + مرخصی تأییدشده
   remaining       Float    @default(0)
   entitledHours   Float    @default(0)
+  usedOpeningHours Float   @default(0)
   usedHours       Float    @default(0)
   remainingHours  Float    @default(0)
   updatedAt       DateTime @updatedAt

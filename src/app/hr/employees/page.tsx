@@ -18,6 +18,7 @@ type LeaveBal = {
   remainingHours: number
   entitled?: number
   used?: number
+  usedOpening?: number
 }
 
 type Row = {
@@ -113,6 +114,7 @@ type FormState = {
   bankAccount: string
   notes: string
   entitledDays: string
+  usedOpening: string
   userId: string
   isActive: boolean
   // تب فردی
@@ -164,6 +166,7 @@ const EMPTY_FORM: FormState = {
   bankAccount: "",
   notes: "",
   entitledDays: "30",
+  usedOpening: "0",
   userId: "",
   isActive: true,
   birthDate: "",
@@ -401,6 +404,10 @@ export default function EmployeesPage() {
         row.leaveBalances?.find((b) => b.leaveType === "استحقاقی")?.entitled ??
           30
       ),
+      usedOpening: String(
+        row.leaveBalances?.find((b) => b.leaveType === "استحقاقی")
+          ?.usedOpening ?? 0
+      ),
       userId: row.userId || "",
       isActive: row.isActive !== false,
       birthDate: toInputDate(row.birthDate),
@@ -507,6 +514,7 @@ export default function EmployeesPage() {
         bankAccount: form.bankAccount || null,
         notes: form.notes || null,
         entitledDays: Number(form.entitledDays) || 30,
+        usedOpening: Number(form.usedOpening) || 0,
         userId: form.userId || null,
         isActive: form.isActive,
         birthDate: form.birthDate || null,
@@ -980,9 +988,29 @@ export default function EmployeesPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-teal-800">استفاده‌شده</p>
+                      <p className="text-xs text-teal-800">استفاده‌شده (کل)</p>
                       <p className="font-black text-teal-900">
                         {bal(profile)?.used ?? "—"} روز
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-teal-800">
+                        استفاده‌شده تا امروز
+                      </p>
+                      <p className="font-black text-teal-900">
+                        {bal(profile)?.usedOpening ?? 0} روز
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-teal-800">
+                        از مرخصی‌های تأییدشده
+                      </p>
+                      <p className="font-black text-teal-900">
+                        {Math.max(
+                          0,
+                          (bal(profile)?.used ?? 0) -
+                            (bal(profile)?.usedOpening ?? 0)
+                        )}{" "}روز
                       </p>
                     </div>
                   </div>
@@ -1406,9 +1434,14 @@ export default function EmployeesPage() {
                 ltr
               />
               <Field
-                label="استحقاقی سالانه (روز) — مانده = این عدد منهای مرخصی تأییدشده"
+                label="استحقاقی سالانه (روز)"
                 value={form.entitledDays}
                 onChange={(v) => setForm({ ...form, entitledDays: v })}
+              />
+              <Field
+                label="استفاده‌شده تا امروز (روز)"
+                value={form.usedOpening}
+                onChange={(v) => setForm({ ...form, usedOpening: v })}
               />
               <div className="col-span-2">
                 <label className="text-xs font-bold">کاربر سیستم</label>

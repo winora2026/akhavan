@@ -126,15 +126,18 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // مانده پیش‌فرض استحقاقی سال جاری
+    // مانده پیش‌فرض استحقاقی سال جاری + استفاده‌شده تا امروز
+    const entitled = Number(b.entitledDays) || 30
+    const opening = Number(b.usedOpening) || 0
     await prisma.leaveBalance.create({
       data: {
         employeeId: item.id,
         year: 1405,
         leaveType: "استحقاقی",
-        entitled: Number(b.entitledDays) || 30,
-        used: 0,
-        remaining: Number(b.entitledDays) || 30,
+        entitled,
+        usedOpening: opening,
+        used: opening,
+        remaining: Math.max(0, entitled - opening),
         entitledHours: Number(b.entitledHours) || 0,
         usedHours: 0,
         remainingHours: Number(b.entitledHours) || 0,

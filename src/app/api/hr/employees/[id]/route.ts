@@ -145,11 +145,22 @@ export async function PATCH(
       has("entitledHours") && Number.isFinite(Number(b.entitledHours))
         ? Number(b.entitledHours)
         : null
+    // استفاده‌شده تا امروز (قبل از ثبت در سیستم)
+    const usedOpening =
+      has("usedOpening") && Number.isFinite(Number(b.usedOpening))
+        ? Number(b.usedOpening)
+        : null
+    const usedOpeningHours =
+      has("usedOpeningHours") && Number.isFinite(Number(b.usedOpeningHours))
+        ? Number(b.usedOpeningHours)
+        : null
 
     if (
       Object.keys(data).length === 0 &&
       entitledDays == null &&
       entitledHours == null &&
+      usedOpening == null &&
+      usedOpeningHours == null &&
       !has("rules")
     ) {
       return NextResponse.json(
@@ -175,7 +186,12 @@ export async function PATCH(
         })
       }
 
-      if (entitledDays != null || entitledHours != null) {
+      if (
+        entitledDays != null ||
+        entitledHours != null ||
+        usedOpening != null ||
+        usedOpeningHours != null
+      ) {
         const bal = await tx.leaveBalance.findUnique({
           where: {
             employeeId_year_leaveType: {
@@ -189,29 +205,46 @@ export async function PATCH(
         if (bal) {
           const nextEntitled = entitledDays ?? bal.entitled
           const nextEntitledHours = entitledHours ?? (bal.entitledHours || 0)
-          const used = bal.used || 0
-          const usedHours = bal.usedHours || 0
+          const nextOpening = usedOpening ?? (bal.usedOpening || 0)
+          const nextOpeningHours =
+            usedOpeningHours ?? (bal.usedOpeningHours || 0)
+          // استفاده‌شده = استفاده‌شده تا امروز + مرخصی‌های تأییدشده
+          const approvedDays = Math.max(0, (bal.used || 0) - (bal.usedOpening || 0))
+          const approvedHours = Math.max(
+            0,
+            (bal.usedHours || 0) - (bal.usedOpeningHours || 0)
+          )
+          const used = nextOpening + approvedDays
+          const usedHours = nextOpeningHours + approvedHours
           await tx.leaveBalance.update({
             where: { id: bal.id },
             data: {
               entitled: nextEntitled,
-              remaining: Math.max(0, nextEntitled - used),
               entitledHours: nextEntitledHours,
+              usedOpening: nextOpening,
+              usedOpeningHours: nextOpeningHours,
+              used,
+              remaining: Math.max(0, nextEntitled - used),
+              usedHours,
               remainingHours: Math.max(0, nextEntitledHours - usedHours),
             },
           })
         } else {
+          const opening = usedOpening ?? 0
+          const openingHours = usedOpeningHours ?? 0
           await tx.leaveBalance.create({
             data: {
               employeeId: id,
               year: YEAR,
               leaveType: LEAVE_TYPE,
               entitled: entitledDays ?? 30,
-              used: 0,
-              remaining: entitledDays ?? 30,
+              usedOpening: opening,
+              usedOpeningHours: openingHours,
+              used: opening,
+              remaining: Math.max(0, (entitledDays ?? 30) - opening),
               entitledHours: entitledHours ?? 0,
-              usedHours: 0,
-              remainingHours: entitledHours ?? 0,
+              usedHours: openingHours,
+              remainingHours: Math.max(0, (entitledHours ?? 0) - openingHours),
             },
           })
         }
