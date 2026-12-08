@@ -1,0 +1,136 @@
+/**
+ * قواعد شیفت کاری — برگرفته از فرم «شیفت» نرم‌افزار حضور و غیاب (TPS)
+ *
+ * مفاهیم:
+ *   startTime / endTime        ساعت ورود و خروج شیفت
+ *   secondStartTime/EndTime    شیفت دوم (شیفت‌های توافقی دو بازه‌ای)
+ *   workStartTime              «شروع کار ساعتی»؛ مبنای محاسبهٔ تأخیر
+ *   overtimeFrom / overtimeTo  بازهٔ اضافه‌کار بعد از پایان شیفت
+ *   lateToleranceMinutes       تأخیر مجاز (کمتر از این مقدار نادیده گرفته می‌شود)
+ *   isHoliday                  شیفت تعطیل؛ کل کارکرد اضافه‌کار حساب می‌شود
+ *
+ * قواعد محاسبه (ساده و قابل توضیح برای کاربر):
+ *   تأخیر     = max(0, ورود − شروع کار − تأخیر مجاز)
+ *   تعجیل خروج = max(0, پایان شیفت − خروج)
+ *   اضافه‌کار = max(0, خروج − شروع اضافه‌کار)  و اگر «نامحدود» نباشد تا پایان اضافه‌کار محدود می‌شود
+ */
+
+export type ShiftLike = {
+  code: string
+  name: string
+  shortName?: string | null
+  startTime: string
+  endTime: string
+  secondStartTime?: string | null
+  secondEndTime?: string | null
+  workStartTime?: string | null
+  lengthMinutes?: number | null
+  overtimeFrom?: string | null
+  overtimeTo?: string | null
+  overtimeUnlimited?: boolean | null
+  lateToleranceMinutes?: number | null
+  isHoliday?: boolean | null
+}
+
+/** یکسان‌سازی نام فارسی: ي/ى→ی، ك→ک، حذف نیم‌فاصله و فاصله‌های اضافه */
+function normKey(value: unknown) {
+  return String(value ?? "")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[\u200c\u200e\u200f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+}
+
+/** ورودی ساعت را به شکل استاندارد HH:mm تبدیل می‌کند (۸:۵ → 08:05) */
+export function normalizeHhmm(value: unknown): string | null {
+  if (value == null) return null
+  const s = String(value).trim()
+  if (!s) return null
+  const match = s.match(/^(\d{1,2}):(\d{1,2})(?::\d{2})?$/)
+  if (!match) return null
+  const h = Number(match[1])
+  const m = Number(match[2])
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h > 23 || m > 59) return null
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
+
+/** ساعت HH:mm به دقیقه از نیمه‌شب */
+export function hhmmToMinutes(value?: string | null): number | null {
+  const t = normalizeHhmm(value)
+  if (!t) return null
+  const [h, m] = t.split(":").map(Number)
+  return h * 60 + m
+}
+
+/**
+ * یافتن شیفت یک پرسنل از روی مقداری که در فیلد «شیفت» کارت پرسنل ذخیره شده است.
+ * کد شیفت، نام کامل یا نام مختصر پذیرفته می‌شود.
+ */
+export function resolveShift<T extends ShiftLike>(
+  shifts: readonly T[],
+  key?: string | null
+): T | null {
+  const k = normKey(key)
+  if (!k || !shifts.length) return null
+  return (
+    shifts.find((s) => normKey(s.code) === k) ||
+    shifts.find((s) => normKey(s.name) === k) ||
+    shifts.find((s) => normKey(s.shortName) === k) ||
+    null
+  )
+}
+
+export type ShiftMetrics = {
+  delayMinutes: number | null
+  earlyMinutes: number | null
+  overtimeMin: number | null
+}
+
+/** محاسبهٔ تأخیر، تعجیل خروج و اضافه‌کار یک روز بر اساس تعریف شیفت */
+export function computeShiftMetrics(
+  shift: ShiftLike,
+  checkIn?: string | null,
+  checkOut?: string | null
+): ShiftMetrics {
+  const inM = hhmmToMinutes(checkIn)
+  const outM = hhmmToMinutes(checkOut)
+
+  // شیفت تعطیل: کل حضور اضافه‌کار است و تأخیر/تعجیل معنا ندارد
+  if (shift.isHoliday) {
+    return {
+      delayMinutes: null,
+      earlyMinutes: null,
+      overtimeMin: inM != null && outM != null && outM > inM ? outM - inM : null,
+    }
+  }
+
+  const startM = hhmmToMinutes(shift.workStartTime) ?? hhmmToMinutes(shift.startTime)
+  const endM = hhmmToMinutes(shift.secondEndTime) ?? hhmmToMinutes(shift.endTime)
+  const tolerance = Math.max(0, Number(shift.lateToleranceMinutes) || 0)
+
+  const delayMinutes =
+    inM != null && startM != null && inM > startM + tolerance
+      ? inM - startM
+      : inM != null && startM != null
+        ? 0
+        : null
+
+  const earlyMinutes =
+    outM != null && endM != null && outM < endM ? endM - outM : outM != null && endM != null ? 0 : null
+
+  const overtimeFromM = hhmmToMinutes(shift.overtimeFrom) ?? endM
+  let overtimeMin: number | null = null
+  if (outM != null && overtimeFromM != null) {
+    overtimeMin = outM > overtimeFromM ? outM - overtimeFromM : 0
+    if (shift.overtimeUnlimited === false) {
+      const overtimeToM = hhmmToMinutes(shift.overtimeTo)
+      if (overtimeToM != null) {
+        overtimeMin = Math.min(overtimeMin, Math.max(0, overtimeToM - overtimeFromM))
+      }
+    }
+  }
+
+  return { delayMinutes, earlyMinutes, overtimeMin }
+}

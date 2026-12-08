@@ -38,6 +38,7 @@ const TITLE_MAP: Record<string, string> = {
   "/hr": "داشبورد منابع انسانی",
   "/hr/employees": "پرسنل",
   "/hr/attendance": "حضور و غیاب",
+  "/hr/shifts": "شیفت‌های کاری",
   "/hr/leave": "درخواست مرخصی",
   "/hr/approvals": "کارتابل مرخصی",
 }

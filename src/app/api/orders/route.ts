@@ -288,6 +288,7 @@ export async function PATCH(req: NextRequest) {
         status: true,
         invoicedAt: true,
         convertedBy: true,
+        notes: true,
       },
     })
 
@@ -426,9 +427,18 @@ export async function PATCH(req: NextRequest) {
               invoicedAt: firstInvoicedAt || new Date(),
               notes: reInvoicing
                 ? undefined
-                : whoConverted
-                  ? `تبدیل شده توسط: ${whoConverted}`
-                  : undefined,
+                : (() => {
+                    const base = String(before?.notes || "").trim()
+                    const convertedLine = whoConverted
+                      ? `تبدیل شده توسط: ${whoConverted}`
+                      : null
+                    // اگر قبلاً «تبدیل شده توسط» ثبت شده، دوباره اضافه نمی‌شود
+                    const alreadyConverted = base.includes("تبدیل شده توسط")
+                    const parts = [base, alreadyConverted ? null : convertedLine]
+                      .filter(Boolean)
+                      .join("\n")
+                    return parts || undefined
+                  })(),
             }
           : {}),
         ...(status === "پیش‌فاکتور" ? {} : {}),

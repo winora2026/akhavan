@@ -228,7 +228,28 @@ export async function PUT(
         isOfficialInvoice: Boolean(isOfficialInvoice),
         mapImageUrl: resolvedMapImageUrl,
         mapImages: resolvedMapImages,
-        notes: notes || (productionLine ? `خط تولید: ${productionLine}` : null),
+        notes: (() => {
+          // خط تولید همیشه در notes نگه داشته می‌شود تا در ویرایش بعدی بازیابی شود؛
+          // یادداشتِ کاربر (در صورت وجود) حفظ می‌شود و خط تولید قبلی جایگزین می‌گردد.
+          const effectiveLine =
+            (productionLine && String(productionLine).trim()) ||
+            (() => {
+              const m = /خط تولید:\s*([^\n]+)/.exec(existingOrder.notes || "")
+              if (m?.[1]?.trim()) return m[1].trim()
+              const n = parseInt(String(existingOrder.orderNumber || ""), 10)
+              if (!isNaN(n) && n >= 900000) return "اجرتی"
+              return "دکوراتیو"
+            })()
+          const userNotes = String(notes || "").trim()
+          const cleanedUserNotes = userNotes
+            .replace(/خط تولید:\s*[^\n]*/g, "")
+            .trim()
+          const lineStr = effectiveLine ? `خط تولید: ${effectiveLine}` : null
+          if (lineStr && cleanedUserNotes)
+            return `${cleanedUserNotes}
+${lineStr}`
+          return lineStr || cleanedUserNotes || null
+        })(),
         items: {
           create: (items || []).map((item: any, index: number) => ({
             productName: item.productName || "بدون نام",
@@ -306,11 +327,18 @@ export async function PUT(
     // از سری همان خط تولید باشد. روی فاکتورِ قطعی (status = فاکتور) شماره را عوض نمی‌کنیم.
     let renumbered = false
     try {
+      // فقط وقتی کاربر صریحاً خط تولید را فرستاده است، امکان جابه‌جایی سری شماره بررسی می‌شود؛
+      // در غیر این صورت (مقدار ناموجود) هرگز سریال تغییر نمی‌کند تا از تغییر اشتباه جلوگیری شود.
+      const hasExplicitLine =
+        productionLine != null && String(productionLine).trim() !== ""
       const isRentalLine = String(productionLine || "").trim() === "اجرتی"
       const currentNumber = parseInt(String(existingOrder.orderNumber || ""), 10)
       const inRentalSeries = !isNaN(currentNumber) && currentNumber >= RENTAL_ORDER_NUMBER_MIN
       const needsRenumber =
-        existingOrder.status !== "فاکتور" && !isNaN(currentNumber) && isRentalLine !== inRentalSeries
+        hasExplicitLine &&
+        existingOrder.status !== "فاکتور" &&
+        !isNaN(currentNumber) &&
+        isRentalLine !== inRentalSeries
 
       if (needsRenumber) {
         let candidate = await getNextOrderNumberInSeries(isRentalLine)

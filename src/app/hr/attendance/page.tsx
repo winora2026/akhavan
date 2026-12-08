@@ -289,6 +289,12 @@ export default function AttendancePage() {
               پرسنل
             </Link>
             <Link
+              href="/hr/shifts"
+              className="text-sm font-bold text-teal-800 underline"
+            >
+              شیفت‌ها
+            </Link>
+            <Link
               href="/hr/approvals"
               className="text-sm font-bold text-teal-800 underline"
             >

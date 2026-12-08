@@ -2,6 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import {
+  RULE_DEFAULTS,
+  normalizeRules,
+  type EmployeeRuleValues,
+} from "@/lib/hr/employee-rules"
 
 const BG =
   "url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')"
@@ -44,6 +49,28 @@ type Row = {
   userId?: string | null
   isActive: boolean
   notes?: string | null
+  insuranceNumber?: string | null
+  idCardNumber?: string | null
+  idCardIssuePlace?: string | null
+  idCardIssueDate?: string | null
+  bankCardNumber?: string | null
+  maritalStatus?: string | null
+  nationality?: string | null
+  citizenship?: string | null
+  educationLevel?: string | null
+  educationField?: string | null
+  militaryStatus?: string | null
+  roomName?: string | null
+  blockName?: string | null
+  organizationalPost?: string | null
+  workplace?: string | null
+  subGroup?: string | null
+  detailGroup?: string | null
+  workDate?: string | null
+  licenseNumber?: string | null
+  isSettled?: boolean | null
+  hideInPayroll?: boolean | null
+  rules?: Record<string, unknown> | null
   leaveBalances?: LeaveBal[]
 }
 
@@ -88,6 +115,30 @@ type FormState = {
   entitledDays: string
   userId: string
   isActive: boolean
+  // تب فردی
+  birthDate: string
+  idCardNumber: string
+  idCardIssuePlace: string
+  idCardIssueDate: string
+  insuranceNumber: string
+  bankCardNumber: string
+  maritalStatus: string
+  nationality: string
+  citizenship: string
+  educationLevel: string
+  educationField: string
+  militaryStatus: string
+  roomName: string
+  blockName: string
+  // تب استخدامی
+  organizationalPost: string
+  workplace: string
+  subGroup: string
+  detailGroup: string
+  workDate: string
+  licenseNumber: string
+  isSettled: boolean
+  hideInPayroll: boolean
 }
 
 const EMPTY_FORM: FormState = {
@@ -115,6 +166,65 @@ const EMPTY_FORM: FormState = {
   entitledDays: "30",
   userId: "",
   isActive: true,
+  birthDate: "",
+  idCardNumber: "",
+  idCardIssuePlace: "",
+  idCardIssueDate: "",
+  insuranceNumber: "",
+  bankCardNumber: "",
+  maritalStatus: "",
+  nationality: "",
+  citizenship: "",
+  educationLevel: "",
+  educationField: "",
+  militaryStatus: "",
+  roomName: "",
+  blockName: "",
+  organizationalPost: "",
+  workplace: "",
+  subGroup: "",
+  detailGroup: "",
+  workDate: "",
+  licenseNumber: "",
+  isSettled: false,
+  hideInPayroll: false,
+}
+
+/** تب‌های فرم پرسنل — مطابق پنجرهٔ «مشخصات افراد» نرم‌افزار حضور و غیاب */
+type FormTab =
+  | "personal"
+  | "employment"
+  | "mission"
+  | "advanced"
+  | "extra"
+  | "payroll"
+
+const FORM_TABS: { id: FormTab; label: string }[] = [
+  { id: "personal", label: "فردی" },
+  { id: "employment", label: "استخدامی" },
+  { id: "mission", label: "ماموریت و مرخصی" },
+  { id: "advanced", label: "پیشرفته" },
+  { id: "extra", label: "تنظیمات اضافی" },
+  { id: "payroll", label: "احکام و محاسبات" },
+]
+
+/** دقیقه → HH:mm برای نمایش در input زمان */
+function minutesToHhmm(minutes: number) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0))
+  return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(
+    m % 60
+  ).padStart(2, "0")}`
+}
+
+function hhmmToMinutes(value: string) {
+  const match = String(value || "").match(/^(\d{1,2}):(\d{1,2})/)
+  if (!match) return 0
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+/** وضعیت اولیهٔ تنظیمات فردی برای پرسنل جدید (همان پیش‌فرض‌های TPS) */
+function emptyRule(): EmployeeRuleValues {
+  return normalizeRules(RULE_DEFAULTS)
 }
 
 function normName(s: string) {
@@ -148,9 +258,16 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState("")
   const [canEdit, setCanEdit] = useState(false)
+  // شیفت‌های تعریف‌شده برای انتخاب در فرم پرسنل
+  const [shifts, setShifts] = useState<{ code: string; name: string }[]>([])
 
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<FormState>({ ...EMPTY_FORM })
+  // تب فعال فرم و تنظیمات فردی (ماموریت/مرخصی، پیشرفته، اضافه‌کار و محاسبات)
+  const [formTab, setFormTab] = useState<FormTab>("personal")
+  const [ruleForm, setRuleForm] = useState<EmployeeRuleValues>(emptyRule())
+  const setRule = (patch: Partial<EmployeeRuleValues>) =>
+    setRuleForm((prev) => ({ ...prev, ...patch }))
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState("")
 
@@ -201,6 +318,17 @@ export default function EmployeesPage() {
     })()
   }, [])
 
+  useEffect(() => {
+    ;(async () => {
+      try {
+        const res = await fetch("/api/hr/shifts")
+        if (!res.ok) return
+        const data = await res.json()
+        setShifts(data.items || [])
+      } catch {}
+    })()
+  }, [])
+
   const filtered = useMemo(() => {
     const s = q.trim()
     if (!s) return items
@@ -239,6 +367,8 @@ export default function EmployeesPage() {
       lastName: parts.slice(1).join(" ") || "-",
       mobile: c.phone || "",
     })
+    setRuleForm(emptyRule())
+    setFormTab("personal")
     setErr("")
     setShowForm(true)
   }
@@ -273,7 +403,31 @@ export default function EmployeesPage() {
       ),
       userId: row.userId || "",
       isActive: row.isActive !== false,
+      birthDate: toInputDate(row.birthDate),
+      idCardNumber: row.idCardNumber || "",
+      idCardIssuePlace: row.idCardIssuePlace || "",
+      idCardIssueDate: toInputDate(row.idCardIssueDate),
+      insuranceNumber: row.insuranceNumber || "",
+      bankCardNumber: row.bankCardNumber || "",
+      maritalStatus: row.maritalStatus || "",
+      nationality: row.nationality || "",
+      citizenship: row.citizenship || "",
+      educationLevel: row.educationLevel || "",
+      educationField: row.educationField || "",
+      militaryStatus: row.militaryStatus || "",
+      roomName: row.roomName || "",
+      blockName: row.blockName || "",
+      organizationalPost: row.organizationalPost || "",
+      workplace: row.workplace || "",
+      subGroup: row.subGroup || "",
+      detailGroup: row.detailGroup || "",
+      workDate: toInputDate(row.workDate),
+      licenseNumber: row.licenseNumber || "",
+      isSettled: row.isSettled === true,
+      hideInPayroll: row.hideInPayroll === true,
     })
+    setRuleForm(normalizeRules(row.rules))
+    setFormTab("personal")
     setErr("")
     setShowForm(true)
   }
@@ -355,6 +509,29 @@ export default function EmployeesPage() {
         entitledDays: Number(form.entitledDays) || 30,
         userId: form.userId || null,
         isActive: form.isActive,
+        birthDate: form.birthDate || null,
+        idCardNumber: form.idCardNumber || null,
+        idCardIssuePlace: form.idCardIssuePlace || null,
+        idCardIssueDate: form.idCardIssueDate || null,
+        insuranceNumber: form.insuranceNumber || null,
+        bankCardNumber: form.bankCardNumber || null,
+        maritalStatus: form.maritalStatus || null,
+        nationality: form.nationality || null,
+        citizenship: form.citizenship || null,
+        educationLevel: form.educationLevel || null,
+        educationField: form.educationField || null,
+        militaryStatus: form.militaryStatus || null,
+        roomName: form.roomName || null,
+        blockName: form.blockName || null,
+        organizationalPost: form.organizationalPost || null,
+        workplace: form.workplace || null,
+        subGroup: form.subGroup || null,
+        detailGroup: form.detailGroup || null,
+        workDate: form.workDate || null,
+        licenseNumber: form.licenseNumber || null,
+        isSettled: form.isSettled,
+        hideInPayroll: form.hideInPayroll,
+        rules: ruleForm,
       }
 
       const res = await fetch(
@@ -461,6 +638,8 @@ export default function EmployeesPage() {
               <button
                 onClick={() => {
                   setForm({ ...EMPTY_FORM })
+                  setRuleForm(emptyRule())
+                  setFormTab("personal")
                   setErr("")
                   setShowForm(true)
                 }}
@@ -857,6 +1036,26 @@ export default function EmployeesPage() {
               {form.id ? "ویرایش پرسنل" : "ثبت پرسنل جدید"}
             </h2>
 
+            {/* تب‌ها — مطابق پنجرهٔ «مشخصات افراد» نرم‌افزار حضور و غیاب */}
+            <div className="flex flex-wrap gap-1 border-b border-teal-200 pb-1">
+              {FORM_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setFormTab(t.id)}
+                  className={`rounded-t-lg px-3 py-1.5 text-xs font-bold ${
+                    formTab === t.id
+                      ? "bg-teal-600 text-white"
+                      : "bg-teal-50 text-teal-900"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {formTab === "personal" && (
+              <>
             <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
               اطلاعات هویتی
             </p>
@@ -894,6 +1093,137 @@ export default function EmployeesPage() {
                 value={form.nationalId}
                 onChange={(v) => setForm({ ...form, nationalId: v })}
                 ltr
+              />
+              <Field
+                label="شماره شناسنامه"
+                value={form.idCardNumber}
+                onChange={(v) => setForm({ ...form, idCardNumber: v })}
+                ltr
+              />
+              <Field
+                label="محل صدور شناسنامه"
+                value={form.idCardIssuePlace}
+                onChange={(v) => setForm({ ...form, idCardIssuePlace: v })}
+              />
+              <div>
+                <label className="text-xs font-bold">تاریخ صدور شناسنامه</label>
+                <input
+                  type="date"
+                  className="w-full rounded-xl border px-3 py-2"
+                  dir="ltr"
+                  value={form.idCardIssueDate}
+                  onChange={(e) =>
+                    setForm({ ...form, idCardIssueDate: e.target.value })
+                  }
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold">تاریخ تولد</label>
+                <input
+                  type="date"
+                  className="w-full rounded-xl border px-3 py-2"
+                  dir="ltr"
+                  value={form.birthDate}
+                  onChange={(e) =>
+                    setForm({ ...form, birthDate: e.target.value })
+                  }
+                />
+              </div>
+              <Field
+                label="شماره بیمه"
+                value={form.insuranceNumber}
+                onChange={(v) => setForm({ ...form, insuranceNumber: v })}
+                ltr
+              />
+              <div>
+                <label className="text-xs font-bold">وضعیت تأهل</label>
+                <select
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.maritalStatus}
+                  onChange={(e) =>
+                    setForm({ ...form, maritalStatus: e.target.value })
+                  }
+                >
+                  <option value="">—</option>
+                  <option value="مجرد">مجرد</option>
+                  <option value="متأهل">متأهل</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold">ملیت</label>
+                <select
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.nationality}
+                  onChange={(e) =>
+                    setForm({ ...form, nationality: e.target.value })
+                  }
+                >
+                  <option value="">—</option>
+                  <option value="ایرانی">ایرانی</option>
+                  <option value="غیرایرانی">غیرایرانی</option>
+                </select>
+              </div>
+              <Field
+                label="تابعیت"
+                value={form.citizenship}
+                onChange={(v) => setForm({ ...form, citizenship: v })}
+              />
+              <div>
+                <label className="text-xs font-bold">مدرک تحصیلی</label>
+                <select
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.educationLevel}
+                  onChange={(e) =>
+                    setForm({ ...form, educationLevel: e.target.value })
+                  }
+                >
+                  <option value="">—</option>
+                  <option value="بی‌سواد">بی‌سواد</option>
+                  <option value="ابتدایی">ابتدایی</option>
+                  <option value="سیکل">سیکل</option>
+                  <option value="دیپلم">دیپلم</option>
+                  <option value="فوق دیپلم">فوق دیپلم</option>
+                  <option value="کارشناسی">کارشناسی</option>
+                  <option value="کارشناسی ارشد">کارشناسی ارشد</option>
+                  <option value="دکتری">دکتری</option>
+                </select>
+              </div>
+              <Field
+                label="رشته / مقطع"
+                value={form.educationField}
+                onChange={(v) => setForm({ ...form, educationField: v })}
+              />
+              <div>
+                <label className="text-xs font-bold">وضعیت نظام وظیفه</label>
+                <select
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.militaryStatus}
+                  onChange={(e) =>
+                    setForm({ ...form, militaryStatus: e.target.value })
+                  }
+                >
+                  <option value="">—</option>
+                  <option value="معاف">معاف</option>
+                  <option value="پایان خدمت">پایان خدمت</option>
+                  <option value="مشمول">مشمول</option>
+                  <option value="در حال خدمت">در حال خدمت</option>
+                </select>
+              </div>
+              <Field
+                label="شماره کارت بانکی"
+                value={form.bankCardNumber}
+                onChange={(v) => setForm({ ...form, bankCardNumber: v })}
+                ltr
+              />
+              <Field
+                label="اتاق / کلاس"
+                value={form.roomName}
+                onChange={(v) => setForm({ ...form, roomName: v })}
+              />
+              <Field
+                label="بلوک"
+                value={form.blockName}
+                onChange={(v) => setForm({ ...form, blockName: v })}
               />
               <div>
                 <label className="text-xs font-bold">جنسیت</label>
@@ -941,7 +1271,11 @@ export default function EmployeesPage() {
                 />
               </div>
             </div>
+              </>
+            )}
 
+            {formTab === "employment" && (
+              <>
             <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
               اطلاعات شغلی و قرارداد
             </p>
@@ -966,11 +1300,27 @@ export default function EmployeesPage() {
                 value={form.managerName}
                 onChange={(v) => setForm({ ...form, managerName: v })}
               />
-              <Field
-                label="شیفت"
-                value={form.shiftName}
-                onChange={(v) => setForm({ ...form, shiftName: v })}
-              />
+              <div>
+                <label className="text-xs font-bold">شیفت</label>
+                <select
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.shiftName}
+                  onChange={(e) =>
+                    setForm({ ...form, shiftName: e.target.value })
+                  }
+                >
+                  <option value="">—</option>
+                  {shifts.map((s) => (
+                    <option key={s.code} value={s.name}>
+                      {s.code} — {s.name}
+                    </option>
+                  ))}
+                  {form.shiftName &&
+                    !shifts.some((s) => s.name === form.shiftName) && (
+                      <option value={form.shiftName}>{form.shiftName}</option>
+                    )}
+                </select>
+              </div>
               <div>
                 <label className="text-xs font-bold">نوع قرارداد</label>
                 <select
@@ -997,6 +1347,56 @@ export default function EmployeesPage() {
                   onChange={(e) =>
                     setForm({ ...form, hireDate: e.target.value })
                   }
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold">تاریخ کار</label>
+                <input
+                  type="date"
+                  className="w-full rounded-xl border px-3 py-2"
+                  dir="ltr"
+                  value={form.workDate}
+                  onChange={(e) =>
+                    setForm({ ...form, workDate: e.target.value })
+                  }
+                />
+              </div>
+              <Field
+                label="بست سازمانی"
+                value={form.organizationalPost}
+                onChange={(v) => setForm({ ...form, organizationalPost: v })}
+              />
+              <Field
+                label="محل خدمت"
+                value={form.workplace}
+                onChange={(v) => setForm({ ...form, workplace: v })}
+              />
+              <Field
+                label="زیرگروه / بخش"
+                value={form.subGroup}
+                onChange={(v) => setForm({ ...form, subGroup: v })}
+              />
+              <Field
+                label="گروه تفصیلی"
+                value={form.detailGroup}
+                onChange={(v) => setForm({ ...form, detailGroup: v })}
+              />
+              <Field
+                label="شماره پروانه"
+                value={form.licenseNumber}
+                onChange={(v) => setForm({ ...form, licenseNumber: v })}
+                ltr
+              />
+              <div className="col-span-2 grid grid-cols-2 gap-2">
+                <Check
+                  label="ترک کار (تسویه حساب)"
+                  checked={form.isSettled}
+                  onChange={(v) => setForm({ ...form, isSettled: v })}
+                />
+                <Check
+                  label="عدم نمایش در نرم‌افزار حقوق"
+                  checked={form.hideInPayroll}
+                  onChange={(v) => setForm({ ...form, hideInPayroll: v })}
                 />
               </div>
               <Field
@@ -1054,6 +1454,322 @@ export default function EmployeesPage() {
                 />
               </div>
             </div>
+              </>
+            )}
+
+            {/* ماموریت و مرخصی — سقف‌ها و قاعده‌های محاسبه */}
+            {formTab === "mission" && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
+                  ماموریت و مرخصی
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <TimeField
+                    label="حداکثر سقف مرخصی ساعتی در روز"
+                    minutes={ruleForm.maxHourlyLeaveMinutes}
+                    onChange={(v) => setRule({ maxHourlyLeaveMinutes: v })}
+                  />
+                  <TimeField
+                    label="حداکثر سقف ماموریت ساعتی در روز"
+                    minutes={ruleForm.maxHourlyMissionMinutes}
+                    onChange={(v) => setRule({ maxHourlyMissionMinutes: v })}
+                  />
+                  <TimeField
+                    label="حداکثر سقف مرخصی روزانه"
+                    minutes={ruleForm.maxDailyLeaveMinutes}
+                    onChange={(v) => setRule({ maxDailyLeaveMinutes: v })}
+                  />
+                  <TimeField
+                    label="سقف مرخصی استعلاجی (۰۰:۰۰ = بی‌سقف)"
+                    minutes={ruleForm.maxSickLeaveMinutes}
+                    onChange={(v) => setRule({ maxSickLeaveMinutes: v })}
+                  />
+                  <SelectField
+                    label="روش محاسبهٔ مرخصی"
+                    value={ruleForm.leaveCalcMode}
+                    onChange={(v) => setRule({ leaveCalcMode: v })}
+                    options={[
+                      ["SHIFT", "محاسبه طبق شیفت"],
+                      ["DAY_EQUIVALENT", "معادل یک روز مرخصی"],
+                    ]}
+                  />
+                  <TimeField
+                    label="معادل یک روز مرخصی"
+                    minutes={ruleForm.dayEquivalentMinutes}
+                    onChange={(v) => setRule({ dayEquivalentMinutes: v })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Check
+                    label="مرخصی ساعتی بیش از سقف به معادل روزانه تبدیل شود"
+                    checked={ruleForm.convertHourlyLeaveToDay}
+                    onChange={(v) => setRule({ convertHourlyLeaveToDay: v })}
+                  />
+                  <Check
+                    label="ماموریت ساعتی بیش از سقف به معادل روزانه تبدیل شود"
+                    checked={ruleForm.convertHourlyMissionToDay}
+                    onChange={(v) => setRule({ convertHourlyMissionToDay: v })}
+                  />
+                  <Check
+                    label="محاسبهٔ مرخصی استعلاجی به عنوان کارکرد"
+                    checked={ruleForm.sickAsWork}
+                    onChange={(v) => setRule({ sickAsWork: v })}
+                  />
+                  <Check
+                    label="ماموریت ساعتی فقط داخل شیفت حساب شود"
+                    checked={ruleForm.hourlyMissionInsideShift}
+                    onChange={(v) => setRule({ hourlyMissionInsideShift: v })}
+                  />
+                  <Check
+                    label="مرخصی روزانه به صورت ساعتی محاسبه شود"
+                    checked={ruleForm.dailyLeaveAsHourly}
+                    onChange={(v) => setRule({ dailyLeaveAsHourly: v })}
+                  />
+                  <Check
+                    label="محاسبهٔ ماموریت در تعطیلات"
+                    checked={ruleForm.missionOnHoliday}
+                    onChange={(v) => setRule({ missionOnHoliday: v })}
+                  />
+                  <Check
+                    label="محاسبهٔ مرخصی استعلاجی در تعطیلات"
+                    checked={ruleForm.sickLeaveOnHoliday}
+                    onChange={(v) => setRule({ sickLeaveOnHoliday: v })}
+                  />
+                  <Check
+                    label="محاسبهٔ مرخصی در روزهای آتی در شیفت ۲۴–۸"
+                    checked={ruleForm.leaveOnNextShift}
+                    onChange={(v) => setRule({ leaveOnNextShift: v })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* پیشرفته — تعدیل غیبت و مبنای ثبت تردد */}
+            {formTab === "advanced" && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
+                  پیشرفته
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <TimeField
+                    label="جمع غیبت‌ها به میزان"
+                    minutes={ruleForm.absenceAdjustMinutes}
+                    onChange={(v) => setRule({ absenceAdjustMinutes: v })}
+                  />
+                  <TimeField
+                    label="جمع اضافه‌کار به میزان"
+                    minutes={ruleForm.overtimeAdjustMinutes}
+                    onChange={(v) => setRule({ overtimeAdjustMinutes: v })}
+                  />
+                  <TimeField
+                    label="جمع غیبت ساعتی به میزان"
+                    minutes={ruleForm.hourlyAbsenceMinutes}
+                    onChange={(v) => setRule({ hourlyAbsenceMinutes: v })}
+                  />
+                  <NumField
+                    label="استحقاق مرخصی فرد در ماه (دقیقه)"
+                    value={ruleForm.monthlyLeaveEntitlementMinutes}
+                    onChange={(v) =>
+                      setRule({ monthlyLeaveEntitlementMinutes: v })
+                    }
+                  />
+                  <SelectField
+                    label="مبنای ثبت تردد این شخص"
+                    value={ruleForm.punchBaseMode}
+                    onChange={(v) => setRule({ punchBaseMode: v })}
+                    options={[
+                      ["NONE", "بدون تعیین مبنا"],
+                      ["DEVICE_ONLY", "فقط ورود و خروج ثبت‌شده در دستگاه"],
+                      ["MISSION_LEAVE", "ماموریت و مرخصی ثبت‌شده در دستگاه"],
+                      ["DEVICE_MISSION", "بوق زدن یا خروج از روز دستگاه"],
+                    ]}
+                  />
+                  <Check
+                    label="ترددهای این شخص یکی از مبنای ثبت باشد"
+                    checked={ruleForm.treatPunchAsBase}
+                    onChange={(v) => setRule({ treatPunchAsBase: v })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* تنظیمات اضافی — قواعد اضافه‌کار و تأخیر */}
+            {formTab === "extra" && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
+                  تنظیمات اضافی (اضافه‌کار و تأخیر)
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <TimeField
+                    label="سقف اضافه‌کار اول شیفت"
+                    minutes={ruleForm.overtimeFirstCapMinutes}
+                    onChange={(v) => setRule({ overtimeFirstCapMinutes: v })}
+                  />
+                  <TimeField
+                    label="سقف اضافه‌کار آخر (۰۰:۰۰ = بدون سقف دوم)"
+                    minutes={ruleForm.overtimeLastCapMinutes}
+                    onChange={(v) => setRule({ overtimeLastCapMinutes: v })}
+                  />
+                  <TimeField
+                    label="سقف اضافه‌کار روز تعطیل"
+                    minutes={ruleForm.overtimeHolidayCapMinutes}
+                    onChange={(v) => setRule({ overtimeHolidayCapMinutes: v })}
+                  />
+                  <TimeField
+                    label="سقف اضافه‌کار تعطیل ۲"
+                    minutes={ruleForm.overtimeHoliday2CapMinutes}
+                    onChange={(v) => setRule({ overtimeHoliday2CapMinutes: v })}
+                  />
+                  <TimeField
+                    label="تغییر ساعت اضافه‌کار بعد از خروج زودتر"
+                    minutes={ruleForm.earlyExitChangeMinutes}
+                    onChange={(v) => setRule({ earlyExitChangeMinutes: v })}
+                  />
+                  <Field
+                    label="اضافه‌کار بعد از خروج زودتر از ساعت"
+                    value={ruleForm.overtimeAfterEarlyExitFrom || ""}
+                    onChange={(v) => setRule({ overtimeAfterEarlyExitFrom: v })}
+                    ltr
+                  />
+                  <NumField
+                    label="ضریب اضافه‌کار روز تعطیل"
+                    value={ruleForm.holidayMultiplier}
+                    step={0.1}
+                    onChange={(v) => setRule({ holidayMultiplier: v })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Check
+                    label="کسر تأخیر از اضافه‌کار همان روز"
+                    checked={ruleForm.deductDelayFromOvertime}
+                    onChange={(v) => setRule({ deductDelayFromOvertime: v })}
+                  />
+                  <Check
+                    label="جمعه در اضافه‌کار لحاظ شود"
+                    checked={ruleForm.includeFridayInOvertime}
+                    onChange={(v) => setRule({ includeFridayInOvertime: v })}
+                  />
+                  <Check
+                    label="تعطیلات رسمی Off محاسبه شود"
+                    checked={ruleForm.officialHolidayOff}
+                    onChange={(v) => setRule({ officialHolidayOff: v })}
+                  />
+                  <Check
+                    label="اضافه‌کار خارج از شیفت در ماموریت و مرخصی محاسبه شود"
+                    checked={ruleForm.overtimeOutOfShiftInMission}
+                    onChange={(v) =>
+                      setRule({ overtimeOutOfShiftInMission: v })
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* احکام و محاسبات — روش محاسبه و سقف‌ها */}
+            {formTab === "payroll" && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
+                  روش محاسبهٔ اضافه‌کار
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Check
+                    label="اضافه‌کار اول شیفت"
+                    checked={ruleForm.otMethodFirstShift}
+                    onChange={(v) => setRule({ otMethodFirstShift: v })}
+                  />
+                  <Check
+                    label="اضافه‌کار آخر شیفت"
+                    checked={ruleForm.otMethodLastShift}
+                    onChange={(v) => setRule({ otMethodLastShift: v })}
+                  />
+                  <Check
+                    label="خارج از شیفت"
+                    checked={ruleForm.otMethodOutsideShift}
+                    onChange={(v) => setRule({ otMethodOutsideShift: v })}
+                  />
+                  <Check
+                    label="ماموریت ساعتی"
+                    checked={ruleForm.otMethodHourlyMission}
+                    onChange={(v) => setRule({ otMethodHourlyMission: v })}
+                  />
+                  <Check
+                    label="بین دو شیفت"
+                    checked={ruleForm.otMethodBetweenShifts}
+                    onChange={(v) => setRule({ otMethodBetweenShifts: v })}
+                  />
+                  <Check
+                    label="روز تعطیل"
+                    checked={ruleForm.otMethodHoliday}
+                    onChange={(v) => setRule({ otMethodHoliday: v })}
+                  />
+                  <Check
+                    label="ماموریت روزانه"
+                    checked={ruleForm.otMethodDailyMission}
+                    onChange={(v) => setRule({ otMethodDailyMission: v })}
+                  />
+                  <Check
+                    label="مرخصی روزانه"
+                    checked={ruleForm.otMethodDailyLeave}
+                    onChange={(v) => setRule({ otMethodDailyLeave: v })}
+                  />
+                </div>
+
+                <p className="text-xs font-bold text-teal-800 bg-teal-50 rounded-lg px-2 py-1">
+                  سقف‌ها و محاسبهٔ کارکرد
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <TimeField
+                    label="سقف کار در روز"
+                    minutes={ruleForm.maxDailyWorkMinutes}
+                    onChange={(v) => setRule({ maxDailyWorkMinutes: v })}
+                  />
+                  <NumField
+                    label="سقف ورود در ماه (دقیقه)"
+                    value={ruleForm.maxMonthlyArrivalMinutes}
+                    onChange={(v) => setRule({ maxMonthlyArrivalMinutes: v })}
+                  />
+                  <NumField
+                    label="سقف اضافه‌کار در ماه (دقیقه)"
+                    value={ruleForm.maxMonthlyOvertimeMinutes}
+                    onChange={(v) => setRule({ maxMonthlyOvertimeMinutes: v })}
+                  />
+                  <NumField
+                    label="تأخیر کمتر از (ثانیه) نادیده گرفته شود"
+                    value={ruleForm.minDelaySecondsToDeduct}
+                    onChange={(v) => setRule({ minDelaySecondsToDeduct: v })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Check
+                    label="محاسبهٔ غیبت بصورت روزانه"
+                    checked={ruleForm.dailyAbsenceCalc}
+                    onChange={(v) => setRule({ dailyAbsenceCalc: v })}
+                  />
+                  <Check
+                    label="جمع اضافه‌کار در ماه جمع شود"
+                    checked={ruleForm.sumMonthlyOvertime}
+                    onChange={(v) => setRule({ sumMonthlyOvertime: v })}
+                  />
+                  <Check
+                    label="کسر خروج در هر ساعت"
+                    checked={ruleForm.deductExitPerHour}
+                    onChange={(v) => setRule({ deductExitPerHour: v })}
+                  />
+                  <Check
+                    label="اگر خروج ثبت نشد، پایان شیفت مبنا شود"
+                    checked={ruleForm.fillMissingCheckOut}
+                    onChange={(v) => setRule({ fillMissingCheckOut: v })}
+                  />
+                </div>
+                <p className="text-[11px] text-gray-600 leading-5">
+                  این تنظیمات روی محاسبهٔ خودکار تأخیر و اضافه‌کار سینک تردد اثر
+                  می‌گذارند: حد آستانهٔ تأخیر، کسر تأخیر از اضافه‌کار، سقف
+                  اضافه‌کار اول/آخر، سقف اضافه‌کار روز تعطیل، سقف کار در روز و
+                  ثبت پایان شیفت در روز بدون خروج. بقیهٔ موارد ذخیره می‌شوند و
+                  مبنای گزارش‌های ماهانه و مرخصی هستند.
+                </p>
+              </div>
+            )}
 
             {err && <p className="text-sm font-bold text-red-600">{err}</p>}
             <div className="flex gap-2 justify-end pt-1">
@@ -1074,6 +1790,110 @@ export default function EmployeesPage() {
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+/** ورودی ساعت (HH:mm) که به «دقیقه» تبدیل و ذخیره می‌شود */
+function TimeField({
+  label,
+  minutes,
+  onChange,
+}: {
+  label: string
+  minutes: number
+  onChange: (v: number) => void
+}) {
+  return (
+    <div>
+      <label className="text-xs font-bold">{label}</label>
+      <input
+        type="time"
+        dir="ltr"
+        className="w-full rounded-xl border px-3 py-2"
+        value={minutesToHhmm(minutes)}
+        onChange={(e) => onChange(hhmmToMinutes(e.target.value))}
+      />
+    </div>
+  )
+}
+
+/** ورودی عددی (دقیقه/ثانیه/ضریب) */
+function NumField({
+  label,
+  value,
+  onChange,
+  step,
+}: {
+  label: string
+  value: number
+  onChange: (v: number) => void
+  step?: number
+}) {
+  return (
+    <div>
+      <label className="text-xs font-bold">{label}</label>
+      <input
+        type="number"
+        dir="ltr"
+        min={0}
+        step={step ?? 1}
+        className="w-full rounded-xl border px-3 py-2"
+        value={Number.isFinite(value) ? value : 0}
+        onChange={(e) => onChange(Number(e.target.value) || 0)}
+      />
+    </div>
+  )
+}
+
+/** تیک تنظیمات فردی پرسنل */
+function Check({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (v: boolean) => void
+}) {
+  return (
+    <label className="flex items-center gap-2 rounded-xl border border-teal-100 bg-slate-50 px-2 py-2 text-xs font-bold">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  )
+}
+
+/** انتخاب از لیست کوتاه */
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: [string, string][]
+  onChange: (v: string) => void
+}) {
+  return (
+    <div>
+      <label className="text-xs font-bold">{label}</label>
+      <select
+        className="w-full rounded-xl border px-3 py-2"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {options.map(([v, t]) => (
+          <option key={v} value={v}>
+            {t}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

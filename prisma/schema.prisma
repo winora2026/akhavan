@@ -748,12 +748,106 @@ model Employee {
   photoUrl        String?
   isActive        Boolean   @default(true)
   notes           String?
+
+  // ── تب «فردی» نرم‌افزار حضور و غیاب (TPS) ──
+  insuranceNumber  String? // شماره بیمه
+  idCardNumber     String? // شماره شناسنامه
+  idCardIssuePlace String? // محل صدور شناسنامه
+  idCardIssueDate  DateTime? // تاریخ صدور شناسنامه
+  bankCardNumber   String? // شماره کارت بانکی
+  maritalStatus    String? // مجرد | متأهل
+  nationality      String? // ملیت
+  citizenship      String? // تابعیت
+  educationLevel   String? // مدرک تحصیلی
+  educationField   String? // رشته / مقطع
+  militaryStatus   String? // وضعیت نظام وظیفه
+  roomName         String? // اتاق / کلاس
+  blockName        String? // بلوک
+
+  // ── تب «استخدامی» ──
+  organizationalPost String? // بست سازمانی
+  workplace          String? // محل خدمت
+  subGroup           String? // زیرگروه / بخش
+  detailGroup        String? // گروه تفصیلی
+  workDate           DateTime? // تاریخ کار
+  licenseNumber      String? // شماره پروانه
+  isSettled          Boolean   @default(false) // ترک کار / تسویه حساب
+  hideInPayroll      Boolean   @default(false) // عدم نمایش در نرم‌افزار حقوق
+
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   leaveRequests   LeaveRequest[]
   leaveBalances   LeaveBalance[]
   attendanceLogs  AttendanceLog[]
+  rules           EmployeeRule?
+}
+
+/// تنظیمات فردی پرسنل — برگرفته از تب‌های «ماموریت و مرخصی»، «پیشرفته»،
+/// «تنظیمات اضافی» و «احکام و محاسبات» پنجرهٔ «مشخصات افراد» نرم‌افزار TPS.
+/// مقادیر پیش‌فرض همان اعداد پیش‌فرض فرم TPS است.
+model EmployeeRule {
+  id         String   @id @default(cuid())
+  employeeId String   @unique
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  // ── ماموریت و مرخصی ──
+  maxHourlyLeaveMinutes     Int     @default(480) // سقف مرخصی ساعتی در روز
+  convertHourlyLeaveToDay   Boolean @default(true) // بیش از سقف → معادل روزانه
+  maxHourlyMissionMinutes   Int     @default(480) // سقف ماموریت ساعتی در روز
+  convertHourlyMissionToDay Boolean @default(true)
+  maxDailyLeaveMinutes      Int     @default(600) // سقف مرخصی روزانه
+  maxSickLeaveMinutes       Int     @default(0) // سقف مرخصی استعلاجی (۰ = بی‌سقف)
+  leaveCalcMode             String  @default("SHIFT") // SHIFT | DAY_EQUIVALENT
+  dayEquivalentMinutes      Int     @default(500) // معادل یک روز مرخصی (۰۸:۲۰)
+  sickAsWork                Boolean @default(false) // استعلاجی به عنوان کارکرد
+  hourlyMissionInsideShift  Boolean @default(false) // ماموریت ساعتی فقط داخل شیفت
+  dailyLeaveAsHourly        Boolean @default(false) // مرخصی روزانه به صورت ساعتی
+  missionOnHoliday          Boolean @default(false)
+  sickLeaveOnHoliday        Boolean @default(false)
+  leaveOnNextShift          Boolean @default(false)
+
+  // ── پیشرفته ──
+  absenceAdjustMinutes           Int     @default(0)
+  overtimeAdjustMinutes          Int     @default(0)
+  hourlyAbsenceMinutes           Int     @default(0)
+  monthlyLeaveEntitlementMinutes Int     @default(0)
+  punchBaseMode                  String  @default("NONE") // NONE | DEVICE_ONLY | MISSION_LEAVE | DEVICE_MISSION
+  treatPunchAsBase               Boolean @default(false)
+
+  // ── تنظیمات اضافی (قواعد اضافه‌کار و تأخیر) ──
+  overtimeFirstCapMinutes     Int     @default(480) // سقف اضافه‌کار اول
+  overtimeLastCapMinutes      Int     @default(0) // سقف اضافه‌کار آخر (۰ = بدون سقف دوم)
+  overtimeAfterEarlyExitFrom  String? // اضافه‌کار بعد از خروج زودتر از این ساعت
+  overtimeHolidayCapMinutes   Int     @default(360) // سقف اضافه‌کار روز تعطیل
+  overtimeHoliday2CapMinutes  Int     @default(0) // سقف اضافه‌کار تعطیل ۲
+  earlyExitChangeMinutes      Int     @default(0)
+  holidayMultiplier           Float   @default(1.5) // ضریب روز تعطیل
+  includeFridayInOvertime     Boolean @default(false)
+  officialHolidayOff          Boolean @default(false)
+  deductDelayFromOvertime     Boolean @default(false) // کسر تأخیر از اضافه‌کار
+  overtimeOutOfShiftInMission Boolean @default(false)
+
+  // ── احکام و محاسبات ──
+  otMethodFirstShift        Boolean @default(true)
+  otMethodLastShift         Boolean @default(false)
+  otMethodOutsideShift      Boolean @default(true)
+  otMethodHourlyMission     Boolean @default(false)
+  otMethodBetweenShifts     Boolean @default(false)
+  otMethodHoliday           Boolean @default(true)
+  otMethodDailyMission      Boolean @default(false)
+  otMethodDailyLeave        Boolean @default(false)
+  maxDailyWorkMinutes       Int     @default(720) // سقف کار در روز (۱۲:۰۰)
+  maxMonthlyArrivalMinutes  Int     @default(360) // سقف ورود در ماه (۰۶:۰۰)
+  maxMonthlyOvertimeMinutes Int     @default(10800) // سقف اضافه‌کار در ماه (۱۸۰:۰۰)
+  dailyAbsenceCalc          Boolean @default(false)
+  sumMonthlyOvertime        Boolean @default(false)
+  minDelaySecondsToDeduct   Int     @default(0) // تأخیر کمتر از این مقدار نادیده
+  deductExitPerHour         Boolean @default(false)
+  fillMissingCheckOut       Boolean @default(false) // اگر خروج نداشت، پایان شیفت ثبت شود
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model LeaveRequest {
@@ -831,4 +925,37 @@ model AttendanceLog {
   createdAt     DateTime @default(now())
 
   @@index([employeeId, date])
+}
+
+// تعریف شیفت کاری — مطابق فرم «شیفت» نرم‌افزار حضور و غیاب (TPS)
+model Shift {
+  id                   String   @id @default(cuid())
+  // کد شیفت در دستگاه (۱، ۲، ۳ ... و "-"/"+" برای تعطیل)
+  code                 String   @unique
+  name                 String
+  shortName            String?
+  description          String?
+  // ساعت ورود و خروج (HH:mm)
+  startTime            String
+  endTime              String
+  // شیفت دوم (مثلاً ۱۴:۰۰ تا ۱۷:۱۵ برای شیفت‌های توافقی)
+  secondStartTime      String?
+  secondEndTime        String?
+  // مبنای محاسبهٔ تأخیر (شروع کار ساعتی)
+  workStartTime        String?
+  // طول شیفت به دقیقه (همان عددی که دستگاه نشان می‌دهد)
+  lengthMinutes        Int?
+  // بازهٔ اضافه‌کار؛ اگر «نامحدود» نباشد تا overtimeTo محاسبه می‌شود
+  overtimeFrom         String?
+  overtimeTo           String?
+  overtimeUnlimited    Boolean  @default(true)
+  // تأخیر مجاز (دقیقه) — کمتر از این مقدار تأخیر محاسبه نمی‌شود
+  lateToleranceMinutes Int      @default(0)
+  isHoliday            Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  sortOrder            Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([sortOrder])
 }

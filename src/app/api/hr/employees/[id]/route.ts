@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import { safeDate } from "@/lib/date"
+import { normalizeRules } from "@/lib/hr/employee-rules"
 
 // فیلدهای متنی که خالی‌شدنشان باید در دیتابیس null ذخیره شود
 const NULLABLE_STRINGS = [
@@ -23,6 +24,24 @@ const NULLABLE_STRINGS = [
   "bankAccount",
   "photoUrl",
   "notes",
+  // تب فردی و استخدامی
+  "insuranceNumber",
+  "idCardNumber",
+  "idCardIssuePlace",
+  "bankCardNumber",
+  "maritalStatus",
+  "nationality",
+  "citizenship",
+  "educationLevel",
+  "educationField",
+  "militaryStatus",
+  "roomName",
+  "blockName",
+  "organizationalPost",
+  "workplace",
+  "subGroup",
+  "detailGroup",
+  "licenseNumber",
 ] as const
 
 export async function PATCH(
@@ -102,6 +121,15 @@ export async function PATCH(
     if (has("endDate")) {
       data.endDate = b.endDate ? safeDate(b.endDate) : null
     }
+    if (has("idCardIssueDate")) {
+      data.idCardIssueDate = b.idCardIssueDate ? safeDate(b.idCardIssueDate) : null
+    }
+    if (has("workDate")) {
+      data.workDate = b.workDate ? safeDate(b.workDate) : null
+    }
+
+    if (has("isSettled")) data.isSettled = Boolean(b.isSettled)
+    if (has("hideInPayroll")) data.hideInPayroll = Boolean(b.hideInPayroll)
 
     if (has("isActive")) data.isActive = Boolean(b.isActive)
     if (has("userId")) data.userId = b.userId ? String(b.userId) : null
@@ -121,7 +149,8 @@ export async function PATCH(
     if (
       Object.keys(data).length === 0 &&
       entitledDays == null &&
-      entitledHours == null
+      entitledHours == null &&
+      !has("rules")
     ) {
       return NextResponse.json(
         { error: "هیچ فیلدی برای به‌روزرسانی ارسال نشده" },
@@ -133,8 +162,18 @@ export async function PATCH(
       const updated = await tx.employee.update({
         where: { id },
         data,
-        include: { leaveBalances: { where: { year: YEAR } } },
+        include: { leaveBalances: { where: { year: YEAR } }, rules: true },
       })
+
+      // تنظیمات فردی: اگر ردیف نبود ساخته می‌شود، وگرنه به‌روز می‌شود
+      if (has("rules")) {
+        const values = normalizeRules(b.rules)
+        await tx.employeeRule.upsert({
+          where: { employeeId: id },
+          create: { employeeId: id, ...values },
+          update: values,
+        })
+      }
 
       if (entitledDays != null || entitledHours != null) {
         const bal = await tx.leaveBalance.findUnique({

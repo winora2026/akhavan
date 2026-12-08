@@ -2,6 +2,41 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import { safeDate } from "@/lib/date"
+import { normalizeRules } from "@/lib/hr/employee-rules"
+
+// فیلدهای متنی تب «فردی» و «استخدامی» (پنجرهٔ «مشخصات افراد» TPS)
+const PROFILE_STRINGS = [
+  "insuranceNumber",
+  "idCardNumber",
+  "idCardIssuePlace",
+  "bankCardNumber",
+  "maritalStatus",
+  "nationality",
+  "citizenship",
+  "educationLevel",
+  "educationField",
+  "militaryStatus",
+  "roomName",
+  "blockName",
+  "organizationalPost",
+  "workplace",
+  "subGroup",
+  "detailGroup",
+  "licenseNumber",
+] as const
+
+function profileValues(b: any) {
+  const data: any = {}
+  for (const k of PROFILE_STRINGS) {
+    const v = b[k] == null ? "" : String(b[k]).trim()
+    data[k] = v || null
+  }
+  data.idCardIssueDate = b.idCardIssueDate ? safeDate(b.idCardIssueDate) : null
+  data.workDate = b.workDate ? safeDate(b.workDate) : null
+  data.isSettled = Boolean(b.isSettled)
+  data.hideInPayroll = Boolean(b.hideInPayroll)
+  return data
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -27,6 +62,7 @@ export async function GET(req: NextRequest) {
       orderBy: { personnelCode: "asc" },
       include: {
         leaveBalances: { where: { year: 1405 } },
+        rules: true,
       },
     })
     return NextResponse.json({ items })
@@ -78,6 +114,9 @@ export async function POST(req: NextRequest) {
         userId: b.userId || null,
         photoUrl: b.photoUrl || null,
         notes: b.notes?.trim() || null,
+        ...profileValues(b),
+        // تنظیمات فردی (ماموریت/مرخصی، پیشرفته، اضافه‌کار و محاسبات)
+        rules: { create: normalizeRules(b.rules) },
       },
     })
 

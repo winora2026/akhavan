@@ -1078,8 +1078,17 @@ export default function NewOrderClient() {
         }
         // خط تولید در ستون جدا ذخیره نمی‌شود و داخل notes با قالب «خط تولید: ...» نگه داشته می‌شود؛
         // بدون بازیابی همین مقدار، فرم ویرایش روی پیش‌فرض «دکوراتیو» می‌ماند و خط سفارش اشتباه می‌شود.
+        // اگر در notes سفارش نبود (مثلاً بعد از تبدیل به فاکتور)، از notes مشتری یا از سری شماره‌ی سفارش استنباط می‌شود.
         const savedLine = /خط تولید:\s*([^\n]+)/.exec(order.notes || "")
-        if (savedLine?.[1]?.trim()) setProductionLine(savedLine[1].trim())
+        const custLine = /خط تولید:\s*([^\n]+)/.exec(order.customer?.notes || "")
+        const inferred = (() => {
+          const n = parseInt(String(order.orderNumber || ""), 10)
+          if (!isNaN(n) && n >= 900000) return "اجرتی"
+          return "دکوراتیو"
+        })()
+        setProductionLine(
+          (savedLine?.[1] || custLine?.[1] || inferred).trim()
+        )
 
         setOrderDate(new DateObject({ date: new Date(order.orderDate), calendar: persian, locale: persian_fa }))
         if (order.deliveryDate) {

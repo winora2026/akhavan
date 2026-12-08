@@ -2,6 +2,8 @@ import sql from "mssql"
 import { prisma } from "@/lib/prisma"
 import { safeDate, tehranDateString, tehranDayStart, tehranYmd } from "@/lib/date"
 import { fetchZkPunches } from "./zk"
+import { resolveShift } from "./shift"
+import { computeMetricsWithRules } from "./employee-rules"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
@@ -397,8 +399,20 @@ export async function syncTpsAttendance(options: {
 
   const employees = await prisma.employee.findMany({
     where: { isActive: true },
-    select: { id: true, personnelCode: true, deviceCode: true, displayName: true },
+    select: {
+      id: true,
+      personnelCode: true,
+      deviceCode: true,
+      displayName: true,
+      // برای محاسبهٔ تأخیر/اضافه‌کار بر اساس شیفت همان پرسنل
+      shiftName: true,
+      // تنظیمات فردی (سقف اضافه‌کار، حد آستانهٔ تأخیر، ...)
+      rules: true,
+    },
   })
+
+  // تعریف شیفت‌ها؛ اگر جدول شیفت هنوز ساخته/پر نشده باشد، سینک متوقف نمی‌شود
+  const shiftList = await prisma.shift.findMany({ where: { isActive: true } }).catch(() => [])
   const byDeviceCode = new Map<string, (typeof employees)[number]>()
   for (const emp of employees) {
     if (emp.deviceCode) byDeviceCode.set(String(emp.deviceCode).trim(), emp)
@@ -513,13 +527,26 @@ export async function syncTpsAttendance(options: {
       orderBy: { createdAt: "asc" },
     })
 
+    // شیفت پرسنل (فیلد «شیفت» در کارت پرسنل) مبنای تأخیر، تعجیل خروج و اضافه‌کار است
+    const shift = resolveShift(shiftList, group.employee.shiftName)
+    // تنظیمات فردی پرسنل روی نتیجهٔ شیفت اعمال می‌شود (اگر ثبت نشده باشد، فقط شیفت)
+    const metrics = shift
+      ? computeMetricsWithRules(shift, group.employee.rules, checkIn, checkOut)
+      : null
+    const shiftData = {
+      shiftName: shift?.name ?? group.employee.shiftName ?? null,
+      delayMinutes: metrics ? metrics.delayMinutes : null,
+      earlyMinutes: metrics ? metrics.earlyMinutes : null,
+      overtimeMin: metrics ? metrics.overtimeMin : null,
+    }
+
     const data = {
       checkIn,
       checkOut,
       workMinutes,
       deviceName: tpsConfig.deviceName,
       source: "DEVICE",
-      shiftName: null as string | null,
+      ...shiftData,
     }
 
     if (existing) {
@@ -531,6 +558,7 @@ export async function syncTpsAttendance(options: {
           workMinutes,
           deviceName: tpsConfig.deviceName,
           source: "DEVICE",
+          ...shiftData,
         },
       })
       result.updated++
