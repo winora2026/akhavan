@@ -82,7 +82,9 @@ async function main() {
   }
 
   const related = [...byTable.keys()].filter((t) =>
-    /invoice|voucher|stock|journal|sanad|returned/i.test(t)
+    /invoice|voucher|stock|journal|sanad|returned|receipt|settle|moadian|tax|electronic|fiscal|period/i.test(
+      t
+    )
   )
   console.log(`\n=== جدول‌های مرتبط (${related.length}) ===`)
   for (const name of related) {
