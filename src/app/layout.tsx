@@ -29,13 +29,14 @@ export default function RootLayout({
           margin: 0,
           padding: 0,
           minHeight: "100vh",
+          // تم تیره: گرادیان تیرهٔ مشتری (رنگ‌ها را globals.css تعریف می‌کند)
           backgroundImage:
-            "url('/background.png'), url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')",
+            "radial-gradient(1000px 700px at 82% -10%, rgba(83,193,217,0.18), transparent 62%), radial-gradient(900px 620px at 8% 112%, rgba(83,193,217,0.10), transparent 60%), linear-gradient(160deg, #14343e 0%, #0f2027 55%, #0b1a20 100%)",
           backgroundSize: "cover",
           backgroundPosition: "center",
           backgroundRepeat: "no-repeat",
           backgroundAttachment: "fixed",
-          backgroundColor: "#d8efe9",
+          backgroundColor: "#0f2027",
         }}
       >
         <AppTabs />

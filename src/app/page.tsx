@@ -587,8 +587,9 @@ export default function HomePage() {
     <div
       className="app-min-h relative overflow-hidden"
       style={{
-        backgroundColor: "#d8efe9",
-        backgroundImage: `url('${bgUrl}')`,
+        backgroundColor: "#0f2027",
+        // عکس کارگاه با پوشش تیره می‌ماند تا تم تیره یکدست باشد
+        backgroundImage: `linear-gradient(160deg, rgba(20,52,62,0.86) 0%, rgba(15,32,39,0.93) 55%, rgba(11,26,32,0.96) 100%), url('${bgUrl}')`,
         backgroundSize: "cover",
         backgroundPosition: "center 18%",
         backgroundRepeat: "no-repeat",
