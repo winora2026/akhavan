@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS "Shift" (
   "endTime" TEXT NOT NULL,
   "secondStartTime" TEXT,
   "secondEndTime" TEXT,
+  "breakStartTime" TEXT,
+  "breakEndTime" TEXT,
   "workStartTime" TEXT,
   "lengthMinutes" INTEGER,
   "overtimeFrom" TEXT,
@@ -39,11 +41,15 @@ const shifts = [
     code: "3",
     name: "عادی",
     shortName: "عادی",
-    description: "شیفت اصلی کارخانه — ورود ۰۸:۱۵، خروج ۱۷:۱۵",
+    description:
+      "شیفت عادی کارخانه — ورود ۰۸:۱۵ (تأخیر مجاز تا ۰۸:۳۰)، ناهار ۱۳:۰۰–۱۴:۰۰، خروج ۱۷:۱۵",
     startTime: "08:15",
     endTime: "17:15",
     workStartTime: "08:15",
-    lengthMinutes: 540,
+    breakStartTime: "13:00",
+    breakEndTime: "14:00",
+    lateToleranceMinutes: 15,
+    lengthMinutes: 480,
     overtimeFrom: "17:15",
     overtimeUnlimited: true,
     sortOrder: 1,
@@ -52,11 +58,15 @@ const shifts = [
     code: "4",
     name: "پنجشنبه عادی",
     shortName: "پنجشنبه عادی",
-    description: "پنجشنبه‌ها — ورود ۰۸:۱۵، خروج ۱۶:۱۵",
+    description:
+      "پنجشنبه‌ها — ورود ۰۸:۱۵ (تأخیر مجاز تا ۰۸:۳۰)، ناهار ۱۳:۰۰–۱۴:۰۰، خروج ۱۶:۱۵",
     startTime: "08:15",
     endTime: "16:15",
     workStartTime: "08:15",
-    lengthMinutes: 480,
+    breakStartTime: "13:00",
+    breakEndTime: "14:00",
+    lateToleranceMinutes: 15,
+    lengthMinutes: 420,
     overtimeFrom: "16:15",
     overtimeUnlimited: true,
     sortOrder: 2,
@@ -65,11 +75,15 @@ const shifts = [
     code: "5",
     name: "عادی دختر",
     shortName: "عادی دختر",
-    description: "ورود ۰۸:۳۰، خروج ۱۷:۰۰",
+    description:
+      "ورود ۰۸:۳۰ (تأخیر مجاز تا ۰۸:۴۵)، ناهار ۱۳:۰۰–۱۴:۰۰، خروج ۱۷:۰۰",
     startTime: "08:30",
     endTime: "17:00",
     workStartTime: "08:30",
-    lengthMinutes: 510,
+    breakStartTime: "13:00",
+    breakEndTime: "14:00",
+    lateToleranceMinutes: 15,
+    lengthMinutes: 450,
     overtimeFrom: "17:00",
     overtimeUnlimited: true,
     sortOrder: 3,
@@ -170,6 +184,17 @@ async function main() {
     `CREATE UNIQUE INDEX IF NOT EXISTS "Shift_code_key" ON "Shift"("code")`
   )
 
+  // جدول‌های ساخته‌شده با نسخهٔ قبلی اسکریپت ستون‌های جدید را ندارند
+  const columns = await prisma.$queryRawUnsafe(`PRAGMA table_info("Shift")`)
+  const names = (columns || []).map((c) => c.name)
+  for (const col of ["breakStartTime", "breakEndTime"]) {
+    if (!names.includes(col)) {
+      await prisma.$executeRawUnsafe(
+        `ALTER TABLE "Shift" ADD COLUMN "${col}" TEXT`
+      )
+    }
+  }
+
   for (const shift of shifts) {
     const data = {
       name: shift.name,
@@ -179,6 +204,8 @@ async function main() {
       endTime: shift.endTime,
       secondStartTime: shift.secondStartTime ?? null,
       secondEndTime: shift.secondEndTime ?? null,
+      breakStartTime: shift.breakStartTime ?? null,
+      breakEndTime: shift.breakEndTime ?? null,
       workStartTime: shift.workStartTime ?? null,
       lengthMinutes: shift.lengthMinutes ?? null,
       overtimeFrom: shift.overtimeFrom ?? null,

@@ -6,11 +6,15 @@
  *   secondStartTime/EndTime    شیفت دوم (شیفت‌های توافقی دو بازه‌ای)
  *   workStartTime              «شروع کار ساعتی»؛ مبنای محاسبهٔ تأخیر
  *   overtimeFrom / overtimeTo  بازهٔ اضافه‌کار بعد از پایان شیفت
- *   lateToleranceMinutes       تأخیر مجاز (کمتر از این مقدار نادیده گرفته می‌شود)
+ *   lateToleranceMinutes       تأخیر مجاز: ورود تا این مقدار بعد از شروع کار، بی‌تأخیر
+ *   breakStartTime/breakEndTime بازهٔ ناهار/استراحت؛ از کارکرد روز کم می‌شود
  *   isHoliday                  شیفت تعطیل؛ کل کارکرد اضافه‌کار حساب می‌شود
  *
  * قواعد محاسبه (ساده و قابل توضیح برای کاربر):
- *   تأخیر     = max(0, ورود − شروع کار − تأخیر مجاز)
+ *   تأخیر     = اگر ورود تا «شروع کار + تأخیر مجاز» باشد صفر؛ وگرنه ورود − شروع کار
+ *               (مثال شیفت عادی: ورود تا ۰۸:۳۰ بدون تأخیر؛ ورود ۰۸:۳۱ → ۱۶ دقیقه تأخیر)
+ *   کارکرد    = (خروج − ورود) − هم‌پوشانی با بازهٔ ناهار
+ *               (مثال شیفت عادی: ۰۸:۱۵–۱۷:۱۵ منهای ناهار ۱۳:۰۰–۱۴:۰۰ = ۸ ساعت)
  *   تعجیل خروج = max(0, پایان شیفت − خروج)
  *   اضافه‌کار = max(0, خروج − شروع اضافه‌کار)  و اگر «نامحدود» نباشد تا پایان اضافه‌کار محدود می‌شود
  */
@@ -23,6 +27,8 @@ export type ShiftLike = {
   endTime: string
   secondStartTime?: string | null
   secondEndTime?: string | null
+  breakStartTime?: string | null
+  breakEndTime?: string | null
   workStartTime?: string | null
   lengthMinutes?: number | null
   overtimeFrom?: string | null
@@ -80,6 +86,38 @@ export function resolveShift<T extends ShiftLike>(
     shifts.find((s) => normKey(s.shortName) === k) ||
     null
   )
+}
+
+/**
+ * مقدار هم‌پوشانی حضور فرد با بازهٔ ناهار شیفت (دقیقه).
+ * اگر پرسنل وسط ناهار آمده یا قبل از پایان ناهار رفته باشد، فقط همان مقدار کم می‌شود.
+ */
+export function computeBreakMinutes(
+  shift: ShiftLike,
+  checkIn?: string | null,
+  checkOut?: string | null
+): number {
+  const inM = hhmmToMinutes(checkIn)
+  const outM = hhmmToMinutes(checkOut)
+  const breakFrom = hhmmToMinutes(shift.breakStartTime)
+  const breakTo = hhmmToMinutes(shift.breakEndTime)
+  if (inM == null || outM == null) return 0
+  if (breakFrom == null || breakTo == null || breakTo <= breakFrom) return 0
+  const from = Math.max(inM, breakFrom)
+  const to = Math.min(outM, breakTo)
+  return to > from ? to - from : 0
+}
+
+/** کارکرد خالص روز (دقیقه) = حضور منهای بازهٔ ناهار شیفت */
+export function computeWorkedMinutes(
+  shift: ShiftLike,
+  checkIn?: string | null,
+  checkOut?: string | null
+): number | null {
+  const inM = hhmmToMinutes(checkIn)
+  const outM = hhmmToMinutes(checkOut)
+  if (inM == null || outM == null || outM <= inM) return null
+  return outM - inM - computeBreakMinutes(shift, checkIn, checkOut)
 }
 
 export type ShiftMetrics = {

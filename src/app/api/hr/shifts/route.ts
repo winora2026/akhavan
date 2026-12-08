@@ -28,6 +28,8 @@ function shiftDataFromBody(b: any) {
   const endTime = normalizeHhmm(b.endTime)
   const secondStartTime = normalizeHhmm(b.secondStartTime)
   const secondEndTime = normalizeHhmm(b.secondEndTime)
+  const breakStartTime = normalizeHhmm(b.breakStartTime)
+  const breakEndTime = normalizeHhmm(b.breakEndTime)
   const workStartTime = normalizeHhmm(b.workStartTime)
   const overtimeFrom = normalizeHhmm(b.overtimeFrom)
   const overtimeTo = normalizeHhmm(b.overtimeTo)
@@ -42,6 +44,8 @@ function shiftDataFromBody(b: any) {
     endTime,
     secondStartTime,
     secondEndTime,
+    breakStartTime,
+    breakEndTime,
     workStartTime,
     overtimeFrom,
     overtimeTo,

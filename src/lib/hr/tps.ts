@@ -2,7 +2,7 @@ import sql from "mssql"
 import { prisma } from "@/lib/prisma"
 import { safeDate, tehranDateString, tehranDayStart, tehranYmd } from "@/lib/date"
 import { fetchZkPunches } from "./zk"
-import { resolveShift } from "./shift"
+import { computeWorkedMinutes, resolveShift } from "./shift"
 import { computeMetricsWithRules } from "./employee-rules"
 
 /**
@@ -504,7 +504,14 @@ export async function syncTpsAttendance(options: {
       : outPunch && (outPunch.minutes as number) > (inPunch.minutes as number)
         ? fmt(outPunch.minutes as number)
         : null
-    const workMinutes = minutesBetween(checkIn, checkOut)
+    // شیفت پرسنل (فیلد «شیفت» در کارت پرسنل) مبنای تأخیر، تعجیل خروج، اضافه‌کار و کسر ناهار است
+    const shift = resolveShift(shiftList, group.employee.shiftName)
+    // کارکرد = حضور منهای بازهٔ ناهار تعریف‌شده در شیفت
+    const rawWorkMinutes = minutesBetween(checkIn, checkOut)
+    const workMinutes =
+      shift && rawWorkMinutes != null
+        ? computeWorkedMinutes(shift, checkIn, checkOut)
+        : rawWorkMinutes
 
     // group.date خودش لحظهٔ آغاز روز به وقت تهران است
     const dayStart = new Date(group.date)
@@ -527,8 +534,6 @@ export async function syncTpsAttendance(options: {
       orderBy: { createdAt: "asc" },
     })
 
-    // شیفت پرسنل (فیلد «شیفت» در کارت پرسنل) مبنای تأخیر، تعجیل خروج و اضافه‌کار است
-    const shift = resolveShift(shiftList, group.employee.shiftName)
     // تنظیمات فردی پرسنل روی نتیجهٔ شیفت اعمال می‌شود (اگر ثبت نشده باشد، فقط شیفت)
     const metrics = shift
       ? computeMetricsWithRules(shift, group.employee.rules, checkIn, checkOut)

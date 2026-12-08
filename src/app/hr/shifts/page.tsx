@@ -16,6 +16,8 @@ type Shift = {
   endTime: string
   secondStartTime?: string | null
   secondEndTime?: string | null
+  breakStartTime?: string | null
+  breakEndTime?: string | null
   workStartTime?: string | null
   lengthMinutes?: number | null
   overtimeFrom?: string | null
@@ -36,6 +38,8 @@ type FormState = {
   endTime: string
   secondStartTime: string
   secondEndTime: string
+  breakStartTime: string
+  breakEndTime: string
   workStartTime: string
   lengthMinutes: string
   overtimeFrom: string
@@ -55,6 +59,8 @@ const EMPTY: FormState = {
   endTime: "17:15",
   secondStartTime: "",
   secondEndTime: "",
+  breakStartTime: "",
+  breakEndTime: "",
   workStartTime: "",
   lengthMinutes: "",
   overtimeFrom: "",
@@ -149,6 +155,8 @@ export default function ShiftsPage() {
       endTime: row.endTime || "",
       secondStartTime: row.secondStartTime || "",
       secondEndTime: row.secondEndTime || "",
+      breakStartTime: row.breakStartTime || "",
+      breakEndTime: row.breakEndTime || "",
       workStartTime: row.workStartTime || "",
       lengthMinutes: row.lengthMinutes != null ? String(row.lengthMinutes) : "",
       overtimeFrom: row.overtimeFrom || "",
@@ -180,6 +188,8 @@ export default function ShiftsPage() {
         endTime: form.endTime,
         secondStartTime: form.secondStartTime || null,
         secondEndTime: form.secondEndTime || null,
+        breakStartTime: form.breakStartTime || null,
+        breakEndTime: form.breakEndTime || null,
         workStartTime: form.workStartTime || null,
         lengthMinutes: form.lengthMinutes ? Number(form.lengthMinutes) : null,
         overtimeFrom: form.overtimeFrom || null,
@@ -294,6 +304,7 @@ export default function ShiftsPage() {
                   <th className="p-2 border border-teal-800">ورود</th>
                   <th className="p-2 border border-teal-800">خروج</th>
                   <th className="p-2 border border-teal-800">شیفت دوم</th>
+                  <th className="p-2 border border-teal-800">ناهار</th>
                   <th className="p-2 border border-teal-800">شروع کار</th>
                   <th className="p-2 border border-teal-800">طول شیفت</th>
                   <th className="p-2 border border-teal-800">اضافه‌کار</th>
@@ -332,6 +343,11 @@ export default function ShiftsPage() {
                     <td className="p-2 text-center text-xs" dir="ltr">
                       {s.secondStartTime && s.secondEndTime
                         ? `${s.secondStartTime}–${s.secondEndTime}`
+                        : "—"}
+                    </td>
+                    <td className="p-2 text-center text-xs" dir="ltr">
+                      {s.breakStartTime && s.breakEndTime
+                        ? `${s.breakStartTime}–${s.breakEndTime}`
                         : "—"}
                     </td>
                     <td className="p-2 text-center" dir="ltr">
@@ -393,10 +409,11 @@ export default function ShiftsPage() {
             دستگاه، تأخیر و اضافه‌کار بر همان مبنا محاسبه و در گزارش ثبت می‌شود.
           </p>
           <p className="mt-1">
-            قاعده محاسبه: تأخیر از «شروع کار» (اگر خالی باشد از ساعت ورود)، تعجیل خروج
-            نسبت به پایان شیفت، و اضافه‌کار از «شروع اضافه‌کار» تا خروج (در صورت
-            نامحدود نبودن، تا «پایان اضافه‌کار» محدود می‌شود). برای شیفت تعطیل، کل
-            کارکرد اضافه‌کار حساب می‌شود.
+            قاعده محاسبه: تا «شروع کار + تأخیر مجاز» ورود بی‌تأخیر است؛ بعد از آن تأخیر
+            از ساعت شروع کار حساب می‌شود (مثال شیفت عادی: ورود تا ۰۸:۳۰ بدون تأخیر،
+            ورود ۰۸:۳۱ می‌شود ۱۶ دقیقه). بازهٔ ناهار از کارکرد کم می‌شود
+            (۰۸:۱۵–۱۷:۱۵ منهای ۱۳:۰۰–۱۴:۰۰ می‌شود ۸ ساعت). اضافه‌کار از «شروع
+            اضافه‌کار» تا خروج حساب می‌شود. برای شیفت تعطیل، کل کارکرد اضافه‌کار است.
           </p>
           <p className="mt-1 text-orange-800">
             توجه: جدول زمان‌بندی روزانهٔ دستگاه (انتساب شیفت به تک‌تک روزها) هنوز وارد
@@ -468,6 +485,20 @@ export default function ShiftsPage() {
                 value={form.secondEndTime}
                 onChange={(v) => setForm({ ...form, secondEndTime: v })}
                 placeholder="17:15"
+                dir="ltr"
+              />
+              <Field
+                label="شروع ناهار/استراحت"
+                value={form.breakStartTime}
+                onChange={(v) => setForm({ ...form, breakStartTime: v })}
+                placeholder="13:00"
+                dir="ltr"
+              />
+              <Field
+                label="پایان ناهار/استراحت"
+                value={form.breakEndTime}
+                onChange={(v) => setForm({ ...form, breakEndTime: v })}
+                placeholder="14:00"
                 dir="ltr"
               />
               <Field

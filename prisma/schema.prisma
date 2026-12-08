@@ -941,6 +941,9 @@ model Shift {
   // شیفت دوم (مثلاً ۱۴:۰۰ تا ۱۷:۱۵ برای شیفت‌های توافقی)
   secondStartTime      String?
   secondEndTime        String?
+  // بازهٔ ناهار/استراحت که از کارکرد کسر می‌شود (مثلاً ۱۳:۰۰ تا ۱۴:۰۰)
+  breakStartTime       String?
+  breakEndTime         String?
   // مبنای محاسبهٔ تأخیر (شروع کار ساعتی)
   workStartTime        String?
   // طول شیفت به دقیقه (همان عددی که دستگاه نشان می‌دهد)

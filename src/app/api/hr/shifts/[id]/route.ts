@@ -60,6 +60,8 @@ export async function PUT(
         endTime,
         secondStartTime: normalizeHhmm(b.secondStartTime),
         secondEndTime: normalizeHhmm(b.secondEndTime),
+        breakStartTime: normalizeHhmm(b.breakStartTime),
+        breakEndTime: normalizeHhmm(b.breakEndTime),
         workStartTime: normalizeHhmm(b.workStartTime),
         overtimeFrom: normalizeHhmm(b.overtimeFrom),
         overtimeTo: normalizeHhmm(b.overtimeTo),
