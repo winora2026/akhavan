@@ -25,6 +25,8 @@ type Row = {
   delayMinutes?: number | null
   earlyMinutes?: number | null
   overtimeMin?: number | null
+  leaveType?: string | null
+  leaveMinutes?: number | null
   shiftName?: string | null
   deviceName?: string | null
   source?: string
@@ -68,6 +70,9 @@ export default function AttendancePage() {
     count: number
     totalWorkMinutes: number
     totalDelayMinutes: number
+    totalEarlyMinutes?: number
+    totalOvertimeMinutes?: number
+    totalLeaveMinutes?: number
   } | null>(null)
   const [employees, setEmployees] = useState<Emp[]>([])
   const [loading, setLoading] = useState(false)
@@ -88,6 +93,9 @@ export default function AttendancePage() {
     checkIn: "08:00",
     checkOut: "17:00",
     delayMinutes: "",
+    earlyMinutes: "",
+    leaveType: "",
+    leaveMinutes: "",
     notes: "",
   })
   const [saving, setSaving] = useState(false)
@@ -101,7 +109,11 @@ export default function AttendancePage() {
       try {
         const res = await fetch("/api/hr/employees")
         const data = await res.json()
-        setEmployees(data.items || [])
+        setEmployees(
+          [...(data.items || [])].sort((a: Emp, b: Emp) =>
+            a.personnelCode.localeCompare(b.personnelCode, "fa")
+          )
+        )
       } catch {}
     })()
   }, [])
@@ -146,9 +158,12 @@ export default function AttendancePage() {
         body: JSON.stringify({
           employeeId: form.employeeId,
           date: form.date.toDate().toISOString(),
-          checkIn: form.checkIn,
-          checkOut: form.checkOut,
+          checkIn: form.checkIn || null,
+          checkOut: form.checkOut || null,
           delayMinutes: form.delayMinutes ? Number(form.delayMinutes) : null,
+          earlyMinutes: form.earlyMinutes ? Number(form.earlyMinutes) : null,
+          leaveType: form.leaveType || null,
+          leaveMinutes: form.leaveMinutes ? Number(form.leaveMinutes) : null,
           notes: form.notes || null,
           source: "MANUAL",
         }),
@@ -392,7 +407,7 @@ export default function AttendancePage() {
         </div>
 
         {summary && (
-          <div className="grid grid-cols-3 gap-3 mb-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <div className="rounded-xl bg-white/90 border border-teal-200 p-3 text-center">
               <p className="text-xs text-blue-700">تعداد رکورد</p>
               <p className="text-xl font-black text-teal-800">{summary.count}</p>
@@ -407,6 +422,12 @@ export default function AttendancePage() {
               <p className="text-xs text-blue-700">جمع تأخیر</p>
               <p className="text-xl font-black text-orange-700">
                 {fmtMinShort(summary.totalDelayMinutes)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/90 border border-teal-200 p-3 text-center">
+              <p className="text-xs text-blue-700">جمع تعجیل</p>
+              <p className="text-xl font-black text-amber-700">
+                {fmtMinShort(summary.totalEarlyMinutes ?? 0)}
               </p>
             </div>
           </div>
@@ -432,7 +453,9 @@ export default function AttendancePage() {
                   <th className="p-2 border border-teal-800">خروج</th>
                   <th className="p-2 border border-teal-800">کارکرد</th>
                   <th className="p-2 border border-teal-800">تأخیر</th>
+                  <th className="p-2 border border-teal-800">تعجیل</th>
                   <th className="p-2 border border-teal-800">اضافه‌کار</th>
+                  <th className="p-2 border border-teal-800">مرخصی</th>
                   <th className="p-2 border border-teal-800">منبع</th>
                 </tr>
               </thead>
@@ -465,8 +488,16 @@ export default function AttendancePage() {
                     <td className="p-2 text-center text-orange-700 font-semibold">
                       {fmtMinShort(r.delayMinutes)}
                     </td>
+                    <td className="p-2 text-center text-amber-700 font-semibold">
+                      {fmtMinShort(r.earlyMinutes)}
+                    </td>
                     <td className="p-2 text-center text-blue-800 font-semibold">
                       {fmtMinShort(r.overtimeMin)}
+                    </td>
+                    <td className="p-2 text-center text-xs font-bold text-purple-800">
+                      {r.leaveType
+                        ? `${r.leaveType}${r.leaveMinutes ? ` (${fmtMinShort(r.leaveMinutes)})` : ""}`
+                        : "—"}
                     </td>
                     <td className="p-2 text-center text-xs">
                       {r.source === "DEVICE"
@@ -557,6 +588,20 @@ export default function AttendancePage() {
                 </span>
               </div>
               <div className="flex justify-between">
+                <span className="text-slate-400">تعجیل خروج</span>
+                <span className="font-bold text-amber-300">
+                  {fmtMin(timeline.earlyMinutes)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">مرخصی</span>
+                <span className="font-bold text-purple-300">
+                  {timeline.leaveType
+                    ? `${timeline.leaveType}${timeline.leaveMinutes ? ` (${fmtMin(timeline.leaveMinutes)})` : ""}`
+                    : "—"}
+                </span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-slate-400">اضافه‌کاری</span>
                 <span className="font-bold text-sky-300">
                   {fmtMin(timeline.overtimeMin)}
@@ -642,17 +687,67 @@ export default function AttendancePage() {
                 />
               </div>
             </div>
-            <div>
-              <label className="text-xs font-bold">تأخیر (دقیقه)</label>
-              <input
-                type="number"
-                className="w-full rounded-xl border px-3 py-2"
-                value={form.delayMinutes}
-                onChange={(e) =>
-                  setForm({ ...form, delayMinutes: e.target.value })
-                }
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs font-bold">تأخیر (دقیقه)</label>
+                <input
+                  type="number"
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.delayMinutes}
+                  onChange={(e) =>
+                    setForm({ ...form, delayMinutes: e.target.value })
+                  }
+                  placeholder="خودکار"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold">تعجیل (دقیقه)</label>
+                <input
+                  type="number"
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.earlyMinutes}
+                  onChange={(e) =>
+                    setForm({ ...form, earlyMinutes: e.target.value })
+                  }
+                  placeholder="خودکار"
+                />
+              </div>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs font-bold">مرخصی</label>
+                <select
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.leaveType}
+                  onChange={(e) =>
+                    setForm({ ...form, leaveType: e.target.value })
+                  }
+                >
+                  <option value="">بدون مرخصی</option>
+                  <option value="استعلاجی">استعلاجی</option>
+                  <option value="استحقاقی">استحقاقی</option>
+                  <option value="ساعتی">ساعتی</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold">مدت مرخصی ساعتی (دقیقه)</label>
+                <input
+                  type="number"
+                  className="w-full rounded-xl border px-3 py-2"
+                  value={form.leaveMinutes}
+                  onChange={(e) =>
+                    setForm({ ...form, leaveMinutes: e.target.value })
+                  }
+                  disabled={form.leaveType !== "ساعتی"}
+                  placeholder="فقط برای ساعتی"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-500 leading-5">
+              اگر ورود یا خروج ثبت نشده، ساعت دستی را بزنید و ذخیره کنید؛ رکورد همان روز
+              کامل می‌شود و ردیف تکراری ساخته نمی‌شود. تأخیر، تعجیل و اضافه‌کار از روی شیفت
+              همان فرد حساب می‌شوند.
+            </p>
             <div>
               <label className="text-xs font-bold">توضیح</label>
               <input

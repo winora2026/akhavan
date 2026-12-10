@@ -120,6 +120,40 @@ export function computeWorkedMinutes(
   return outM - inM - computeBreakMinutes(shift, checkIn, checkOut)
 }
 
+const THURSDAY_FORMAT = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  timeZone: "Asia/Tehran",
+})
+
+/** آیا روز داده‌شده (به وقت تهران) پنجشنبه است */
+export function isTehranThursday(value: Date | string): boolean {
+  const d = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(d.getTime())) return false
+  return THURSDAY_FORMAT.format(d) === "Thursday"
+}
+
+/**
+ * قاعدهٔ پنجشنبه: ساعت شروع مثل بقیهٔ روزها، پایان کار ۱۳:۰۰ و بعد از آن اضافه‌کار.
+ * روی همهٔ شیفت‌ها اعمال می‌شود تا تأخیر پنجشنبه هم مثل روزهای دیگر حساب شود.
+ */
+export function applyThursdayRule<T extends ShiftLike>(shift: T): T {
+  const startM = hhmmToMinutes(shift.workStartTime) ?? hhmmToMinutes(shift.startTime)
+  const endM = hhmmToMinutes("13:00") as number
+  return {
+    ...shift,
+    endTime: "13:00",
+    secondEndTime: null,
+    breakStartTime: null,
+    breakEndTime: null,
+    overtimeFrom: "13:00",
+    overtimeUnlimited: true,
+    lengthMinutes:
+      startM != null && endM > startM
+        ? endM - startM
+        : (shift.lengthMinutes ?? null),
+  } as T
+}
+
 export type ShiftMetrics = {
   delayMinutes: number | null
   earlyMinutes: number | null

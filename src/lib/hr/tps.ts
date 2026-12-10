@@ -2,7 +2,7 @@ import sql from "mssql"
 import { prisma } from "@/lib/prisma"
 import { safeDate, tehranDateString, tehranDayStart, tehranYmd } from "@/lib/date"
 import { fetchZkPunches } from "./zk"
-import { computeWorkedMinutes, resolveShift } from "./shift"
+import { applyThursdayRule, computeWorkedMinutes, isTehranThursday, resolveShift } from "./shift"
 import { computeMetricsWithRules } from "./employee-rules"
 
 /**
@@ -504,18 +504,20 @@ export async function syncTpsAttendance(options: {
       : outPunch && (outPunch.minutes as number) > (inPunch.minutes as number)
         ? fmt(outPunch.minutes as number)
         : null
-    // شیفت پرسنل (فیلد «شیفت» در کارت پرسنل) مبنای تأخیر، تعجیل خروج، اضافه‌کار و کسر ناهار است
-    const shift = resolveShift(shiftList, group.employee.shiftName)
+    // group.date خودش لحظهٔ آغاز روز به وقت تهران است
+    const dayStart = new Date(group.date)
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1)
+
+    // شیفت پرسنل (فیلد «شیفت» در کارت پرسنل) مبنای تأخیر، تعجیل خروج، اضافه‌کار و کسر ناهار است.
+    // پنجشنبه‌ها قاعدهٔ ثابت دارد: شروع مثل بقیه روزها، پایان ۱۳:۰۰، بعد از آن اضافه‌کار.
+    const baseShift = resolveShift(shiftList, group.employee.shiftName)
+    const shift = baseShift && isTehranThursday(dayStart) ? applyThursdayRule(baseShift) : baseShift
     // کارکرد = حضور منهای بازهٔ ناهار تعریف‌شده در شیفت
     const rawWorkMinutes = minutesBetween(checkIn, checkOut)
     const workMinutes =
       shift && rawWorkMinutes != null
         ? computeWorkedMinutes(shift, checkIn, checkOut)
         : rawWorkMinutes
-
-    // group.date خودش لحظهٔ آغاز روز به وقت تهران است
-    const dayStart = new Date(group.date)
-    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1)
 
     if (dryRun) {
       preview.push({
@@ -577,6 +579,7 @@ export async function syncTpsAttendance(options: {
           workMinutes,
           deviceName: tpsConfig.deviceName,
           source: "DEVICE",
+          ...shiftData,
         },
       })
       result.created++

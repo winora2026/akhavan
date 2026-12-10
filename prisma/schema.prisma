@@ -921,6 +921,9 @@ model AttendanceLog {
   earlyMinutes  Int?
   overtimeMin   Int?
   shiftName     String?
+  // مرخصی ثبت‌شده برای همان روز (استعلاجی / استحقاقی / ساعتی)
+  leaveType     String?
+  leaveMinutes  Int?
   deviceName    String?
   source        String   @default("MANUAL") // MANUAL IMPORT API
   notes         String?

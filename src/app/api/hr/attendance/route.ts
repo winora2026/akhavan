@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import { safeDate, tehranDayEnd, tehranDayStart } from "@/lib/date"
 import { resolveEmployee } from "@/lib/hr"
+import { applyThursdayRule, computeWorkedMinutes, isTehranThursday, resolveShift } from "@/lib/hr/shift"
+import { computeMetricsWithRules } from "@/lib/hr/employee-rules"
+
+/** نوع‌های مجاز مرخصی در گزارش تردد */
+const LEAVE_TYPES = ["استعلاجی", "استحقاقی", "ساعتی"] as const
 
 // مرز روز به وقت تهران محاسبه می‌شود تا تاریخ شمسی انتخاب‌شده در فرم با رکوردها یکی باشد
 function startOfDay(d: Date) {
@@ -99,6 +104,8 @@ export async function GET(req: NextRequest) {
         delayMinutes: r.delayMinutes,
         earlyMinutes: r.earlyMinutes,
         overtimeMin: r.overtimeMin,
+        leaveType: r.leaveType,
+        leaveMinutes: r.leaveMinutes,
         shiftName: r.shiftName || r.employee.shiftName,
         deviceName: r.deviceName,
         source: r.source,
@@ -109,6 +116,9 @@ export async function GET(req: NextRequest) {
 
     const totalWork = items.reduce((s, i) => s + (i.workMinutes || 0), 0)
     const totalDelay = items.reduce((s, i) => s + (i.delayMinutes || 0), 0)
+    const totalEarly = items.reduce((s, i) => s + (i.earlyMinutes || 0), 0)
+    const totalOvertime = items.reduce((s, i) => s + (i.overtimeMin || 0), 0)
+    const totalLeave = items.reduce((s, i) => s + (i.leaveMinutes || 0), 0)
 
     return NextResponse.json({
       items,
@@ -116,6 +126,9 @@ export async function GET(req: NextRequest) {
         count: items.length,
         totalWorkMinutes: totalWork,
         totalDelayMinutes: totalDelay,
+        totalEarlyMinutes: totalEarly,
+        totalOvertimeMinutes: totalOvertime,
+        totalLeaveMinutes: totalLeave,
       },
     })
   } catch (e: any) {
@@ -144,6 +157,9 @@ export async function POST(req: NextRequest) {
 
     const created: string[] = []
     const errors: string[] = []
+    const shiftList = await prisma.shift
+      .findMany({ where: { isActive: true } })
+      .catch(() => [])
 
     for (const row of list) {
       try {
@@ -165,38 +181,95 @@ export async function POST(req: NextRequest) {
           continue
         }
 
+        const employee = await prisma.employee.findUnique({
+          where: { id: employeeId },
+          include: { rules: true },
+        })
+        if (!employee) {
+          errors.push("پرسنل یافت نشد")
+          continue
+        }
+
         const date = safeDate(row.date)
         if (!date) {
           errors.push("تاریخ نامعتبر")
           continue
         }
 
-        const checkIn = row.checkIn ? String(row.checkIn).trim() : null
-        const checkOut = row.checkOut ? String(row.checkOut).trim() : null
+        const checkIn = row.checkIn ? String(row.checkIn).trim() || null : null
+        const checkOut = row.checkOut ? String(row.checkOut).trim() || null : null
+        const dayStart = startOfDay(date)
+        const dayEnd = endOfDay(date)
+
+        // شیفت پرسنل + قاعدهٔ پنجشنبه (پایان ۱۳:۰۰، بعد از آن اضافه‌کار)
+        const baseShift = resolveShift(shiftList, employee.shiftName)
+        const shift =
+          baseShift && isTehranThursday(dayStart)
+            ? applyThursdayRule(baseShift)
+            : baseShift
+
+        const rawWork = minutesBetween(checkIn, checkOut)
         const workMinutes =
           typeof row.workMinutes === "number"
             ? row.workMinutes
-            : minutesBetween(checkIn, checkOut)
+            : shift && rawWork != null
+              ? computeWorkedMinutes(shift, checkIn, checkOut)
+              : rawWork
 
-        const rec = await prisma.attendanceLog.create({
-          data: {
-            employeeId,
-            date: startOfDay(date),
-            checkIn,
-            checkOut,
-            workMinutes,
-            delayMinutes:
-              typeof row.delayMinutes === "number" ? row.delayMinutes : null,
-            earlyMinutes:
-              typeof row.earlyMinutes === "number" ? row.earlyMinutes : null,
-            overtimeMin:
-              typeof row.overtimeMin === "number" ? row.overtimeMin : null,
-            shiftName: row.shiftName?.trim() || null,
-            deviceName: row.deviceName?.trim() || null,
-            source: row.source || "MANUAL",
-            notes: row.notes?.trim() || null,
-          },
+        const metrics = shift
+          ? computeMetricsWithRules(shift, employee.rules, checkIn, checkOut)
+          : null
+
+        const leaveTypeRaw = String(row.leaveType || "").trim()
+        const leaveType = (LEAVE_TYPES as readonly string[]).includes(leaveTypeRaw)
+          ? leaveTypeRaw
+          : null
+        let leaveMinutes: number | null = null
+        if (row.leaveMinutes != null && row.leaveMinutes !== "") {
+          const n = Number(row.leaveMinutes)
+          if (Number.isFinite(n) && n >= 0) leaveMinutes = Math.trunc(n)
+        }
+
+        const data = {
+          checkIn,
+          checkOut,
+          workMinutes,
+          delayMinutes:
+            typeof row.delayMinutes === "number"
+              ? row.delayMinutes
+              : metrics
+                ? metrics.delayMinutes
+                : null,
+          earlyMinutes:
+            typeof row.earlyMinutes === "number"
+              ? row.earlyMinutes
+              : metrics
+                ? metrics.earlyMinutes
+                : null,
+          overtimeMin:
+            typeof row.overtimeMin === "number"
+              ? row.overtimeMin
+              : metrics
+                ? metrics.overtimeMin
+                : null,
+          shiftName: shift?.name ?? employee.shiftName ?? null,
+          leaveType,
+          leaveMinutes,
+          deviceName: row.deviceName?.trim() || null,
+          source: row.source || "MANUAL",
+          notes: row.notes?.trim() || null,
+        }
+
+        // ثبت دستی برای روزی که قبلاً رکورد دارد، همان رکورد را کامل می‌کند (تکراری نمی‌سازد)
+        const existing = await prisma.attendanceLog.findFirst({
+          where: { employeeId: employee.id, date: { gte: dayStart, lte: dayEnd } },
+          orderBy: { createdAt: "asc" },
         })
+        const rec = existing
+          ? await prisma.attendanceLog.update({ where: { id: existing.id }, data })
+          : await prisma.attendanceLog.create({
+              data: { employeeId: employee.id, date: dayStart, ...data },
+            })
         created.push(rec.id)
       } catch (err: any) {
         errors.push(err.message || "خطا در یک ردیف")
