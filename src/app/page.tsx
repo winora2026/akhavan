@@ -12,7 +12,7 @@ function toFaDigits(s: string) {
 }
 
 // ساعت زنده در یک کامپوننت جدا تا رندر کل صفحه هر ثانیه تکرار نشود
-function LiveClock() {
+function LiveClock({ large = false }: { large?: boolean }) {
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
     setNow(new Date())
@@ -31,13 +31,53 @@ function LiveClock() {
   const [rawHhmm, rawSs] = rawTime.split(/:(?=\d{2}$)/)
   const hhmm = rawHhmm ? toFaDigits(rawHhmm) : "--:--"
   const ss = rawSs ? toFaDigits(rawSs) : "--"
+  const date = now
+    ? now.toLocaleDateString("fa-IR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Tehran",
+      })
+    : ""
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-cyan-300/40 bg-gradient-to-b from-cyan-400/25 to-[#0a2233]/80 px-4 py-2.5 text-center backdrop-blur-2xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.7)]">
-      <span className="text-[11px] font-bold text-cyan-200/80">تهران</span>
-      <span className="bg-gradient-to-b from-white to-cyan-200 bg-clip-text text-2xl font-black tabular-nums text-transparent" dir="ltr">
-        {hhmm}
-      </span>
-      <span className="-mt-0.5 text-xs font-bold tabular-nums text-cyan-300">{ss}</span>
+    <div className="flex items-center gap-3 rounded-2xl border border-cyan-300/35 bg-gradient-to-l from-cyan-400/20 via-[#0a2233]/85 to-[#0a2233]/85 px-4 py-2 text-right backdrop-blur-2xl shadow-[0_0_30px_-10px_rgba(34,211,238,0.85)]">
+      <div>
+        <div className="flex items-end justify-start gap-1.5" dir="ltr">
+          <span
+            className={`bg-gradient-to-b from-white to-cyan-200 bg-clip-text font-black leading-none tracking-tight tabular-nums text-transparent ${
+              large ? "text-[44px] sm:text-[56px]" : "text-[26px] sm:text-[32px]"
+            }`}
+          >
+            {hhmm}
+          </span>
+          <span
+            className={`mb-0.5 font-bold tabular-nums text-cyan-300 ${
+              large ? "text-lg sm:text-xl" : "text-sm"
+            }`}
+          >
+            {ss}
+          </span>
+        </div>
+        <div
+          className={`mt-1.5 flex items-center justify-end gap-1.5 font-bold text-cyan-100/85 ${
+            large ? "text-sm sm:text-base" : "text-[11px]"
+          }`}
+        >
+          <svg
+            className={`shrink-0 text-cyan-300 ${large ? "h-5 w-5" : "h-3.5 w-3.5"}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+            <path strokeLinecap="round" d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+          </svg>
+          {date}
+        </div>
+      </div>
     </div>
   )
 }
@@ -219,10 +259,7 @@ function chartGeometry(values: number[], w = 300, h = 96, pad = 7) {
   return { path, area, pts }
 }
 
-const BG_CANDIDATES = [
-  "/bg-winter.jpg",
-  "/bg-winter-pine.jpg",
-]
+const BG_CANDIDATES = ["/bg-winter.jpg", "/bg-winter-pine.jpg"]
 
 type SubItem = {
   title: string
@@ -446,19 +483,6 @@ export default function HomePage() {
   const chartMax = Math.max(...chartMonths.map((m) => m.count), 0)
   const chartLast = chartGeo.pts[0]
 
-  const rawTime = now
-    ? now.toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Tehran",
-      })
-    : ""
-  const [rawHhmm, rawSs] = rawTime.split(/:(?=\d{2}$)/)
-  const hhmm = rawHhmm ? toFaDigits(rawHhmm) : "--:--"
-  const ss = rawSs ? toFaDigits(rawSs) : "--"
-  const secNum = rawSs ? Number(rawSs) : 0
   const tehranHour = now
     ? Number(
         now.toLocaleTimeString("en-GB", {
@@ -1950,13 +1974,13 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="relative min-h-[150px] overflow-hidden rounded-2xl border border-white/10">
+              <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-white/10">
                 <img
-                  src="/brand-building-winter.jpg"
+                  src="/bg-dashboard-night.jpg"
                   alt=""
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#03101a]/85 via-[#03101a]/40 to-[#03101a]/75" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#03101a]/90 via-[#03101a]/35 to-[#03101a]/80" />
                 <div className="relative flex h-full flex-wrap items-start justify-between gap-3 px-4 pt-5">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <BrandMark className="h-12 w-12 shrink-0 drop-shadow-[0_6px_18px_rgba(42,182,200,0.55)]" />
@@ -1970,8 +1994,8 @@ export default function HomePage() {
                       <p className="mt-1.5 text-sm font-bold text-white">ساخت آیندهٔ شفاف‌تر</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <LiveClock />
+                  <div className="flex flex-col items-start gap-2">
+                    <LiveClock large />
                     <Link
                       href="/reports"
                       aria-label="گزارش‌ها"
