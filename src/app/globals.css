@@ -384,3 +384,104 @@ body [role="tablist"] {
   background-color: rgba(9, 20, 32, 0.72) !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
 }
+
+/* ═══════════════ جدول‌ها: سرمه‌ای مثل کارت‌های صفحهٔ اصلی ═══════════════
+   رنگ سرمه‌ای #0a2233 و آکسنت فیروزه‌ای (رنگ سازمانی) روی همهٔ جدول‌ها. */
+
+body table {
+  width: 100%;
+  background-color: rgba(10, 34, 51, 0.86) !important;
+  color: #eef7ff !important;
+  border: 1px solid rgba(45, 212, 191, 0.28) !important;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+  box-shadow: 0 10px 30px rgba(2, 8, 14, 0.35);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+}
+
+body table thead tr,
+body table thead th {
+  background-color: rgba(6, 24, 38, 0.96) !important;
+  color: #b7f1ec !important;
+  border-color: rgba(45, 212, 191, 0.26) !important;
+}
+
+body table thead th {
+  border-bottom: 1px solid rgba(45, 212, 191, 0.45) !important;
+  letter-spacing: 0.01em;
+}
+
+body table tbody tr {
+  background-color: rgba(10, 34, 51, 0.55) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+  transition: background-color 0.15s ease;
+}
+
+body table tbody tr:nth-child(even) {
+  background-color: rgba(13, 41, 60, 0.55) !important;
+}
+
+body table tbody tr:hover {
+  background-color: rgba(45, 212, 191, 0.14) !important;
+}
+
+body table td,
+body table th {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+body table td {
+  color: inherit;
+}
+
+/* نوشته‌های تیرهٔ داخل جدول‌ها روشن و خوانا شوند (نشان‌های رنگی دست‌نخورده می‌مانند) */
+body table [class~="text-blue-950"],
+body table [class~="text-blue-900"],
+body table [class~="text-blue-800"],
+body table [class~="text-blue-700"],
+body table [class~="text-slate-900"],
+body table [class~="text-slate-800"],
+body table [class~="text-slate-700"],
+body table [class~="text-gray-900"],
+body table [class~="text-gray-800"],
+body table [class~="text-gray-700"],
+body table [class~="text-zinc-900"],
+body table [class~="text-zinc-800"],
+body table [class~="text-neutral-900"],
+body table [class~="text-neutral-800"],
+body table [class~="text-black"] {
+  color: #eef7ff !important;
+}
+
+/* محفظه‌ای که فقط جدول را در خود دارد: پس‌زمینهٔ صفحه از پشت جدول دیده شود */
+body div:has(> table) {
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(45, 212, 191, 0.18) !important;
+  box-shadow: none !important;
+}
+
+/* نوار اسکرول فیروزه‌ای برای جدول‌ها */
+body div:has(> table)::-webkit-scrollbar,
+body table ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body div:has(> table)::-webkit-scrollbar-thumb,
+body table ::-webkit-scrollbar-thumb {
+  background-color: rgba(45, 212, 191, 0.45);
+  border-radius: 999px;
+}
+
+@media print {
+  body table,
+  body table thead tr,
+  body table thead th,
+  body table tbody tr {
+    background: #ffffff !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+  }
+}
