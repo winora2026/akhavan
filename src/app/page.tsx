@@ -11,14 +11,40 @@ function toFaDigits(s: string) {
   return s.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])
 }
 
-// ساعت زنده در یک کامپوننت جدا تا رندر کل صفحه هر ثانیه تکرار نشود
+// ساعت زنده + تاریخ شمسی + تهران و دما (کارت پایین داشبورد)
+const WEATHER_URL =
+  "https://api.open-meteo.com/v1/forecast?latitude=35.6892&longitude=51.3890&current=temperature_2m&timezone=Asia%2FTehran"
+
 function LiveClock({ large = false }: { large?: boolean }) {
   const [now, setNow] = useState<Date | null>(null)
+  const [temp, setTemp] = useState<number | null>(null)
+
   useEffect(() => {
     setNow(new Date())
     const t = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(t)
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch(WEATHER_URL, { cache: "no-store" })
+        const data = await res.json()
+        const value = data?.current?.temperature_2m
+        if (alive && typeof value === "number") setTemp(Math.round(value))
+      } catch {
+        // بدون اینترنت، خط تیره می‌ماند
+      }
+    }
+    void load()
+    const id = setInterval(load, 15 * 60 * 1000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [])
+
   const rawTime = now
     ? now.toLocaleTimeString("en-GB", {
         hour: "2-digit",
@@ -31,52 +57,99 @@ function LiveClock({ large = false }: { large?: boolean }) {
   const [rawHhmm, rawSs] = rawTime.split(/:(?=\d{2}$)/)
   const hhmm = rawHhmm ? toFaDigits(rawHhmm) : "--:--"
   const ss = rawSs ? toFaDigits(rawSs) : "--"
-  const date = now
-    ? now.toLocaleDateString("fa-IR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "Asia/Tehran",
-      })
+  // ترتیب تاریخ مثل نمونه: «شنبه، ۲۱ آذر ۱۴۰۵»
+  const dateParts = now
+    ? Object.fromEntries(
+        new Intl.DateTimeFormat("fa-IR", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Tehran",
+        })
+          .formatToParts(now)
+          .filter((p) => p.type !== "literal")
+          .map((p) => [p.type, p.value])
+      )
+    : null
+  const date = dateParts
+    ? `${dateParts.weekday}، ${dateParts.day} ${dateParts.month} ${dateParts.year}`
     : ""
+  const tempText = temp === null ? "—" : `${toFaDigits(String(temp))}°C`
+
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-cyan-300/35 bg-gradient-to-l from-cyan-400/20 via-[#0a2233]/85 to-[#0a2233]/85 px-4 py-2 text-right backdrop-blur-2xl shadow-[0_0_30px_-10px_rgba(34,211,238,0.85)]">
-      <div>
-        <div className="flex items-end justify-start gap-1.5" dir="ltr">
-          <span
-            className={`bg-gradient-to-b from-white to-cyan-200 bg-clip-text font-black leading-none tracking-tight tabular-nums text-transparent ${
-              large ? "text-[44px] sm:text-[56px]" : "text-[26px] sm:text-[32px]"
-            }`}
-          >
-            {hhmm}
-          </span>
-          <span
-            className={`mb-0.5 font-bold tabular-nums text-cyan-300 ${
-              large ? "text-lg sm:text-xl" : "text-sm"
-            }`}
-          >
-            {ss}
-          </span>
-        </div>
-        <div
-          className={`mt-1.5 flex items-center justify-end gap-1.5 font-bold text-cyan-100/85 ${
-            large ? "text-sm sm:text-base" : "text-[11px]"
+    <div
+      className={`w-full rounded-[22px] border border-cyan-200/25 bg-[#08202f]/40 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_18px_45px_-24px_rgba(0,0,0,0.9)] backdrop-blur-md ${
+        large ? "max-w-[300px] px-4 py-3" : "px-4 py-2"
+      }`}
+    >
+      <div className="flex items-end justify-end gap-1.5" dir="ltr">
+        <span
+          className={`bg-gradient-to-b from-white to-cyan-200 bg-clip-text font-black leading-none tracking-tight tabular-nums text-transparent ${
+            large ? "text-[42px] sm:text-[50px]" : "text-[26px] sm:text-[32px]"
           }`}
         >
+          {hhmm}
+        </span>
+        <span
+          className={`mb-0.5 font-bold tabular-nums text-cyan-300 ${
+            large ? "text-base sm:text-lg" : "text-sm"
+          }`}
+        >
+          {ss}
+        </span>
+      </div>
+
+      <div className="my-2 h-px w-full bg-gradient-to-l from-transparent via-cyan-200/40 to-transparent" />
+
+      <div className="flex items-center justify-end gap-2 text-[13px] font-bold text-white">
+        <span className="truncate">{date}</span>
+        <svg
+          className="h-4 w-4 shrink-0 text-cyan-300"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+          <path strokeLinecap="round" d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+        </svg>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-[13px] font-bold text-white/90">
+        <span className="flex items-center gap-1">
           <svg
-            className={`shrink-0 text-cyan-300 ${large ? "h-5 w-5" : "h-3.5 w-3.5"}`}
+            className="h-4 w-4 shrink-0 text-cyan-300"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.8}
             viewBox="0 0 24 24"
             aria-hidden="true"
           >
-            <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-            <path strokeLinecap="round" d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+            <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" />
+            <circle cx="12" cy="10" r="2.5" />
           </svg>
-          {date}
-        </div>
+          <span>تهران</span>
+        </span>
+        <span className="h-3.5 w-px bg-white/30" />
+        <span className="flex items-center gap-1">
+          <svg
+            className="h-4 w-4 shrink-0 text-amber-300"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+          </svg>
+          <span className="tabular-nums" dir="ltr">
+            {tempText}
+          </span>
+        </span>
       </div>
     </div>
   )
@@ -1974,38 +2047,15 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="relative min-h-[190px] overflow-hidden rounded-2xl border border-white/10">
+              <div className="relative min-h-[210px] overflow-hidden rounded-2xl border border-white/10">
                 <img
                   src="/bg-dashboard-night.jpg"
                   alt=""
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#03101a]/90 via-[#03101a]/35 to-[#03101a]/80" />
-                <div className="relative flex h-full flex-wrap items-start justify-between gap-3 px-4 pt-5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <BrandMark className="h-12 w-12 shrink-0 drop-shadow-[0_6px_18px_rgba(42,182,200,0.55)]" />
-                    <div className="min-w-0">
-                      <p className="text-base font-black tracking-[0.16em] text-white" dir="ltr">
-                        AKHAVAN
-                      </p>
-                      <p className="text-[9px] font-bold tracking-[0.22em] text-white/75" dir="ltr">
-                        GLASS &amp; MIRROR
-                      </p>
-                      <p className="mt-1.5 text-sm font-bold text-white">ساخت آیندهٔ شفاف‌تر</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-start gap-2">
-                    <LiveClock large />
-                    <Link
-                      href="/reports"
-                      aria-label="گزارش‌ها"
-                      className="grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-white/10 text-white/80 transition hover:bg-white/20"
-                    >
-                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="m14 6-6 6 6 6" />
-                      </svg>
-                    </Link>
-                  </div>
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#03101a]/30 via-[#03101a]/5 to-[#03101a]/25" />
+                <div className="relative flex h-full items-center justify-start p-3">
+                  <LiveClock large />
                 </div>
               </div>
             </div>

@@ -536,6 +536,52 @@ body table ::-webkit-scrollbar-thumb {
   border-radius: 999px;
 }
 
+/* ───────── یکسان‌سازی فونت و فاصله‌های جدول با نمونه ───────── */
+html body table[class] {
+  font-size: 13.5px !important;
+  font-family: Vazirmatn, Tahoma, Arial, sans-serif !important;
+}
+
+html body table thead th {
+  font-size: 13px !important;
+  padding: 12px !important;
+  white-space: nowrap;
+}
+
+html body table tbody td,
+html body table tbody th {
+  font-size: 13px !important;
+  padding: 11px 12px !important;
+  vertical-align: middle;
+}
+
+/* نشان‌های وضعیت: قرص کامل مثل نمونه */
+html body table tbody span[class*="bg-"] {
+  display: inline-block;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.6 !important;
+}
+
+/* ───────── پس‌زمینهٔ یکسان همهٔ صفحه‌ها با داشبورد ─────────
+   بیشتر صفحه‌ها عکس و لایهٔ تیرهٔ خودشان را inline داشتند (/background.png).
+   با !important روی همان تگ، عکس زمستانی داشبورد جای آن می‌نشیند. */
+html body div[style*="background.png"] {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(3, 14, 23, 0.42) 0%,
+      rgba(4, 18, 29, 0.3) 45%,
+      rgba(2, 8, 13, 0.74) 100%
+    ),
+    url("/bg-winter.jpg") !important;
+  background-size: cover !important;
+  background-position: center 50% !important;
+  background-repeat: no-repeat !important;
+}
+
 @media print {
   body table,
   body table thead tr,
