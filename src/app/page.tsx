@@ -86,15 +86,15 @@ function LiveClock({ large = false }: { large?: boolean }) {
       <div className="flex items-end justify-end gap-1.5 self-end" dir="ltr">
         <span
           className={`font-black leading-none tracking-tight tabular-nums text-white ${
-            large ? "text-[34px] sm:text-[38px]" : "text-[22px] sm:text-[26px]"
+            large ? "text-[40px] sm:text-[44px]" : "text-[24px] sm:text-[28px]"
           }`}
           style={{ textShadow: "0 2px 10px rgba(0,0,0,0.55)" }}
         >
           {hhmm}
         </span>
         <span
-          className={`mb-1 font-bold tabular-nums text-cyan-200 ${
-            large ? "text-[13px]" : "text-xs"
+          className={`mb-1 font-bold tabular-nums text-cyan-100 ${
+            large ? "text-[15px]" : "text-[13px]"
           }`}
           style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}
         >
@@ -104,7 +104,7 @@ function LiveClock({ large = false }: { large?: boolean }) {
 
       <div className="my-1.5 h-px w-full bg-white/25" />
 
-      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap text-[13px] font-bold text-white">
+      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap text-[14.5px] font-bold text-white">
         <span className="truncate" style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}>
           {date}
         </span>
@@ -121,7 +121,7 @@ function LiveClock({ large = false }: { large?: boolean }) {
         </svg>
       </div>
 
-      <div className="mt-1 flex items-center justify-end gap-2 whitespace-nowrap text-[13px] font-bold text-white">
+      <div className="mt-1.5 flex items-center justify-end gap-2 whitespace-nowrap text-[14.5px] font-bold text-white">
         <span className="flex items-center gap-1">
           <span style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}>تهران</span>
           <svg
@@ -2058,7 +2058,7 @@ export default function HomePage() {
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#03101a]/30 via-[#03101a]/5 to-[#03101a]/25" />
-                <div className="relative flex h-full items-center justify-start p-3">
+                <div className="relative flex h-full items-start justify-start p-3">
                   <LiveClock large />
                 </div>
               </div>

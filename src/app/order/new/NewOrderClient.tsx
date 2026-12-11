@@ -3678,7 +3678,7 @@ export default function NewOrderClient() {
                           className={inputCompactClass}
                         />
                         {showCustomerDropdown && filteredCustomers.length > 0 && (
-                          <div className="absolute z-50 mt-1 w-full max-h-80 overflow-y-auto rounded-xl border border-teal-200 bg-white shadow-2xl">
+                          <div className="absolute z-50 mt-1 w-full max-h-80 overflow-y-auto rounded-xl border border-cyan-300/40 !bg-[#08202f] shadow-2xl">
                             {filteredCustomers.map((c, idx) => (
                               <button
                                 key={c.id}
@@ -3687,13 +3687,13 @@ export default function NewOrderClient() {
                                 ref={(el) => {
                                   if (el && idx === customerActiveIndex) el.scrollIntoView({ block: "nearest" })
                                 }}
-                                className={`w-full text-right px-3 py-2 text-sm font-bold text-blue-900 hover:bg-yellow-100 border-b border-teal-50 ${
-                                  idx === customerActiveIndex ? "bg-yellow-100" : ""
+                                className={`w-full text-right px-3 py-2 text-sm font-bold text-white hover:bg-cyan-400/15 border-b border-white/10 ${
+                                  idx === customerActiveIndex ? "bg-cyan-400/20" : ""
                                 }`}
                               >
-                                <bdi className="text-teal-700 font-mono text-xs ml-2">{c.code}</bdi>
+                                <bdi className="text-cyan-300 font-mono text-xs ml-2">{c.code}</bdi>
                                 <bdi>{c.name}</bdi>
-                                <span className="text-xs text-gray-500 mr-2">({c.group})</span>
+                                <span className="text-xs text-white/70 mr-2">({c.group})</span>
                               </button>
                             ))}
                           </div>

@@ -954,11 +954,11 @@ export default function ChatWidget() {
                               ? "bg-slate-200 text-slate-500 italic"
                               : m.isMine
                               ? "bg-teal-600 text-white rounded-br-md"
-                              : "bg-white text-slate-900 border border-teal-100 rounded-bl-md"
+                              : "bg-[#1b4a63] text-white border border-cyan-300/45 rounded-bl-md"
                           }`}
                         >
                           {!m.isMine && !m.deleted && (
-                            <p className="text-[11px] font-black text-teal-700 mb-1">
+                            <p className="text-[12px] font-black text-cyan-300 mb-1">
                               {m.sender.displayName}
                             </p>
                           )}
