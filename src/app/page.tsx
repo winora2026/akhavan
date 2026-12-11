@@ -10,6 +10,37 @@ function toFaDigits(s: string) {
   return s.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])
 }
 
+// ساعت زنده در یک کامپوننت جدا تا رندر کل صفحه هر ثانیه تکرار نشود
+function LiveClock() {
+  const [now, setNow] = useState<Date | null>(null)
+  useEffect(() => {
+    setNow(new Date())
+    const t = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const rawTime = now
+    ? now.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+        timeZone: "Asia/Tehran",
+      })
+    : ""
+  const [rawHhmm, rawSs] = rawTime.split(/:(?=\d{2}$)/)
+  const hhmm = rawHhmm ? toFaDigits(rawHhmm) : "--:--"
+  const ss = rawSs ? toFaDigits(rawSs) : "--"
+  return (
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-cyan-300/40 bg-gradient-to-b from-cyan-400/25 to-[#0a2233]/80 px-4 py-2.5 text-center backdrop-blur-2xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.7)]">
+      <span className="text-[11px] font-bold text-cyan-200/80">تهران</span>
+      <span className="bg-gradient-to-b from-white to-cyan-200 bg-clip-text text-2xl font-black tabular-nums text-transparent" dir="ltr">
+        {hhmm}
+      </span>
+      <span className="-mt-0.5 text-xs font-bold tabular-nums text-cyan-300">{ss}</span>
+    </div>
+  )
+}
+
 
 const KPI_ICONS: Record<string, string> = {
   cart: "M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L21 7H6",
@@ -226,10 +257,9 @@ export default function HomePage() {
   const [bgUrl, setBgUrl] = useState<string>(BG_CANDIDATES[0])
   const [now, setNow] = useState<Date | null>(null)
 
+  // فقط یک‌بار در mount محاسبه می‌شود تا رندر کل صفحه هر ثانیه تکرار نشود
   useEffect(() => {
     setNow(new Date())
-    const t = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(t)
   }, [])
 
   const [chartRange, setChartRange] = useState(6)
@@ -239,23 +269,55 @@ export default function HomePage() {
     prod: [],
   })
 
-  useEffect(() => {
-    ;(async () => {
+  const DASH_CACHE_KEY = "akhavan_dash_v1"
+  const DASH_TTL = 5 * 60 * 1000
+  const [refreshing, setRefreshing] = useState(false)
+
+  const loadDash = async (force = false) => {
+    if (!force) {
       try {
-        const [o, p] = await Promise.all([
-          fetch("/api/orders")
-            .then((r) => (r.ok ? r.json() : []))
-            .catch(() => []),
-          fetch("/api/production/orders")
-            .then((r) => (r.ok ? r.json() : []))
-            .catch(() => []),
-        ])
-        setDash({
-          orders: Array.isArray(o) ? o : [],
-          prod: Array.isArray(p) ? p : [],
-        })
+        const raw = localStorage.getItem(DASH_CACHE_KEY)
+        if (raw) {
+          const cached = JSON.parse(raw)
+          if (cached && Date.now() - (cached.ts || 0) < DASH_TTL) {
+            setDash({
+              orders: Array.isArray(cached.orders) ? cached.orders : [],
+              prod: Array.isArray(cached.prod) ? cached.prod : [],
+            })
+            return
+          }
+        }
       } catch {}
-    })()
+    }
+    setRefreshing(true)
+    try {
+      const [o, p] = await Promise.all([
+        fetch("/api/orders", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+        fetch("/api/production/orders", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+      ])
+      const next = {
+        orders: Array.isArray(o) ? o : [],
+        prod: Array.isArray(p) ? p : [],
+      }
+      setDash(next)
+      try {
+        localStorage.setItem(
+          DASH_CACHE_KEY,
+          JSON.stringify({ ts: Date.now(), orders: next.orders, prod: next.prod })
+        )
+      } catch {}
+    } catch {}
+    finally {
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    loadDash(false)
   }, [])
 
   const stats = useMemo(() => {
@@ -1477,6 +1539,17 @@ export default function HomePage() {
                   </svg>
                   {dateText}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => loadDash(true)}
+                  disabled={refreshing}
+                  className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0a2233]/75 px-3 py-3 text-xs font-bold text-white/80 backdrop-blur transition hover:bg-white/10 disabled:opacity-50"
+                  title="بروزرسانی اطلاعات"
+                >
+                  <svg className={`h-4 w-4 text-cyan-300 ${refreshing ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </button>
                 <span className="hidden items-center justify-center rounded-full border border-amber-300/25 bg-amber-300/15 p-2 text-amber-200 sm:flex" aria-hidden="true">
                   <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="4" />
@@ -1928,13 +2001,7 @@ export default function HomePage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="flex flex-col items-center justify-center rounded-2xl border border-cyan-300/40 bg-gradient-to-b from-cyan-400/25 to-[#0a2233]/80 px-4 py-2.5 text-center backdrop-blur-2xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.7)]">
-                      <span className="text-[11px] font-bold text-cyan-200/80">تهران</span>
-                      <span className="bg-gradient-to-b from-white to-cyan-200 bg-clip-text text-2xl font-black tabular-nums text-transparent" dir="ltr">
-                        {hhmm}
-                      </span>
-                      <span className="-mt-0.5 text-xs font-bold tabular-nums text-cyan-300">{ss}</span>
-                    </div>
+                    <LiveClock />
                     <Link
                       href="/reports"
                       aria-label="گزارش‌ها"
