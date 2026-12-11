@@ -3545,7 +3545,7 @@ export default function NewOrderClient() {
       <div
         className="min-h-screen p-3 relative bg-cover bg-center bg-no-repeat bg-fixed print:hidden"
         style={{
-          backgroundImage: "url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')",
+          backgroundImage: "linear-gradient(180deg, rgba(5,13,21,0.9) 0%, rgba(7,18,32,0.82) 45%, rgba(3,7,12,0.94) 100%), url('/background.png')",
           fontFamily: "Vazirmatn, Tahoma, Arial, sans-serif",
         }}
         dir="rtl"

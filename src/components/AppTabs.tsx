@@ -136,7 +136,7 @@ export default function AppTabs() {
 
   return (
     <div
-      className="sticky top-0 z-[40] h-10 bg-white/90 backdrop-blur border-b border-teal-200 px-2 flex items-center gap-1 overflow-x-auto print:hidden"
+      className="sticky top-0 z-[40] h-10 bg-white/55 backdrop-blur-xl border-b border-white/60 px-2 flex items-center gap-1 overflow-x-auto print:hidden"
       dir="rtl"
       role="tablist"
       aria-label="صفحات باز"

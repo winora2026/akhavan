@@ -1,13 +1,195 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useMemo } from "react"
+import { computeOrderTotals } from "@/lib/orderTotals"
 import Link from "next/link"
 
 const FISCAL_KEY = "akhavan_fiscal_year"
 
+function toFaDigits(s: string) {
+  return s.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])
+}
+
+
+const KPI_ICONS: Record<string, string> = {
+  cart: "M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L21 7H6",
+  layers: "M12 3 3 8l9 5 9-5-9-5Zm-9 8 9 5 9-5",
+  cash: "M3 7h18v10H3zM7 12h.01M17 12h.01M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  users:
+    "M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20M9.5 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM21 20v-1.5a4 4 0 0 0-3-3.87M16.5 3.6a3.5 3.5 0 0 1 0 6.8",
+  doc: "M7 3h7l4 4v14H7zM14 3v4h4",
+  user: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0",
+  chart: "M4 20V9M10 20V4M16 20v-7M22 20H2",
+}
+
+function BrandMark({ className = "h-7 w-7" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M18.2 1.2V31.4L1.4 25.4 18.2 1.2Z" fill="#8ed3cd" />
+      <path d="M21.8 4.6V39L38.6 32.9 21.8 4.6Z" fill="#eef7f8" />
+    </svg>
+  )
+}
+
+function BrandWordmark() {
+  return (
+    <div className="flex w-full flex-col items-center gap-1" dir="ltr">
+      <BrandMark className="h-11 w-11 shrink-0 drop-shadow-[0_4px_14px_rgba(42,182,200,0.45)]" />
+      <span className="w-full text-center text-[19px] font-light leading-none tracking-[0.3em] text-white">
+        AKHAVAN
+      </span>
+      <span className="text-[7px] font-bold tracking-[0.3em] text-white/45">
+        GLASS &amp; MIRROR
+      </span>
+    </div>
+  )
+}
+
+function KpiIcon({ name }: { name: string }) {
+  return (
+    <svg
+      className="h-7 w-7"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {name === "cart" && (
+        <>
+          <path d="M2.6 3.6h2.1l2.2 9.8a1.9 1.9 0 0 0 1.9 1.5h7.6a1.9 1.9 0 0 0 1.9-1.5l1.4-6.2H6.1" />
+          <circle cx="9.6" cy="19.4" r="1.1" />
+          <circle cx="16.8" cy="19.4" r="1.1" />
+        </>
+      )}
+      {name === "layers" && (
+        <>
+          <circle cx="12" cy="12" r="3.4" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
+        </>
+      )}
+      {name === "cash" && (
+        <>
+          <path d="M9.6 2.6h4.8l-1.1 3.1H10.7L9.6 2.6Z" />
+          <path d="M8.7 5.7h6.6A4.7 4.7 0 0 1 20 10.4v5.2a4.7 4.7 0 0 1-4.7 4.7H8.7A4.7 4.7 0 0 1 4 15.6v-5.2a4.7 4.7 0 0 1 4.7-4.7Z" />
+          <path d="M12 9.4v6M13.7 10.8c-.4-.5-1-.8-1.7-.8-1 0-1.8.6-1.8 1.4 0 .9.8 1.2 1.8 1.4 1 .2 1.8.6 1.8 1.5s-.8 1.5-1.8 1.5c-.8 0-1.5-.3-1.9-.9" />
+        </>
+      )}
+      {name === "users" && (
+        <>
+          <path d="M15.4 20.2v-1.6a3.6 3.6 0 0 0-3.6-3.6H6.6A3.6 3.6 0 0 0 3 18.6v1.6" />
+          <circle cx="9.2" cy="7.9" r="3.5" />
+          <path d="M21 20.2v-1.6a3.6 3.6 0 0 0-2.7-3.5M16.2 4.6a3.5 3.5 0 0 1 0 6.7" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function faNum(n: number) {
+  return toFaDigits(Math.round(n || 0).toLocaleString("en-US"))
+}
+
+function timeAgo(d: any) {
+  const t = new Date(d || 0).getTime()
+  if (!t) return ""
+  const mins = Math.round((Date.now() - t) / 60000)
+  if (mins < 60) return `${faNum(Math.max(mins, 1))} دقیقه پیش`
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `${faNum(hours)} ساعت پیش`
+  return `${faNum(Math.round(hours / 24))} روز پیش`
+}
+
+function fmtShort(n: number) {
+  if (n >= 1e9) return `${toFaDigits((n / 1e9).toFixed(n >= 1e10 ? 0 : 1))}B`
+  if (n >= 1e6) return `${toFaDigits((n / 1e6).toFixed(0))}M`
+  if (n >= 1e3) return `${toFaDigits((n / 1e3).toFixed(0))}K`
+  return faNum(n)
+}
+
+function fmtMoney(n: number) {
+  if (n >= 1e9) return `${toFaDigits((n / 1e9).toFixed(1))} میلیارد`
+  if (n >= 1e6) return faNum(n / 1e6)
+  if (n >= 1e3) return faNum(n / 1e3)
+  return faNum(n)
+}
+
+function sparkPoints(values: number[], w = 60, h = 24) {
+  if (!values.length) return ""
+  const max = Math.max(...values, 1)
+  const step = values.length > 1 ? w / (values.length - 1) : w
+  return values
+    .map((v, i) => `${(i * step).toFixed(1)},${(h - 3 - (v / max) * (h - 6)).toFixed(1)}`)
+    .join(" ")
+}
+
+function areaPoints(values: number[], w = 100, h = 40) {
+  const line = sparkPoints(values, w, h)
+  if (!line) return ""
+  return `0,${h} ${line} ${w},${h}`
+}
+
+// نمودار سینوسی برای کارت‌های KPI
+function sparkPath(values: number[], w = 60, h = 24) {
+  const n = Math.max(values.length || 6, 6)
+  const amp = (h - 6) / 2
+  const mid = h / 2
+  const pts: [number, number][] = []
+  for (let i = 0; i < n; i++) {
+    const t = n > 1 ? i / (n - 1) : 0.5
+    const x = t * w
+    const y = mid - amp * Math.sin(t * Math.PI * 2)
+    pts.push([x, y])
+  }
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[i + 2] || pts[i + 1]
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`
+  }
+  return d
+}
+
+// خط نرم (منحنی) برای نمودار بزرگ
+function chartGeometry(values: number[], w = 300, h = 96, pad = 7) {
+  const n = values.length
+  if (!n) return { path: "", area: "", pts: [] as [number, number][] }
+  const max = Math.max(...values, 1)
+  const step = n > 1 ? (w - pad * 2) / (n - 1) : 0
+  const pts = values.map(
+    (v, i) =>
+      [pad + i * step, h - pad - (Math.max(v, 0) / max) * (h - pad * 2)] as [
+        number,
+        number,
+      ]
+  )
+  let path = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i - 1] || pts[i]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[i + 2] || pts[i + 1]
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6
+    path += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`
+  }
+  const area = `${path} L ${pts[n - 1][0].toFixed(2)} ${h} L ${pts[0][0].toFixed(2)} ${h} Z`
+  return { path, area, pts }
+}
+
 const BG_CANDIDATES = [
-  "/background.png",
-  "https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png",
+  "/bg-winter.jpg",
+  "/bg-winter-pine.jpg",
 ]
 
 type SubItem = {
@@ -39,8 +221,201 @@ export default function HomePage() {
   const [currentUser, setCurrentUser] = useState<{
     displayName: string
     role: string
+    avatarUrl?: string | null
   } | null>(null)
   const [bgUrl, setBgUrl] = useState<string>(BG_CANDIDATES[0])
+  const [now, setNow] = useState<Date | null>(null)
+
+  useEffect(() => {
+    setNow(new Date())
+    const t = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const [chartRange, setChartRange] = useState(6)
+  const [search, setSearch] = useState("")
+  const [dash, setDash] = useState<{ orders: any[]; prod: any[] }>({
+    orders: [],
+    prod: [],
+  })
+
+  useEffect(() => {
+    ;(async () => {
+      try {
+        const [o, p] = await Promise.all([
+          fetch("/api/orders")
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => []),
+          fetch("/api/production/orders")
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => []),
+        ])
+        setDash({
+          orders: Array.isArray(o) ? o : [],
+          prod: Array.isArray(p) ? p : [],
+        })
+      } catch {}
+    })()
+  }, [])
+
+  const stats = useMemo(() => {
+    const orders: any[] = dash.orders
+    const prod: any[] = dash.prod
+
+    const revenue = orders.reduce(
+      (sum, o) => sum + (computeOrderTotals(o).finalTotal || 0),
+      0
+    )
+    const meterage = orders.reduce(
+      (sum, o) => sum + (Number(o.totalMeterage) || 0),
+      0
+    )
+    const customers = new Set(
+      orders.map((o) => o.customerId).filter(Boolean)
+    ).size
+
+    const today = new Date()
+    const months = Array.from({ length: 6 }, (_, idx) => {
+      const d = new Date(today.getFullYear(), today.getMonth() - (5 - idx), 1)
+      const key = `${d.getFullYear()}-${d.getMonth()}`
+      const inMonth = orders.filter((o) => {
+        const od = new Date(o.orderDate || o.createdAt || 0)
+        return `${od.getFullYear()}-${od.getMonth()}` === key
+      })
+      return {
+        label: d.toLocaleDateString("fa-IR", { month: "long" }),
+        value: inMonth.reduce(
+          (sum, o) => sum + (computeOrderTotals(o).finalTotal || 0),
+          0
+        ),
+        count: inMonth.length,
+        customers: new Set(
+          inMonth.map((o) => o.customerId).filter(Boolean)
+        ).size,
+        meterage: inMonth.reduce(
+          (sum, o) => sum + (Number(o.totalMeterage) || 0),
+          0
+        ),
+      }
+    })
+
+    const weeks = Array.from({ length: 4 }, (_, w) => {
+      const start = new Date(today.getFullYear(), today.getMonth(), 1 + w * 7)
+      const end =
+        w === 3
+          ? new Date(today.getFullYear(), today.getMonth() + 1, 1)
+          : new Date(today.getFullYear(), today.getMonth(), 1 + (w + 1) * 7)
+      const inWeek = orders.filter((o) => {
+        const od = new Date(o.orderDate || o.createdAt || 0)
+        return od >= start && od < end
+      })
+      return {
+        label: `هفته ${toFaDigits(String(w + 1))}`,
+        count: inWeek.length,
+      }
+    })
+
+    const growth = (pick: (m: (typeof months)[number]) => number) => {
+      const last = pick(months[months.length - 1])
+      const prev = pick(months[months.length - 2])
+      if (!prev) return null
+      return Math.round(((last - prev) / prev) * 100)
+    }
+
+    const done = prod.filter((p) => String(p.status || "").includes("تکمیل")).length
+    const waiting = prod.filter((p) => String(p.status || "").includes("انتظار")).length
+    const doing = Math.max(prod.length - done - waiting, 0)
+
+    const productMap = new Map<string, number>()
+    for (const o of orders) {
+      for (const it of o.items || []) {
+        const name = String(it.productName || "سایر")
+        productMap.set(
+          name,
+          (productMap.get(name) || 0) + (Number(it.meterage) || 0)
+        )
+      }
+    }
+    const topProducts = [...productMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([name, value]) => ({ name, meterage: value }))
+
+    const recent = [...orders]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt || b.orderDate || 0).getTime() -
+          new Date(a.createdAt || a.orderDate || 0).getTime()
+      )
+      .slice(0, 4)
+
+    const pending = prod
+      .filter((p) => String(p.status || "").includes("انتظار"))
+      .slice(0, 3)
+
+    return {
+      revenue,
+      meterage,
+      customers,
+      growth: {
+        revenue: growth((m) => m.value),
+        count: growth((m) => m.count),
+        meterage: growth((m) => m.meterage),
+        customers: growth((m) => m.customers),
+      },
+      ordersCount: orders.length,
+      months,
+      weeks,
+      done,
+      waiting,
+      doing,
+      prodTotal: prod.length || 1,
+      topProducts,
+      recent,
+      pending,
+    }
+  }, [dash])
+
+  const chartMonths: { label: string; count: number }[] =
+    chartRange === 1 ? stats.weeks : stats.months.slice(-chartRange)
+  const chartSeries = [...chartMonths].reverse()
+  const chartGeo = chartGeometry(chartSeries.map((m) => m.count))
+  const chartMax = Math.max(...chartMonths.map((m) => m.count), 0)
+  const chartLast = chartGeo.pts[0]
+
+  const rawTime = now
+    ? now.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+        timeZone: "Asia/Tehran",
+      })
+    : ""
+  const [rawHhmm, rawSs] = rawTime.split(/:(?=\d{2}$)/)
+  const hhmm = rawHhmm ? toFaDigits(rawHhmm) : "--:--"
+  const ss = rawSs ? toFaDigits(rawSs) : "--"
+  const secNum = rawSs ? Number(rawSs) : 0
+  const tehranHour = now
+    ? Number(
+        now.toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          hour12: false,
+          timeZone: "Asia/Tehran",
+        })
+      )
+    : 9
+  const greeting =
+    tehranHour < 12 ? "صبح بخیر" : tehranHour < 17 ? "وقت بخیر" : "شب بخیر"
+  const dateText = now
+    ? now.toLocaleDateString("fa-IR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Tehran",
+      })
+    : ""
 
   const salesRef = useRef<HTMLDivElement>(null)
   const executionRef = useRef<HTMLDivElement>(null)
@@ -100,6 +475,7 @@ export default function HomePage() {
           setCurrentUser({
             displayName: data.user.displayName,
             role: data.user.role,
+            avatarUrl: data.user.avatarUrl || null,
           })
         }
       } catch (e) {
@@ -425,7 +801,7 @@ export default function HomePage() {
         role="menu"
         onMouseLeave={onClose}
       >
-        <div className="rounded-2xl bg-white/95 backdrop-blur-xl border border-teal-500/30 shadow-2xl p-2">
+        <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 max-h-[min(70vh,520px)] overflow-y-auto">
           <div className="flex flex-col gap-1">
             {items.map((sub) => (
               <Link
@@ -433,13 +809,13 @@ export default function HomePage() {
                 href={sub.href}
                 role="menuitem"
                 onClick={onClose}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-teal-50 focus:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
-                  sub.indent ? "mr-4 border-r-2 border-teal-200" : ""
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
+                  sub.indent ? "mr-4 border-r-2 border-sky-300/25" : ""
                 }`}
               >
-                <div className="w-10 h-10 rounded-lg bg-teal-500/15 flex items-center justify-center border border-teal-500/20 shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-sky-300/10 flex items-center justify-center border border-sky-200/15 shrink-0">
                   <svg
-                    className="w-5 h-5 text-teal-700"
+                    className="w-5 h-5 text-sky-200/85"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -452,7 +828,7 @@ export default function HomePage() {
                     />
                   </svg>
                 </div>
-                <span className="text-base font-bold text-gray-800 group-hover:text-teal-800">
+                <span className="text-base font-bold text-white/90 group-hover:text-white">
                   {sub.title}
                 </span>
               </Link>
@@ -473,7 +849,7 @@ export default function HomePage() {
         }}
       >
         <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-1">
-          <div className="rounded-2xl bg-white/95 backdrop-blur-xl border border-teal-500/30 shadow-2xl p-2 min-w-[200px]">
+          <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 min-w-[200px] max-h-[min(70vh,520px)] overflow-y-auto">
             {salesRoot.map((item) => {
               const hasChildren = !!item.children?.length
               const active = salesFlyout === item.key
@@ -487,11 +863,11 @@ export default function HomePage() {
                       setSalesFlyout(null)
                       onClose()
                     }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-teal-50 transition"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-teal-500/15 flex items-center justify-center border border-teal-500/20 shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-sky-300/10 flex items-center justify-center border border-sky-200/15 shrink-0">
                       <svg
-                        className="w-5 h-5 text-teal-700"
+                        className="w-5 h-5 text-sky-200/85"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -504,7 +880,7 @@ export default function HomePage() {
                         />
                       </svg>
                     </div>
-                    <span className="text-base font-bold text-gray-800">
+                    <span className="text-base font-bold text-white/90">
                       {item.title}
                     </span>
                   </Link>
@@ -522,7 +898,7 @@ export default function HomePage() {
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition font-bold text-base ${
                     active
                       ? "bg-teal-600 text-white"
-                      : "text-gray-800 hover:bg-teal-50"
+                      : "text-white/90 hover:bg-white/10"
                   }`}
                 >
                   <span className="flex items-center gap-2">
@@ -536,8 +912,8 @@ export default function HomePage() {
 
           {salesFlyout &&
             salesRoot.find((x) => x.key === salesFlyout)?.children && (
-              <div className="rounded-2xl bg-white/95 backdrop-blur-xl border border-teal-500/30 shadow-2xl p-2 min-w-[250px]">
-                <div className="px-2 py-1 mb-1 text-xs font-black text-teal-700">
+              <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 min-w-[250px]">
+                <div className="px-2 py-1 mb-1 text-xs font-black text-sky-200/85">
                   {salesRoot.find((x) => x.key === salesFlyout)?.title}
                 </div>
                 {salesRoot
@@ -550,13 +926,13 @@ export default function HomePage() {
                         setSalesFlyout(null)
                         onClose()
                       }}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-teal-50 transition group ${
-                        sub.indent ? "mr-3 border-r-2 border-teal-300" : ""
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition group ${
+                        sub.indent ? "mr-3 border-r-2 border-sky-300/30" : ""
                       }`}
                     >
-                      <div className="w-9 h-9 rounded-lg bg-teal-500/15 flex items-center justify-center border border-teal-500/20 shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-sky-300/10 flex items-center justify-center border border-sky-200/15 shrink-0">
                         <svg
-                          className="w-5 h-5 text-teal-700"
+                          className="w-5 h-5 text-sky-200/85"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -569,7 +945,7 @@ export default function HomePage() {
                           />
                         </svg>
                       </div>
-                      <span className="text-sm font-bold text-gray-800 group-hover:text-teal-800">
+                      <span className="text-sm font-bold text-white/90 group-hover:text-white">
                         {sub.title}
                       </span>
                     </Link>
@@ -581,16 +957,16 @@ export default function HomePage() {
     ) : null
 
   const menuBtnClass =
-    "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/40 focus:bg-white/40 focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+    "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
 
   return (
     <div
-      className="app-min-h relative overflow-hidden"
+      className="relative min-h-[calc(100dvh-2.5rem)] overflow-hidden lg:h-[calc(100dvh-2.5rem)]"
       style={{
-        backgroundColor: "#d8efe9",
-        backgroundImage: `url('${bgUrl}')`,
-        backgroundSize: "cover",
-        backgroundPosition: "center 18%",
+        backgroundColor: "#04121b",
+        backgroundImage: `linear-gradient(180deg, rgba(3,14,23,0.42) 0%, rgba(4,18,29,0.3) 45%, rgba(2,8,13,0.74) 100%), url('${bgUrl}')`,
+        backgroundSize: "cover, cover",
+        backgroundPosition: "center 50%, center 50%",
         backgroundRepeat: "no-repeat",
         fontFamily: "Vazirmatn, Tahoma, Arial, sans-serif",
       }}
@@ -598,44 +974,62 @@ export default function HomePage() {
     >
       <a
         href="#main-menu"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-bold focus:text-teal-800"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-bold focus:text-sky-100/85"
       >
         رفتن به منوی اصلی
       </a>
 
-      <div className="pointer-events-none fixed inset-0 bg-black/5" />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#050d15]/40 via-transparent to-[#03070c]/50" />
 
-      <div className="relative z-10 app-min-h flex flex-col lg:flex-row">
-        <aside className="w-full lg:w-[350px] lg:shrink-0 flex flex-col gap-3 p-4 sm:px-6 lg:pt-6 lg:pb-4">
-          <div className="rounded-2xl bg-white/80 border border-teal-500/30 px-4 py-3 shadow flex items-center gap-3">
-            <div className="flex-1 min-w-0">
+      <div className="relative z-10 p-2 md:p-3">
+      <div className="relative flex min-h-[calc(100dvh-2.5rem-1rem)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.015] shadow-[0_35px_120px_-45px_rgba(0,0,0,0.9)] md:rounded-[36px] lg:min-h-[calc(100dvh-2.5rem-1.5rem)] lg:flex-row">
+        <aside className="relative z-40 flex w-full flex-col gap-2 p-4 sm:px-6 lg:w-[384px] lg:shrink-0 lg:pb-4 lg:pt-4">
+          <div className="w-full px-1 pb-1 pt-0.5">
+            <BrandWordmark />
+          </div>
+
+          <Link
+            href="/profile"
+            className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0a2233]/75 px-4 py-3 shadow-lg shadow-teal-900/5 backdrop-blur-2xl transition hover:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-teal-500"
+          >
+            <div className="relative shrink-0">
+              {currentUser?.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt=""
+                  className="h-16 w-16 rounded-full border-2 border-sky-200/30 object-cover"
+                />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-sky-200/30 bg-gradient-to-br from-sky-300/30 to-cyan-400/10 text-2xl font-black text-white/90">
+                  {(currentUser?.displayName || "م").trim().charAt(0)}
+                </div>
+              )}
+              <span className="absolute -left-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0b1a26]" />
+            </div>
+            <div className="min-w-0 flex-1">
               {currentUser ? (
                 <>
-                  <p className="text-xl lg:text-2xl font-black text-blue-950 leading-tight truncate">
+                  <p className="break-words text-lg font-black leading-tight text-white sm:text-xl lg:text-2xl">
                     {currentUser.displayName}
                   </p>
-                  <p className="text-xs font-bold text-teal-700">
+                  <p className="text-xs font-bold text-sky-200/85">
                     {roleLabel(currentUser.role)}
                   </p>
                 </>
               ) : (
-                <div className="text-sm text-gray-600 font-bold">
+                <div className="text-sm font-bold text-white/55">
                   در حال دریافت کاربر...
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="shrink-0 rounded-xl bg-white/70 border border-teal-500/30 px-3 py-1.5 text-sm font-bold text-blue-900 hover:text-teal-700 hover:bg-white/90 transition focus:outline-none focus:ring-2 focus:ring-teal-500"
-            >
-              خروج
-            </button>
-          </div>
+            <span className="shrink-0 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-white/70 transition group-hover:text-sky-200/85">
+              پروفایل
+            </span>
+          </Link>
 
           {!isInstaller && (
-          <div className="rounded-2xl bg-white/80 border border-teal-500/30 px-4 py-2.5 shadow flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-blue-800">سال مالی</span>
+          <div className="rounded-2xl bg-[#0a2233]/75 backdrop-blur-2xl border border-white/10 px-4 py-2.5 shadow-lg shadow-teal-900/5 flex items-center justify-between gap-2">
+            <span className="text-sm font-bold text-white/75">سال مالی</span>
             {editingFiscal ? (
               <div className="flex items-center gap-2">
                 <input
@@ -650,7 +1044,7 @@ export default function HomePage() {
                       setEditingFiscal(false)
                     }
                   }}
-                  className="w-24 rounded-lg border border-teal-500 px-2 py-1 text-lg font-black text-blue-950 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-24 rounded-lg border border-teal-500 px-2 py-1 text-lg font-black text-white/95 focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
                 <button
                   type="button"
@@ -658,7 +1052,7 @@ export default function HomePage() {
                     const el = document.activeElement as HTMLInputElement
                     saveFiscalYear(el?.value || fiscalYear)
                   }}
-                  className="text-sm font-bold text-teal-700"
+                  className="text-sm font-bold text-sky-200/85"
                 >
                   ذخیره
                 </button>
@@ -667,7 +1061,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setEditingFiscal(true)}
-                className="text-xl font-black text-blue-950 hover:text-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded"
+                className="text-xl font-black text-white/95 hover:text-sky-200/85 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded"
                 title="برای تغییر کلیک کنید"
               >
                 {fiscalYear}
@@ -678,7 +1072,7 @@ export default function HomePage() {
 
           <button
             type="button"
-            className="lg:hidden rounded-xl bg-white/80 border border-teal-500/30 px-4 py-2.5 text-base font-bold text-blue-900 focus:ring-2 focus:ring-teal-500"
+            className="lg:hidden rounded-xl bg-[#0a2233]/75 backdrop-blur-2xl border border-white/10 px-4 py-2.5 text-base font-bold text-white/90 focus:ring-2 focus:ring-teal-500"
             aria-expanded={mobileOpen}
             aria-controls="main-menu"
             onClick={() => setMobileOpen((v) => !v)}
@@ -688,11 +1082,11 @@ export default function HomePage() {
 
           <div
             id="main-menu"
-            className={`bg-white/45 backdrop-blur-xl border border-white/50 rounded-2xl shadow-2xl p-2 ${
-              mobileOpen ? "block" : "hidden lg:block"
+            className={`bg-[#0a2233]/60 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl p-2 ${
+              mobileOpen ? "block" : "hidden lg:flex lg:flex-1 lg:flex-col"
             }`}
           >
-            <nav className="flex flex-col gap-1">
+            <nav className="flex flex-col gap-0.5 lg:h-full lg:justify-between">
 
         {menuItems.map((item) => {
                   const blockedForProduction =
@@ -707,9 +1101,9 @@ export default function HomePage() {
                   if (isInstaller && !(item as any).isExecution) return null
 
                   const iconSvg = (
-                    <div className="w-10 h-10 shrink-0 rounded-lg bg-teal-500/15 flex items-center justify-center border border-teal-500/20">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-200/25 bg-sky-300/15">
                       <svg
-                        className="w-5 h-5 text-teal-700"
+                        className="h-5 w-5 text-white"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -717,7 +1111,7 @@ export default function HomePage() {
                         <path
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          strokeWidth={2.2}
+                          strokeWidth={2.6}
                           d={item.icon}
                         />
                       </svg>
@@ -725,7 +1119,7 @@ export default function HomePage() {
                   )
 
                   const titleSpan = (
-                    <span className="flex-1 text-[15px] sm:text-base font-bold text-gray-800 text-right whitespace-nowrap">
+                    <span className="flex-1 text-[15px] sm:text-base font-bold text-white/90 text-right whitespace-nowrap">
                       {item.title}
                     </span>
                   )
@@ -992,7 +1386,11 @@ export default function HomePage() {
                     <Link
                       key={item.title}
                       href={item.href}
-                      className={menuBtnClass}
+                      className={
+                        item.href === "/"
+                          ? `${menuBtnClass} border border-sky-300/25 bg-sky-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
+                          : menuBtnClass
+                      }
                     >
                       {iconSvg}
                       {titleSpan}
@@ -1001,32 +1399,590 @@ export default function HomePage() {
                 })}
             </nav>
           </div>
+
+          <div className={mobileOpen ? "block" : "hidden lg:block"}>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-300/25 bg-rose-500/10 px-4 py-3 text-sm font-bold text-rose-100/90 backdrop-blur-2xl transition hover:bg-rose-500/20 focus:outline-none focus:ring-2 focus:ring-rose-400"
+            >
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.9}
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h9"
+                />
+              </svg>
+              خروج از حساب
+            </button>
+          </div>
         </aside>
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 min-h-[160px]" />
-          <div className="pb-6 px-4 flex justify-center items-center gap-6 sm:gap-8 flex-wrap text-sm sm:text-base font-bold text-gray-700">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+                    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+
+            {/* نوار بالا: خوش‌آمد + جستجو + تاریخ */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-start gap-2">
+                <span className="mt-1 h-7 w-0.5 rounded-full bg-sky-300/70" />
+                <div className="text-right">
+                  <p className="text-xl font-black leading-tight text-white/95 sm:text-2xl">
+                    {greeting}، {currentUser?.displayName?.split(" ")[0] || "همکار"}!{" "}
+                    <span aria-hidden="true">👋</span>
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-white/90 sm:text-[13px]">
+                    امیدواریم روز کاری خوبی در کارخانهٔ اخوان داشته باشید
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
+                  <svg
+                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path strokeLinecap="round" d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && search.trim()) {
+                        window.location.href = `/order?q=${encodeURIComponent(search.trim())}`
+                      }
+                    }}
+                    placeholder="جستجو در بخش‌های مختلف..."
+                    className="w-full rounded-full border border-white/10 bg-[#0a2233]/75 py-2.5 pl-16 pr-10 text-xs font-bold text-white placeholder:text-white/45 backdrop-blur focus:outline-none focus:ring-2 focus:ring-sky-400/40"
+                  />
+                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 rounded-md border border-white/10 bg-white/10 px-1.5 py-0.5 text-[9px] font-bold text-white/40">
+                    Ctrl + K
+                  </span>
+                </div>
+                <span className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0a2233]/75 px-4 py-3 text-sm font-bold text-white backdrop-blur">
+                  <svg className="h-5 w-5 text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+                    <path strokeLinecap="round" d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+                  </svg>
+                  {dateText}
+                </span>
+                <span className="hidden items-center justify-center rounded-full border border-amber-300/25 bg-amber-300/15 p-2 text-amber-200 sm:flex" aria-hidden="true">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4" />
+                    <path strokeLinecap="round" d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+                  </svg>
+                </span>
+                <button
+                  type="button"
+                  aria-label="اعلان‌ها"
+                  className="relative rounded-full border border-white/10 bg-[#0a2233]/75 p-2 text-white/70 backdrop-blur transition hover:bg-white/10"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15L18 15.5ZM9.5 20.5a2.5 2.5 0 0 0 5 0" />
+                  </svg>
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-400 ring-2 ring-[#0a1723]" />
+                </button>
+              </div>
+            </div>
+
+            {/* کارت‌های عددی + نمودار (ستون راست) و عملیات سریع/فعالیت‌ها (ستون چپ) */}
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_232px]">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {[
+                  {
+                    label: "کل سفارشات",
+                    value: faNum(stats.ordersCount),
+                    unit: "سفارش",
+                    icon: "cart",
+                    delta: stats.growth.count,
+                    series: stats.months.map((m) => m.count),
+                    tint: "border-cyan-300/40 bg-gradient-to-br from-cyan-400/90 to-sky-600/80",
+                  },
+                  {
+                    label: "خروجی تولید",
+                    value: faNum(Math.round(stats.meterage)),
+                    unit: "متر مربع",
+                    icon: "layers",
+                    delta: stats.growth.meterage,
+                    series: stats.months.map((m) => m.meterage),
+                    tint: "border-teal-300/40 bg-gradient-to-br from-teal-400/90 to-cyan-600/80",
+                  },
+                  {
+                    label: "درآمد",
+                    value: fmtMoney(stats.revenue),
+                    unit: "تومان",
+                    icon: "cash",
+                    delta: stats.growth.revenue,
+                    series: stats.months.map((m) => m.value),
+                    tint: "border-sky-300/40 bg-gradient-to-br from-sky-400/90 to-blue-600/80",
+                  },
+                  {
+                    label: "مشتریان فعال",
+                    value: faNum(stats.customers),
+                    unit: "مشتری",
+                    icon: "users",
+                    delta: stats.growth.customers,
+                    series: stats.months.map((m) => m.customers),
+                    tint: "border-indigo-300/40 bg-gradient-to-br from-indigo-400/90 to-sky-600/80",
+                  },
+                ].map((k, i) => (
+                  <div
+                    key={k.label}
+                    className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl sm:p-5"
+                  >
+                    <span className="pointer-events-none absolute -left-10 -top-12 h-28 w-28 rounded-full bg-cyan-400/20 blur-2xl" />
+                    <div className="relative flex items-start justify-between gap-2">
+                      <p className="whitespace-nowrap pt-1.5 text-[13px] font-bold text-white sm:text-[15px]">{k.label}</p>
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/40 bg-cyan-400/20 text-cyan-200 shadow-[0_0_26px_-4px_rgba(34,211,238,0.9)]">
+                        <KpiIcon name={k.icon} />
+                      </span>
+                    </div>
+                    <p className="relative mt-2 text-[28px] font-black tabular-nums text-white">
+                      {k.value}{" "}
+                      <span className="text-[11px] font-bold text-white/65">{k.unit}</span>
+                    </p>
+                    <div className="relative mt-2 flex items-end justify-between gap-2">
+                      <svg
+                        className="h-9 w-28 shrink-0"
+                        viewBox="0 0 60 24"
+                        fill="none"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id={`sparkFill-${i}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="rgba(34,211,238,0.5)" />
+                            <stop offset="100%" stopColor="rgba(34,211,238,0)" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d={`${sparkPath(k.series)} L 60 24 L 0 24 Z`}
+                          fill={`url(#sparkFill-${i})`}
+                        />
+                        <path
+                          d={sparkPath(k.series)}
+                          fill="none"
+                          stroke="#67e8f9"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                      <span
+                        className={`text-xs font-bold ${
+                          k.delta == null
+                            ? "text-white/50"
+                            : k.delta >= 0
+                              ? "text-emerald-300"
+                              : "text-rose-300"
+                        }`}
+                      >
+                        {k.delta == null
+                          ? "این ماه"
+                          : `${k.delta >= 0 ? "↑" : "↓"} ${faNum(Math.abs(k.delta))}٪`}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* ستون چپ: عملیات سریع + فعالیت‌ها */}
+              <div className="flex flex-col gap-3 lg:row-span-2">
+                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="flex items-center gap-1.5 text-base font-black text-white">
+                      <svg className="h-[18px] w-[18px] text-cyan-300" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M13.5 2 4 13.5h5.5L8.5 22 19 10h-6l.5-8Z" />
+                      </svg>
+                      عملیات سریع
+                    </p>
+                    <span className="text-base leading-none text-white/35" aria-hidden="true">
+                      ⋯
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { href: "/order/new", title: "ثبت سفارش", icon: "cart" },
+                      { href: "/order", title: "ثبت استعلام", icon: "doc" },
+                      { href: "/customers", title: "افزودن مشتری", icon: "user" },
+                      { href: "/reports", title: "مشاهده گزارش‌ها", icon: "chart" },
+                    ].map((a) => (
+                      <Link
+                        key={a.href}
+                        href={a.href}
+                        className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-[#0a2233]/70 px-2 py-3.5 text-xs font-bold text-white/90 transition hover:bg-white/10 hover:text-white"
+                      >
+                        <svg className="h-5 w-5 text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d={KPI_ICONS[a.icon]} />
+                        </svg>
+                        {a.title}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-base font-black text-white">آخرین فعالیت‌ها</p>
+                    <Link href="/order" className="text-xs font-bold text-cyan-300 hover:text-cyan-200">
+                      مشاهده همه ←
+                    </Link>
+                  </div>
+                  <div className="relative space-y-3 pr-4">
+                    <span className="pointer-events-none absolute bottom-2 right-[5px] top-2 w-px bg-white/12" />
+                    {stats.recent.length === 0 && (
+                      <p className="text-[11px] text-white/45">فعالیتی ثبت نشده است.</p>
+                    )}
+                    {stats.recent.map((o: any) => (
+                      <Link
+                        key={o.id}
+                        href={`/order/${o.id}`}
+                        className="relative block min-w-0 rounded pr-1 transition hover:opacity-90"
+                      >
+                        <span
+                          className={`absolute -right-4 top-1.5 h-2 w-2 rounded-full ${
+                            String(o.status || "").includes("تکمیل") ? "bg-cyan-300" : "bg-sky-400"
+                          } ring-2 ring-[#0b1a26]`}
+                        />
+                        <p className="truncate text-xs font-bold text-white">
+                          سفارش {toFaDigits(String(o.orderNumber || ""))} · {o.customer?.name || "بدون مشتری"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-white/55">
+                          {timeAgo(o.createdAt || o.orderDate)} · {o.status || "ثبت شده"}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* نمودار فروش + وضعیت سفارشات */}
+              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_268px]">
+                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <p className="text-base font-black text-white">گزارش فروش</p>
+                      <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-bold text-white/50">
+                        مجموع {faNum(chartMonths.reduce((s, m) => s + m.count, 0))} سفارش
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-[11px] font-bold">
+                      {[
+                        { key: 6, label: "۶ ماه" },
+                        { key: 3, label: "۳ ماه" },
+                        { key: 1, label: "۱ ماه" },
+                      ].map((t) => (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setChartRange(t.key)}
+                          className={
+                            chartRange === t.key
+                              ? "rounded-full border border-cyan-300/50 bg-cyan-400/25 px-2.5 py-1 text-cyan-50"
+                              : "rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/45 transition hover:text-white/75"
+                          }
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link href="/reports" className="text-[11px] font-bold text-sky-200/80 hover:text-sky-100">
+                        مشاهده همه ←
+                      </Link>
+                      <svg className="h-3.5 w-3.5 text-sky-300/80" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16 10 10l4 4 6-6" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div className="mt-1 flex items-stretch gap-2">
+                    <div className="relative h-36 min-w-0 flex-1 sm:h-44">
+                      <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <span key={i} className="h-px w-full bg-white/[0.07]" />
+                        ))}
+                      </div>
+                      <svg
+                        viewBox="0 0 300 96"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 h-full w-full"
+                        aria-hidden="true"
+                      >
+                        <defs>
+                          <linearGradient id="dashChartFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.5" />
+                            <stop offset="60%" stopColor="#0ea5e9" stopOpacity="0.16" />
+                            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+                          </linearGradient>
+                          <linearGradient id="dashChartStroke" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stopColor="#a5f3fc" />
+                            <stop offset="100%" stopColor="#38bdf8" />
+                          </linearGradient>
+                        </defs>
+                        <path d={chartGeo.area} fill="url(#dashChartFill)" />
+                        <path
+                          d={chartGeo.path}
+                          fill="none"
+                          stroke="rgba(34,211,238,0.28)"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <path
+                          d={chartGeo.path}
+                          fill="none"
+                          stroke="url(#dashChartStroke)"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                      {chartLast && (
+                        <span
+                          className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-4 ring-cyan-400/25 shadow-[0_0_14px_rgba(34,211,238,0.95)]"
+                          style={{
+                            left: `${(chartLast[0] / 300) * 100}%`,
+                            top: `${(chartLast[1] / 96) * 100}%`,
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div className="flex w-9 flex-col justify-between text-[10px] font-bold text-white/45">
+                      {[1, 0.66, 0.33, 0].map((f) => (
+                        <span key={f} className="whitespace-nowrap tabular-nums" dir="ltr">
+                          {faNum(chartMax * f)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between px-0.5 text-[11px] font-bold text-white/50">
+                    {chartMonths.map((m) => (
+                      <span key={m.label}>{m.label}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-base font-black text-white">وضعیت سفارشات</p>
+                    <span className="grid h-5 w-5 place-items-center rounded-full border border-white/15 text-[9px] font-bold text-white/50">
+                      !
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="relative shrink-0">
+                      <svg viewBox="0 0 36 36" className="h-28 w-28 -rotate-90" aria-hidden="true">
+                        <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3.2" />
+                        <circle
+                          cx="18"
+                          cy="18"
+                          r="15.5"
+                          fill="none"
+                          stroke="#22d3ee"
+                          strokeWidth="3.2"
+                          strokeLinecap="round"
+                          strokeDasharray={`${(stats.done / stats.prodTotal) * 97.4} 97.4`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-xl font-black text-white">
+                          {faNum(Math.round((stats.done / stats.prodTotal) * 100))}%
+                        </span>
+                        <span className="text-[10px] text-white/50">تکمیل شده</span>
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-2 text-xs font-bold">
+                      {[
+                        { label: "تکمیل شده", value: stats.done, color: "bg-cyan-300" },
+                        { label: "در حال انجام", value: stats.doing, color: "bg-sky-500" },
+                        { label: "در انتظار", value: stats.waiting, color: "bg-white/30" },
+                      ].map((s) => (
+                        <p key={s.label} className="flex items-center justify-between gap-1.5 text-white/70">
+                          <span className="flex items-center gap-1.5 whitespace-nowrap">
+                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${s.color}`} />
+                            {s.label}
+                          </span>
+                          <span className="tabular-nums text-white">
+                            {faNum(Math.round((s.value / stats.prodTotal) * 100))}%
+                          </span>
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ردیف پایین: وظایف پیش رو + پرفروش‌ترین محصولات + بنر برند */}
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-base font-black text-white">
+                    <svg className="h-[18px] w-[18px] text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m8 12.5 2.5 2.5L16 9.5" />
+                    </svg>
+                    وظایف پیش رو
+                  </p>
+                  <Link href="/production/station-queue" className="text-[11px] font-bold text-sky-200/80 hover:text-sky-100">
+                    مشاهده همه ←
+                  </Link>
+                </div>
+                <div className="space-y-2">
+                  {stats.pending.length === 0 && <p className="text-[11px] text-white/45">کاری در انتظار نیست.</p>}
+                  {stats.pending.map((p: any) => (
+                    <Link
+                      key={p.id}
+                      href="/production/station-queue"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0a2233]/55 px-2.5 py-2 text-[11px] font-bold text-white/80 transition hover:bg-white/10"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/30" />
+                        <span className="truncate">تولید {toFaDigits(String(p.productionNumber || ""))}</span>
+                      </span>
+                      <span className="shrink-0 rounded-full border border-amber-300/25 bg-amber-300/15 px-2 py-0.5 text-[9px] text-amber-200">
+                        در انتظار
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-base font-black text-white">
+                    <svg className="h-[18px] w-[18px] text-cyan-300" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.3l6.5-.9L12 2.5Z" />
+                    </svg>
+                    محصولات پرفروش
+                  </p>
+                  <Link href="/reports" className="text-[11px] font-bold text-sky-200/80 hover:text-sky-100">
+                    مشاهده همه ←
+                  </Link>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {stats.topProducts.length === 0 && (
+                    <p className="col-span-3 text-[11px] text-white/45">محصولی ثبت نشده است.</p>
+                  )}
+                  {stats.topProducts.map((p, i) => {
+                    const total = stats.topProducts.reduce((sum, x) => sum + x.meterage, 0) || 1
+                    const name = String(p.name || "")
+                    const photo = name.includes("آینه")
+                      ? "/product-mirror.jpg"
+                      : /درب|پنجره|پروفیل|یوپی|یو پی|upvc|آلومینیوم/i.test(name)
+                        ? "/product-window.jpg"
+                        : name.includes("شیشه")
+                          ? "/product-glass.jpg"
+                          : ["/product-glass.jpg", "/product-mirror.jpg", "/product-window.jpg"][i] ||
+                            "/product-glass.jpg"
+                    return (
+                      <div key={p.name} className="overflow-hidden rounded-xl border border-white/10 bg-[#0a2233]/55">
+                        <img
+                          src={photo}
+                          alt=""
+                          className="aspect-square w-full bg-[#07141f] object-cover"
+                        />
+                        <div className="p-1.5">
+                          <p className="truncate text-[10px] font-bold text-white/80">{p.name}</p>
+                          <p className="mt-0.5 text-[10px] font-bold text-emerald-300">
+                            ↑ {faNum(Math.round((p.meterage / total) * 100))}٪
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="relative min-h-[150px] overflow-hidden rounded-2xl border border-white/10">
+                <img
+                  src="/brand-building.jpg"
+                  alt=""
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#03101a]/85 via-[#03101a]/40 to-[#03101a]/75" />
+                <div className="relative flex h-full flex-wrap items-start justify-between gap-3 px-4 pt-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <BrandMark className="h-12 w-12 shrink-0 drop-shadow-[0_6px_18px_rgba(42,182,200,0.55)]" />
+                    <div className="min-w-0">
+                      <p className="text-base font-black tracking-[0.16em] text-white" dir="ltr">
+                        AKHAVAN
+                      </p>
+                      <p className="text-[9px] font-bold tracking-[0.22em] text-white/75" dir="ltr">
+                        GLASS &amp; MIRROR
+                      </p>
+                      <p className="mt-1.5 text-sm font-bold text-white">ساخت آیندهٔ شفاف‌تر</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex flex-col items-center justify-center rounded-2xl border border-cyan-300/40 bg-gradient-to-b from-cyan-400/25 to-[#0a2233]/80 px-4 py-2.5 text-center backdrop-blur-2xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.7)]">
+                      <span className="text-[11px] font-bold text-cyan-200/80">تهران</span>
+                      <span className="bg-gradient-to-b from-white to-cyan-200 bg-clip-text text-2xl font-black tabular-nums text-transparent" dir="ltr">
+                        {hhmm}
+                      </span>
+                      <span className="-mt-0.5 text-xs font-bold tabular-nums text-cyan-300">{ss}</span>
+                    </div>
+                    <Link
+                      href="/reports"
+                      aria-label="گزارش‌ها"
+                      className="grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-white/10 text-white/80 transition hover:bg-white/20"
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m14 6-6 6 6 6" />
+                      </svg>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<div className="absolute inset-x-0 bottom-2 flex flex-wrap items-center justify-center gap-5 px-3 text-sm font-bold text-white/70 sm:gap-8 sm:text-base" dir="ltr">
             <a
               href="https://www.akhavanglass.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 hover:text-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded px-1 transition"
+              className="flex items-center gap-1.5 rounded px-1 transition hover:text-sky-200/85 focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
+              <svg className="h-5 w-5 shrink-0 text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path strokeLinecap="round" d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+              </svg>
               <span>www.akhavanglass.com</span>
             </a>
             <a
               href="tel:02191005103"
-              className="flex items-center gap-2 hover:text-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded px-1 transition"
+              className="flex items-center gap-1.5 rounded px-1 transition hover:text-sky-200/85 focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
-              <span>02191005103</span>
+              <svg className="h-5 w-5 shrink-0 text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 5.5C3 4.7 3.7 4 4.5 4h2.2c.7 0 1.3.5 1.4 1.2l.6 3c.1.6-.2 1.2-.7 1.5l-1.5.9a12 12 0 0 0 5.4 5.4l.9-1.5c.3-.5.9-.8 1.5-.7l3 .6c.7.1 1.2.7 1.2 1.4v2.2c0 .8-.7 1.5-1.5 1.5C10.7 20 4 13.3 3 5.5Z" />
+              </svg>
+              <span dir="ltr">021-91005103</span>
             </a>
             <a
               href="tel:09129582600"
-              className="flex items-center gap-2 hover:text-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 rounded px-1 transition"
+              className="flex items-center gap-1.5 rounded px-1 transition hover:text-sky-200/85 focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
-              <span>09129582600</span>
+              <svg className="h-5 w-5 shrink-0 text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+                <path strokeLinecap="round" d="M10.5 18.5h3" />
+              </svg>
+              <span dir="ltr">0912-9582600</span>
             </a>
           </div>
+        </div>
         </div>
       </div>
     </div>

@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
       displayName: user.displayName,
       role: user.role,
       stationName: user.stationName,
+      avatarUrl: user.avatarUrl,
     })
 
     const res = NextResponse.json({
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
         displayName: user.displayName,
         role: user.role,
         stationName: user.stationName,
+        avatarUrl: user.avatarUrl,
       },
     })
 

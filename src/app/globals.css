@@ -40,18 +40,24 @@ body {
   font-family: Vazirmatn, Tahoma, Arial, sans-serif;
 }
 
-/* پس‌زمینهٔ سراسری: اگر عکس لود نشد، صفحه سیاه نشود
+/* پس‌زمینهٔ سراسری: همان عکس قبلی + لایهٔ سفید برفی
    (در حالت تیرهٔ سیستم‌عامل، --background برابر #0a0a0a بود و همه‌جا سیاه می‌شد) */
 html,
 html body {
-  background-color: #d8efe9;
-  color: #171717;
+  background-color: #06121d;
+  color: #eaf4ff;
 }
 html body {
   background-image:
+    linear-gradient(
+      180deg,
+      rgba(5, 13, 21, 0.9) 0%,
+      rgba(7, 18, 32, 0.82) 45%,
+      rgba(3, 7, 12, 0.94) 100%
+    ),
     url("/background.png"),
-    url("https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png");
-  background-size: cover;
+    url("/background-snow.jpg");
+  background-size: cover, cover, cover;
   background-position: center center;
   background-repeat: no-repeat;
   background-attachment: fixed;
@@ -119,4 +125,262 @@ html {
 }
 @utility app-max-h-inset {
   max-height: calc(100vh - var(--app-tabs-h, 2.5rem) - 1rem);
+}
+
+/* ═══════════════ تم شیشه‌ای روشن (برفی) ═══════════════
+   همهٔ صفحه‌ها از همین‌جا استایل می‌گیرند تا فایل‌ها دست‌نخورده بمانند. */
+
+/* لایهٔ برف و سفیدی روی همهٔ صفحه‌ها (زیر مدال‌ها و منوهای باز) */
+.snow-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+}
+
+.snow-overlay::before,
+.snow-overlay::after {
+  content: "";
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  top: -240px;
+  height: calc(100% + 480px);
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+.snow-overlay::before {
+  background-image:
+    radial-gradient(2px 2px at 24px 40px, rgba(255, 255, 255, 0.95), transparent 60%),
+    radial-gradient(2.5px 2.5px at 96px 140px, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(1.8px 1.8px at 180px 90px, rgba(255, 255, 255, 0.9), transparent 60%),
+    radial-gradient(3px 3px at 230px 200px, rgba(255, 255, 255, 0.7), transparent 60%);
+  background-size: 260px 240px;
+  animation: snow-fall 26s linear infinite;
+  opacity: 0.75;
+}
+
+.snow-overlay::after {
+  background-image:
+    radial-gradient(3.5px 3.5px at 60px 70px, rgba(255, 255, 255, 0.75), transparent 65%),
+    radial-gradient(2.5px 2.5px at 200px 160px, rgba(255, 255, 255, 0.65), transparent 65%),
+    radial-gradient(4px 4px at 130px 210px, rgba(255, 255, 255, 0.6), transparent 65%);
+  background-size: 380px 240px;
+  animation: snow-fall 42s linear infinite;
+  animation-delay: -12s;
+  opacity: 0.5;
+}
+
+@keyframes snow-fall {
+  from {
+    transform: translate3d(0, -240px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-overlay::before,
+  .snow-overlay::after {
+    animation: none;
+  }
+}
+
+/* ───── تم شیشهٔ تیره روی همهٔ صفحه‌ها ───── */
+
+/* کارت‌های سفید → شیشهٔ تیره */
+body [class~="bg-white"] {
+  background-color: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+
+body [class~="bg-white/95"],
+body [class~="bg-white/90"],
+body [class~="bg-white/85"],
+body [class~="bg-white/80"],
+body [class~="bg-white/70"],
+body [class~="bg-white/60"] {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+
+body [class~="bg-white/50"],
+body [class~="bg-white/40"],
+body [class~="bg-white/30"],
+body [class~="bg-white/25"] {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+body [class~="bg-white/20"],
+body [class~="bg-white/15"],
+body [class~="bg-white/10"] {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+/* نشان‌های رنگی → شیشهٔ رنگی روی زمینهٔ تیره */
+body [class~="bg-teal-50"],
+body [class~="bg-teal-500/10"],
+body [class~="bg-teal-500/15"],
+body [class~="bg-teal-500/20"],
+body [class~="bg-teal-500/25"] {
+  background-color: rgba(45, 212, 191, 0.14) !important;
+}
+body [class~="bg-teal-100"] {
+  background-color: rgba(45, 212, 191, 0.2) !important;
+}
+body [class~="bg-amber-50"],
+body [class~="bg-amber-100"] {
+  background-color: rgba(251, 191, 36, 0.16) !important;
+}
+body [class~="bg-yellow-100"],
+body [class~="bg-orange-100"] {
+  background-color: rgba(250, 204, 21, 0.16) !important;
+}
+body [class~="bg-green-100"],
+body [class~="bg-emerald-100"] {
+  background-color: rgba(52, 211, 153, 0.16) !important;
+}
+body [class~="bg-red-50"],
+body [class~="bg-red-100"],
+body [class~="bg-rose-100"] {
+  background-color: rgba(248, 113, 113, 0.16) !important;
+}
+body [class~="bg-blue-100"],
+body [class~="bg-indigo-100"] {
+  background-color: rgba(96, 165, 250, 0.16) !important;
+}
+body [class~="bg-gray-50"],
+body [class~="bg-gray-100"],
+body [class~="bg-slate-50"],
+body [class~="bg-slate-100"],
+body [class~="bg-black/5"] {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* نوشته‌های تیره → روشن */
+body [class~="text-blue-950"] {
+  color: #ffffff !important;
+}
+body [class~="text-blue-900"],
+body [class~="text-slate-900"] {
+  color: rgba(233, 244, 255, 0.95) !important;
+}
+body [class~="text-blue-800"],
+body [class~="text-blue-700"],
+body [class~="text-blue-600"],
+body [class~="text-indigo-900"],
+body [class~="text-indigo-800"] {
+  color: rgba(186, 230, 253, 0.92) !important;
+}
+body [class~="text-teal-900"],
+body [class~="text-teal-800"],
+body [class~="text-teal-700"],
+body [class~="text-teal-600"] {
+  color: rgba(165, 243, 252, 0.92) !important;
+}
+body [class~="text-gray-800"],
+body [class~="text-gray-700"],
+body [class~="text-slate-700"],
+body [class~="text-slate-600"] {
+  color: rgba(233, 244, 255, 0.85) !important;
+}
+body [class~="text-gray-600"],
+body [class~="text-gray-500"],
+body [class~="text-gray-400"],
+body [class~="text-slate-500"],
+body [class~="text-slate-400"] {
+  color: rgba(233, 244, 255, 0.55) !important;
+}
+body [class~="text-black"] {
+  color: #ffffff !important;
+}
+body [class~="text-red-700"],
+body [class~="text-red-800"],
+body [class~="text-red-600"],
+body [class~="text-red-900"] {
+  color: #fca5a5 !important;
+}
+body [class~="text-amber-900"],
+body [class~="text-amber-800"],
+body [class~="text-amber-700"],
+body [class~="text-yellow-800"] {
+  color: #fcd34d !important;
+}
+body [class~="text-green-900"],
+body [class~="text-green-800"],
+body [class~="text-green-700"] {
+  color: #86efac !important;
+}
+body [class~="text-emerald-800"],
+body [class~="text-emerald-700"] {
+  color: #6ee7b7 !important;
+}
+body [class~="text-orange-800"],
+body [class~="text-orange-700"] {
+  color: #fdba74 !important;
+}
+body [class~="text-rose-700"] {
+  color: #fda4af !important;
+}
+body [class~="text-sky-700"],
+body [class~="text-sky-600"] {
+  color: #7dd3fc !important;
+}
+
+/* خطوط روشن → خطوط شیشه‌ای */
+body [class*="border-teal-"],
+body [class*="border-gray-3"],
+body [class*="border-gray-4"],
+body [class*="border-slate-3"],
+body [class~="border-black"],
+body [class~="border-blue-900"] {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* فیلدها */
+body input,
+body select,
+body textarea {
+  color: #eaf4ff;
+}
+body input::placeholder,
+body textarea::placeholder {
+  color: rgba(234, 244, 255, 0.4);
+}
+body select option {
+  background-color: #0d1b28;
+  color: #eaf4ff;
+}
+
+/* تقویم بازشو روشن می‌ماند */
+.rmdp-wrapper,
+.rmdp-calendar,
+.rmdp-container .rmdp-input,
+.rmdp-wrapper input {
+  color: #111827 !important;
+  background-color: #ffffff;
+}
+
+/* پردهٔ مدال‌ها تیره */
+body [class~="pointer-events-none"][class~="fixed"][class*="bg-black/"] {
+  background-color: rgba(3, 7, 12, 0.55) !important;
+}
+
+/* نوار تب‌های بالا */
+body [role="tablist"] {
+  background-color: rgba(9, 20, 32, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
 }

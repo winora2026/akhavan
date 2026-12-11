@@ -87,7 +87,7 @@ const TABS: { key: TabKey; label: string; desc: string }[] = [
 ]
 
 const BG =
-  "url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')"
+  "linear-gradient(180deg, rgba(5,13,21,0.9) 0%, rgba(7,18,32,0.82) 45%, rgba(3,7,12,0.94) 100%), url('/background.png')"
 
 function formatRial(n: number) {
   return Math.round(n || 0).toLocaleString("fa-IR")

@@ -366,7 +366,7 @@ export default function ProductionOrderDetailPage() {
       className="min-h-screen p-4 bg-cover bg-center bg-fixed"
       style={{
         backgroundImage:
-          "url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')",
+          "linear-gradient(180deg, rgba(5,13,21,0.9) 0%, rgba(7,18,32,0.82) 45%, rgba(3,7,12,0.94) 100%), url('/background.png')",
         fontFamily: "Vazirmatn, Tahoma, Arial, sans-serif",
       }}
       dir="rtl"

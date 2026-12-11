@@ -29,17 +29,12 @@ export default function RootLayout({
           margin: 0,
           padding: 0,
           minHeight: "100vh",
-          backgroundImage:
-            "url('/background.png'), url('https://i.postimg.cc/k4QL4Dsd/1F9CD217-645E-43FC-8039-84DC1134B6DA.png')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
-          backgroundAttachment: "fixed",
-          backgroundColor: "#d8efe9",
         }}
       >
         <AppTabs />
         {children}
+        {/* لایهٔ برف و سفیدی روی همهٔ صفحه‌ها */}
+        <div className="snow-overlay print:hidden" aria-hidden="true" />
         <ChatWidget />
         <IncomingCallPopup />
       </body>

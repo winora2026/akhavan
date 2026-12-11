@@ -13,6 +13,7 @@ export type SessionUser = {
   displayName: string
   role: string
   stationName?: string | null
+  avatarUrl?: string | null
 }
 
 export async function hashPassword(password: string) {
@@ -30,6 +31,7 @@ export async function createSessionToken(user: SessionUser) {
     displayName: user.displayName,
     role: user.role,
     stationName: user.stationName ?? null,
+    avatarUrl: user.avatarUrl ?? null,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -48,6 +50,7 @@ export async function verifySessionToken(
       displayName: String(payload.displayName),
       role: String(payload.role),
       stationName: payload.stationName ? String(payload.stationName) : null,
+      avatarUrl: payload.avatarUrl ? String(payload.avatarUrl) : null,
     }
   } catch {
     return null
