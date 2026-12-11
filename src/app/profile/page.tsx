@@ -82,8 +82,8 @@ export default function ProfilePage() {
       setMessage({ ok: false, text: "فقط فایل عکس مجاز است" })
       return
     }
-    if (file.size > 4 * 1024 * 1024) {
-      setMessage({ ok: false, text: "حجم عکس باید کمتر از ۴ مگابایت باشد" })
+    if (file.size > 10 * 1024 * 1024) {
+      setMessage({ ok: false, text: "حجم عکس باید کمتر از ۱۰ مگابایت باشد" })
       return
     }
     setBusy(true)

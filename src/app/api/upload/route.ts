@@ -17,6 +17,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "فایلی ارسال نشده" }, { status: 400 })
     }
 
+    const MAX_BYTES = 20 * 1024 * 1024
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: "حجم فایل بیش از ۲۰ مگابایت است" },
+        { status: 413 }
+      )
+    }
+
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
