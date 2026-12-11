@@ -77,6 +77,51 @@ export default function ProfilePage() {
     }
   }
 
+  const compressImage = (file: File): Promise<File> =>
+    new Promise((resolve) => {
+      const img = new Image()
+      const url = URL.createObjectURL(file)
+      img.onload = () => {
+        URL.revokeObjectURL(url)
+        const MAX = 1280
+        let { width, height } = img
+        if (width > MAX || height > MAX) {
+          const scale = MAX / Math.max(width, height)
+          width = Math.round(width * scale)
+          height = Math.round(height * scale)
+        }
+        const canvas = document.createElement("canvas")
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext("2d")
+        if (!ctx) {
+          resolve(file)
+          return
+        }
+        ctx.drawImage(img, 0, 0, width, height)
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              resolve(file)
+              return
+            }
+            resolve(
+              new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), {
+                type: "image/jpeg",
+              })
+            )
+          },
+          "image/jpeg",
+          0.82
+        )
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(url)
+        resolve(file)
+      }
+      img.src = url
+    })
+
   const uploadPhoto = async (file: File) => {
     if (!file.type.startsWith("image/")) {
       setMessage({ ok: false, text: "فقط فایل عکس مجاز است" })
@@ -89,8 +134,9 @@ export default function ProfilePage() {
     setBusy(true)
     setMessage(null)
     try {
+      const compressed = await compressImage(file)
       const form = new FormData()
-      form.append("file", file)
+      form.append("file", compressed)
       const up = await fetch("/api/upload", { method: "POST", body: form })
       const upData = await up.json().catch(() => ({}))
       if (!up.ok || !upData.url) {
