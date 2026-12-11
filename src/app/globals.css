@@ -45,8 +45,11 @@ body {
 html,
 html body {
   background-color: #06121d;
-  color: #eaf4ff;
+  color: #f7fbff;
+  font-weight: 500;
 }
+
+
 /* پس‌زمینهٔ همهٔ صفحه‌ها = همان پس‌زمینهٔ داشبورد (ساختمان شیشه‌ای در برف + لایهٔ تیرهٔ همان) */
 html body {
   background-color: #04121b;
@@ -198,11 +201,11 @@ html {
 
 /* ───── تم شیشهٔ تیره روی همهٔ صفحه‌ها ───── */
 
-/* کارت‌های سفید → شیشهٔ تیره */
+/* کارت‌های سفید → شیشهٔ سرمه‌ای تیره (برای خوانایی متن سفید روی آن‌ها) */
 body [class~="bg-white"] {
-  background-color: rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(16px) saturate(1.1);
-  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  background-color: rgba(6, 24, 36, 0.72);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
 
 body [class~="bg-white/95"],
@@ -211,16 +214,16 @@ body [class~="bg-white/85"],
 body [class~="bg-white/80"],
 body [class~="bg-white/70"],
 body [class~="bg-white/60"] {
-  background-color: rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(16px) saturate(1.1);
-  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  background-color: rgba(6, 24, 36, 0.8) !important;
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
 
 body [class~="bg-white/50"],
 body [class~="bg-white/40"],
 body [class~="bg-white/30"],
 body [class~="bg-white/25"] {
-  background-color: rgba(255, 255, 255, 0.05) !important;
+  background-color: rgba(6, 24, 36, 0.6) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
@@ -228,7 +231,7 @@ body [class~="bg-white/25"] {
 body [class~="bg-white/20"],
 body [class~="bg-white/15"],
 body [class~="bg-white/10"] {
-  background-color: rgba(255, 255, 255, 0.04) !important;
+  background-color: rgba(6, 24, 36, 0.45) !important;
 }
 
 /* نشان‌های رنگی → شیشهٔ رنگی روی زمینهٔ تیره */
@@ -401,38 +404,54 @@ html body table {
   box-shadow: 0 18px 45px -24px rgba(0, 0, 0, 0.85);
 }
 
+/* سرستون روشن نعنایی مثل نمونه: پس‌زمینهٔ روشن، نوشتهٔ تیرهٔ پررنگ */
 html body table thead tr,
-html body table thead th {
-  background-color: #0d2c40 !important;
-  color: #e9fffb !important;
-  border-color: rgba(45, 212, 191, 0.26) !important;
+html body table thead th,
+html body table thead th[class],
+html body table thead tr[class] {
+  background-color: #d3efe8 !important;
+  background-image: linear-gradient(180deg, #e2f7f2 0%, #c6e9e0 100%) !important;
+  color: #063b45 !important;
+  border-color: #a7d8cd !important;
 }
 
 html body table thead th {
   font-weight: 800 !important;
-  border-bottom: 2px solid rgba(45, 212, 191, 0.5) !important;
-  letter-spacing: 0.01em;
+  font-size: 14px !important;
+  border-bottom: 2px solid #7fc9bb !important;
+  letter-spacing: 0;
 }
 
+html body table thead th * {
+  color: #063b45 !important;
+  font-weight: 800 !important;
+}
+
+html body table tbody tr,
 html body table tbody tr[class] {
   background-color: #ffffff !important;
-  border-color: rgba(15, 23, 42, 0.08) !important;
+  border-color: #dbe6ea !important;
+  color: #0b1220 !important;
+  font-weight: 600 !important;
   transition: background-color 0.15s ease;
 }
 
 html body table tbody tr[class]:nth-child(even) {
-  background-color: #f4fafb !important;
+  background-color: #f8fdfc !important;
 }
 
 html body table tbody tr[class]:hover {
-  background-color: #e6fffa !important;
+  background-color: #eafaf6 !important;
 }
 
 html body table tbody td,
-html body table tbody th {
+html body table tbody th,
+html body table tbody td[class],
+html body table tbody th[class] {
   background-color: transparent !important;
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.08) !important;
+  color: #0b1220 !important;
+  font-weight: 600 !important;
+  border-color: #dbe6ea !important;
 }
 
 /* نوشته‌های روشن روی ردیف سفید دوباره تیره می‌شوند */
@@ -538,21 +557,30 @@ body table ::-webkit-scrollbar-thumb {
 
 /* ───────── یکسان‌سازی فونت و فاصله‌های جدول با نمونه ───────── */
 html body table[class] {
-  font-size: 13.5px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
   font-family: Vazirmatn, Tahoma, Arial, sans-serif !important;
 }
 
 html body table thead th {
-  font-size: 13px !important;
+  font-size: 14.5px !important;
   padding: 12px !important;
   white-space: nowrap;
 }
 
 html body table tbody td,
 html body table tbody th {
-  font-size: 13px !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
   padding: 11px 12px !important;
   vertical-align: middle;
+  white-space: normal;
+}
+
+/* اعداد داخل جدول درشت و بلد */
+html body table tbody td,
+html body table tbody th {
+  font-variant-numeric: tabular-nums;
 }
 
 /* نشان‌های وضعیت: قرص کامل مثل نمونه */
@@ -560,9 +588,16 @@ html body table tbody span[class*="bg-"] {
   display: inline-block;
   border-radius: 999px !important;
   padding: 3px 10px !important;
-  font-size: 11.5px !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
   line-height: 1.6 !important;
+}
+
+/* ردیف‌های جدول همیشه سفید می‌مانند (قاعدهٔ شیشهٔ تیره به آن‌ها نرسد) */
+html body table tbody [class~="bg-white"] {
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* ───────── پس‌زمینهٔ یکسان همهٔ صفحه‌ها با داشبورد ─────────

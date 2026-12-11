@@ -79,36 +79,40 @@ function LiveClock({ large = false }: { large?: boolean }) {
 
   return (
     <div
-      className={`w-full rounded-[22px] border border-cyan-200/25 bg-[#08202f]/40 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_18px_45px_-24px_rgba(0,0,0,0.9)] backdrop-blur-md ${
-        large ? "max-w-[300px] px-4 py-3" : "px-4 py-2"
+      className={`inline-flex flex-col items-stretch rounded-[18px] border border-white/25 bg-[#03141f]/15 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_30px_-22px_rgba(0,0,0,0.9)] ${
+        large ? "px-3 py-2.5" : "px-2.5 py-2"
       }`}
     >
-      <div className="flex items-end justify-end gap-1.5" dir="ltr">
+      <div className="flex items-end justify-end gap-1.5 self-end" dir="ltr">
         <span
-          className={`bg-gradient-to-b from-white to-cyan-200 bg-clip-text font-black leading-none tracking-tight tabular-nums text-transparent ${
-            large ? "text-[42px] sm:text-[50px]" : "text-[26px] sm:text-[32px]"
+          className={`font-black leading-none tracking-tight tabular-nums text-white ${
+            large ? "text-[34px] sm:text-[38px]" : "text-[22px] sm:text-[26px]"
           }`}
+          style={{ textShadow: "0 2px 10px rgba(0,0,0,0.55)" }}
         >
           {hhmm}
         </span>
         <span
-          className={`mb-0.5 font-bold tabular-nums text-cyan-300 ${
-            large ? "text-base sm:text-lg" : "text-sm"
+          className={`mb-1 font-bold tabular-nums text-cyan-200 ${
+            large ? "text-[13px]" : "text-xs"
           }`}
+          style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}
         >
           {ss}
         </span>
       </div>
 
-      <div className="my-2 h-px w-full bg-gradient-to-l from-transparent via-cyan-200/40 to-transparent" />
+      <div className="my-1.5 h-px w-full bg-white/25" />
 
-      <div className="flex items-center justify-end gap-2 text-[13px] font-bold text-white">
-        <span className="truncate">{date}</span>
+      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap text-[13px] font-bold text-white">
+        <span className="truncate" style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}>
+          {date}
+        </span>
         <svg
-          className="h-4 w-4 shrink-0 text-cyan-300"
+          className="h-[15px] w-[15px] shrink-0 text-cyan-200"
           fill="none"
           stroke="currentColor"
-          strokeWidth={1.8}
+          strokeWidth={1.9}
           viewBox="0 0 24 24"
           aria-hidden="true"
         >
@@ -117,28 +121,28 @@ function LiveClock({ large = false }: { large?: boolean }) {
         </svg>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-[13px] font-bold text-white/90">
+      <div className="mt-1 flex items-center justify-end gap-2 whitespace-nowrap text-[13px] font-bold text-white">
         <span className="flex items-center gap-1">
+          <span style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}>تهران</span>
           <svg
-            className="h-4 w-4 shrink-0 text-cyan-300"
+            className="h-[15px] w-[15px] shrink-0 text-cyan-200"
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.8}
+            strokeWidth={1.9}
             viewBox="0 0 24 24"
             aria-hidden="true"
           >
             <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" />
             <circle cx="12" cy="10" r="2.5" />
           </svg>
-          <span>تهران</span>
         </span>
         <span className="h-3.5 w-px bg-white/30" />
         <span className="flex items-center gap-1">
           <svg
-            className="h-4 w-4 shrink-0 text-amber-300"
+            className="h-[15px] w-[15px] shrink-0 text-amber-300"
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.8}
+            strokeWidth={1.9}
             strokeLinecap="round"
             viewBox="0 0 24 24"
             aria-hidden="true"
@@ -146,7 +150,7 @@ function LiveClock({ large = false }: { large?: boolean }) {
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
           </svg>
-          <span className="tabular-nums" dir="ltr">
+          <span className="tabular-nums" dir="ltr" style={{ textShadow: "0 2px 8px rgba(0,0,0,0.55)" }}>
             {tempText}
           </span>
         </span>
