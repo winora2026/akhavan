@@ -259,6 +259,7 @@ model User {
   role                  String
   stationName           String?
   avatarUrl             String?
+  tasksSeeded           Boolean       @default(false)
   isActive              Boolean       @default(true)
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
@@ -271,6 +272,20 @@ model User {
   chatMessages        ChatMessage[]       @relation("ChatSender")
   extension             String?       @unique // داخلی تلفنی (Issabel)
   pbxCalls              PbxCall[]     @relation("PbxCallAgent")    
+}
+
+// ====================== وظایف داشبورد ======================
+model DashTask {
+  id           String   @id @default(cuid())
+  userId       String
+  title        String
+  dueDay       String // تاریخ میلادی به شکل YYYY-MM-DD (تهران)
+  reminderTime String? // ساعت یادآوری HH:mm
+  done         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, dueDay])
 }
 
 // ====================== برگه خروج / بارگیری ======================

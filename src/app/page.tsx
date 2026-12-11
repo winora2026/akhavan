@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from "react"
 import { computeOrderTotals } from "@/lib/orderTotals"
 import Link from "next/link"
+import TasksCard from "@/components/TasksCard"
 
 const FISCAL_KEY = "akhavan_fiscal_year"
 
@@ -1741,9 +1742,9 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* نمودار فروش + وضعیت سفارشات */}
-              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_268px]">
-                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+              {/* وضعیت سفارشات + نمودار فروش */}
+              <div className="grid gap-3 md:grid-cols-[268px_minmax(0,1fr)]">
+                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl md:order-2">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <p className="text-base font-black text-white">گزارش فروش</p>
@@ -1848,7 +1849,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+                <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl md:order-1">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <p className="text-base font-black text-white">وضعیت سفارشات</p>
                     <span className="grid h-5 w-5 place-items-center rounded-full border border-white/15 text-[9px] font-bold text-white/50">
@@ -1901,38 +1902,7 @@ export default function HomePage() {
 
             {/* ردیف پایین: وظایف پیش رو + پرفروش‌ترین محصولات + بنر برند */}
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-base font-black text-white">
-                    <svg className="h-[18px] w-[18px] text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m8 12.5 2.5 2.5L16 9.5" />
-                    </svg>
-                    وظایف پیش رو
-                  </p>
-                  <Link href="/production/station-queue" className="text-[11px] font-bold text-sky-200/80 hover:text-sky-100">
-                    مشاهده همه ←
-                  </Link>
-                </div>
-                <div className="space-y-2">
-                  {stats.pending.length === 0 && <p className="text-[11px] text-white/45">کاری در انتظار نیست.</p>}
-                  {stats.pending.map((p: any) => (
-                    <Link
-                      key={p.id}
-                      href="/production/station-queue"
-                      className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0a2233]/55 px-2.5 py-2 text-[11px] font-bold text-white/80 transition hover:bg-white/10"
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/30" />
-                        <span className="truncate">تولید {toFaDigits(String(p.productionNumber || ""))}</span>
-                      </span>
-                      <span className="shrink-0 rounded-full border border-amber-300/25 bg-amber-300/15 px-2 py-0.5 text-[9px] text-amber-200">
-                        در انتظار
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
+              <TasksCard />
 
               <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
                 <div className="mb-3 flex items-center justify-between gap-2">
@@ -1982,7 +1952,7 @@ export default function HomePage() {
 
               <div className="relative min-h-[150px] overflow-hidden rounded-2xl border border-white/10">
                 <img
-                  src="/brand-building.jpg"
+                  src="/brand-building-winter.jpg"
                   alt=""
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 />
