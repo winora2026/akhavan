@@ -171,6 +171,11 @@ export default function AttendancePage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || data.errors?.[0] || "خطا")
       setShowForm(false)
+      // نمایش همان روز در جدول تا رکورد ذخیره‌شده دیده شود
+      if (form.date) {
+        setFrom(form.date)
+        setTo(form.date)
+      }
       load()
     } catch (err: any) {
       alert(err.message)
