@@ -199,6 +199,7 @@ html {
   }
 }
 
+@media screen {
 /* ───── تم شیشهٔ تیره روی همهٔ صفحه‌ها ───── */
 
 /* کارت‌های سفید → شیشهٔ سرمه‌ای تیره (برای خوانایی متن سفید روی آن‌ها) */
@@ -684,6 +685,16 @@ html body div[style*="background.png"] {
   background-size: cover !important;
   background-position: center 50% !important;
   background-repeat: no-repeat !important;
+}
+}
+
+/* keep original trailing print block below */
+@media print {
+  .snow-overlay { display: none !important; }
+  html body div[style*="background.png"] {
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
 }
 
 @media print {
