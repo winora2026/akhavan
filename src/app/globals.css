@@ -203,9 +203,9 @@ html {
 
 /* کارت‌های سفید → شیشهٔ سرمه‌ای تیره (برای خوانایی متن سفید روی آن‌ها) */
 body [class~="bg-white"] {
-  background-color: rgba(6, 24, 36, 0.72);
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  background-color: rgba(8, 29, 43, 0.97);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 body [class~="bg-white/95"],
@@ -409,16 +409,16 @@ html body table thead tr,
 html body table thead th,
 html body table thead th[class],
 html body table thead tr[class] {
-  background-color: #0b2c40 !important;
-  background-image: linear-gradient(180deg, #16455f 0%, #0b2c40 100%) !important;
+  background-color: #17475f !important;
+  background-image: linear-gradient(180deg, #2a6d8c 0%, #17475f 100%) !important;
   color: #ffffff !important;
-  border-color: #2b6785 !important;
+  border-color: #4a9cbd !important;
 }
 
 html body table thead th {
   font-weight: 800 !important;
-  font-size: 15px !important;
-  border-bottom: 2px solid #2f7b9b !important;
+  font-size: 16.5px !important;
+  border-bottom: 2px solid #56a9c7 !important;
   letter-spacing: 0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
@@ -558,20 +558,20 @@ body table ::-webkit-scrollbar-thumb {
 
 /* ───────── یکسان‌سازی فونت و فاصله‌های جدول با نمونه ───────── */
 html body table[class] {
-  font-size: 15px !important;
+  font-size: 17px !important;
   font-weight: 600 !important;
   font-family: Vazirmatn, Tahoma, Arial, sans-serif !important;
 }
 
 html body table thead th {
-  font-size: 15.5px !important;
+  font-size: 16.5px !important;
   padding: 12px !important;
   white-space: nowrap;
 }
 
 html body table tbody td,
 html body table tbody th {
-  font-size: 15px !important;
+  font-size: 17px !important;
   line-height: 1.7 !important;
   padding: 11px 12px !important;
   vertical-align: middle;
@@ -612,9 +612,26 @@ html body {
   color: #ffffff;
 }
 
-/* کارت‌های سبز صفحه‌ها (مثل ثبت سفارش) سرمه‌ای می‌شوند، نه سبز */
-body [class~="bg-teal-500/10"] {
-  background-color: rgba(7, 26, 39, 0.7) !important;
+/* کارت‌های سبز صفحه‌ها (مثل ثبت سفارش) سرمه‌ای و مات می‌شوند، نه سبز و نه شیشه‌ای */
+body [class~="bg-teal-500/10"],
+body [class~="bg-teal-500/15"] {
+  background-color: #0a2233 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* قرص‌های خلاصهٔ بالای جدول‌ها (تعداد، جمع مبلغ) تیره و خوانا می‌شوند */
+body [class*="bg-teal-50/"],
+body [class*="bg-amber-50/"],
+body [class*="bg-green-50/"],
+body [class*="bg-emerald-50/"],
+body [class*="bg-sky-50/"],
+body [class*="bg-blue-50/"] {
+  background-color: rgba(13, 45, 64, 0.95) !important;
+  border-color: rgba(122, 211, 232, 0.35) !important;
+  color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* متن‌های کم‌رنگ سفید، روشن‌تر و بلدتر */

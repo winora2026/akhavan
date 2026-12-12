@@ -961,11 +961,11 @@ export default function HomePage() {
   ) =>
     open ? (
       <div
-        className="z-50 w-full min-w-[240px] mt-1 static lg:absolute lg:top-0 lg:right-full lg:mr-2 lg:mt-0 lg:w-auto"
+        className="z-50 w-full min-w-[240px] mt-1 static lg:fixed lg:top-1/2 lg:-translate-y-1/2 lg:right-[404px] lg:mt-0 lg:w-auto"
         role="menu"
         onMouseLeave={onClose}
       >
-        <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 max-h-[min(70vh,520px)] overflow-y-auto">
+        <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 max-h-[min(70vh,520px)] lg:max-h-[82vh] overflow-y-auto">
           <div className="flex flex-col gap-1">
             {items.map((sub) => (
               <Link
@@ -1173,7 +1173,7 @@ export default function HomePage() {
             <div className="min-w-0 flex-1">
               {currentUser ? (
                 <>
-                  <p className="break-words text-lg font-black leading-tight text-white sm:text-xl lg:text-2xl">
+                  <p className="break-words text-base font-black leading-tight text-white sm:text-lg lg:text-xl">
                     {currentUser.displayName}
                   </p>
                   <p className="text-xs font-bold text-sky-200/85">
@@ -2064,7 +2064,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-<div className="absolute inset-x-0 bottom-2 flex flex-wrap items-center justify-center gap-5 px-3 text-sm font-bold text-white/70 sm:gap-8 sm:text-base" dir="ltr">
+<div className="relative mt-3 flex flex-wrap items-center justify-center gap-5 px-3 pb-2 text-sm font-bold text-white/70 sm:gap-8 sm:text-base" dir="ltr">
             <a
               href="https://www.akhavanglass.com"
               target="_blank"

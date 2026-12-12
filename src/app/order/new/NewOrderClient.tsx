@@ -3947,8 +3947,8 @@ export default function NewOrderClient() {
                 )}
               </div>
 
-              {/* افزودن / ویرایش قلم — relative z-40 تا دراپ‌داون کالا روی جدول اقلام بیفتد */}
-              <div className="relative z-40 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-5 shadow-lg border border-teal-500/20">
+              {/* افزودن / ویرایش قلم — z-60 تا دراپ‌داون کالا روی نوار پایین و جدول اقلام بیفتد */}
+              <div className="relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20">
                 <div
                   onMouseDown={startCardWidthResize}
                   title="برای تغییر عرض و ارتفاع این کادر بکشید"
@@ -4000,7 +4000,7 @@ export default function NewOrderClient() {
                       autoComplete="off"
                     />
                     {showProductDropdown && filteredProducts.length > 0 && (
-                      <div className="absolute z-50 mt-1 right-0 w-max min-w-full sm:min-w-[30rem] max-w-[95vw] max-h-[28rem] overflow-y-auto rounded-xl border border-teal-200 bg-white shadow-2xl">
+                      <div className="absolute z-50 mt-1 right-0 w-max min-w-full sm:min-w-[30rem] max-w-[95vw] max-h-[min(26rem,45vh)] overflow-y-auto rounded-xl border border-teal-200 bg-white shadow-2xl">
                         {filteredProducts.map((p, idx) => (
                           <button
                             key={p.code || p.name}
@@ -4566,7 +4566,7 @@ export default function NewOrderClient() {
 
             {/* نوار پایین */}
             {items.length > 0 && (
-              <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-teal-500/30 shadow-lg">
+              <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 border-t border-teal-500/30 shadow-lg">
                 {/* عرض نوار پایین باید برابرِ قسمت قابل مشاهدهٔ جدول باشد،
                     وگرنه چون نوار تمام عرض صفحه را میگیرد اسکرولش تقریباً دیده نمیشود. */}
                 {items.length > 0 && tableScrollW > tableClientW + 4 && (
