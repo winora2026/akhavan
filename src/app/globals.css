@@ -720,14 +720,15 @@ html body div[style*="background.png"] {
 
 .invoice-light [class*="border-teal-"] { border-color: #99f6e4 !important; }
 .invoice-light [class~="border-teal-100"] { border-color: #ccfbf1 !important; }
-.invoice-light [class~="border-teal-600"] { border-color: #0d9488 !important; }
+.invoice-light [class~="border-teal-600"] { border-color: #d1d5db !important; }
 .invoice-light [class~="border-gray-200"] { border-color: #e5e7eb !important; }
 .invoice-light [class~="border-gray-300"] { border-color: #d1d5db !important; }
 
 /* جدول پیش‌فاکتور روشن مثل قبل */
 .invoice-light table { background-color: #ffffff !important; color: #0f172a !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+/* خطوط جدول یکدست: سرستون و بدنه یک رنگ قاب دارند */
 .invoice-light table thead tr,
-.invoice-light table thead th { background-color: #0f766e !important; background-image: none !important; color: #ffffff !important; border-color: #0d9488 !important; }
+.invoice-light table thead th { background-color: #0f766e !important; background-image: none !important; color: #ffffff !important; border-color: #d1d5db !important; }
 .invoice-light table tbody tr { background-color: #ffffff !important; color: #0f172a !important; }
 .invoice-light table tbody tr:nth-child(even) { background-color: #f9fafb !important; }
 .invoice-light table tbody td,
@@ -832,7 +833,7 @@ html body #invoice-print-area > table > tfoot > tr > td {
     font-size: 12px !important;
     padding: 6px !important;
     white-space: normal !important;
-    border-color: #0d9488 !important;
+    border-color: #d1d5db !important;
   }
   html body #invoice-print-area table tbody td,
   html body #invoice-print-wrapper table tbody td,

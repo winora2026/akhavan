@@ -3116,15 +3116,15 @@ export default function NewOrderClient() {
             <table className="w-full border-collapse text-sm mb-5">
               <thead>
                 <tr className="bg-teal-700 text-white">
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">ردیف</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">نام کالا</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">طول</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">عرض</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">تعداد</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">متراژ</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">قیمت واحد</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">قیمت کل</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">توضیحات</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">ردیف</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">نام کالا</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">طول</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">عرض</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">تعداد</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">متراژ</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">قیمت واحد</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">قیمت کل</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">توضیحات</th>
                 </tr>
               </thead>
               <tbody>
@@ -3241,16 +3241,16 @@ export default function NewOrderClient() {
                 )}
 
                 <tr className="bg-teal-700 text-white">
-                  <td colSpan={7} className="border border-teal-600 p-3 text-left font-bold text-base">
+                  <td colSpan={7} className="border border-gray-300 p-3 text-left font-bold text-base">
                     <div className="flex items-center justify-between gap-4">
                       <span className="shrink-0">مبلغ قابل پرداخت</span>
                       <span className="text-xs font-semibold">{numberToPersianWords(finalTotal)} ریال</span>
                     </div>
                   </td>
-                  <td className="border border-teal-600 p-3 text-left font-bold text-lg">
+                  <td className="border border-gray-300 p-3 text-left font-bold text-lg">
                     {finalTotal.toLocaleString("en-US")} ریال
                   </td>
-                  <td className="border border-teal-600 p-3"></td>
+                  <td className="border border-gray-300 p-3"></td>
                 </tr>
               </tbody>
             </table>
@@ -3259,14 +3259,14 @@ export default function NewOrderClient() {
             <table className="w-full border-collapse text-sm mb-5">
               <thead>
                 <tr className="bg-teal-700 text-white">
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">ردیف</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">نام کالا یا خدمات</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">تعداد</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">متراژ</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">واحد</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">قیمت</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">قیمت کل</th>
-                  <th className="border border-teal-600 p-2.5 text-center font-bold">شرح</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">ردیف</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">نام کالا یا خدمات</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">تعداد</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">متراژ</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">واحد</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">قیمت</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">قیمت کل</th>
+                  <th className="border border-gray-300 p-2.5 text-center font-bold">شرح</th>
                 </tr>
               </thead>
               <tbody>
@@ -3338,16 +3338,16 @@ export default function NewOrderClient() {
                 )}
 
                 <tr className="bg-teal-700 text-white">
-                  <td colSpan={6} className="border border-teal-600 p-3 text-left font-bold text-base">
+                  <td colSpan={6} className="border border-gray-300 p-3 text-left font-bold text-base">
                     <div className="flex items-center justify-between gap-4">
                       <span className="shrink-0">مبلغ قابل پرداخت</span>
                       <span className="text-xs font-semibold">{numberToPersianWords(finalTotal)} ریال</span>
                     </div>
                   </td>
-                  <td className="border border-teal-600 p-3 text-left font-bold text-lg">
+                  <td className="border border-gray-300 p-3 text-left font-bold text-lg">
                     {finalTotal.toLocaleString("en-US")} ریال
                   </td>
-                  <td className="border border-teal-600 p-3"></td>
+                  <td className="border border-gray-300 p-3"></td>
                 </tr>
               </tbody>
             </table>
@@ -3356,17 +3356,17 @@ export default function NewOrderClient() {
             <table className="w-full border-collapse text-xs mb-5">
               <thead>
                 <tr className="bg-teal-700 text-white">
-                  <th className="border border-teal-600 p-2 text-center font-bold">ردیف</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">نام کالا یا خدمات</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">کد نصب</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">طول</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">عرض</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">تعداد</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">متراژ</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">واحد</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">قیمت</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">قیمت کل</th>
-                  <th className="border border-teal-600 p-2 text-center font-bold">شرح</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">ردیف</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">نام کالا یا خدمات</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">کد نصب</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">طول</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">عرض</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">تعداد</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">متراژ</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">واحد</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">قیمت</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">قیمت کل</th>
+                  <th className="border border-gray-300 p-2 text-center font-bold">شرح</th>
                 </tr>
               </thead>
               <tbody>
@@ -3469,16 +3469,16 @@ export default function NewOrderClient() {
                 )}
 
                 <tr className="bg-teal-700 text-white">
-                  <td colSpan={9} className="border border-teal-600 p-3 text-left font-bold text-base">
+                  <td colSpan={9} className="border border-gray-300 p-3 text-left font-bold text-base">
                     <div className="flex items-center justify-between gap-4">
                       <span className="shrink-0">مبلغ قابل پرداخت</span>
                       <span className="text-xs font-semibold">{numberToPersianWords(finalTotal)} ریال</span>
                     </div>
                   </td>
-                  <td className="border border-teal-600 p-3 text-left font-bold text-base">
+                  <td className="border border-gray-300 p-3 text-left font-bold text-base">
                     {finalTotal.toLocaleString("en-US")} ریال
                   </td>
-                  <td className="border border-teal-600 p-3"></td>
+                  <td className="border border-gray-300 p-3"></td>
                 </tr>
               </tbody>
             </table>
