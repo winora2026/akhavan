@@ -3032,7 +3032,7 @@ export default function NewOrderClient() {
       <div
         id="invoice-print-area"
         ref={invoiceRef}
-        className="relative overflow-hidden print:overflow-visible min-h-[1120px] print:!min-h-0 bg-white"
+        className="invoice-light relative overflow-hidden print:overflow-visible min-h-[1120px] print:!min-h-0 bg-white"
         dir="rtl"
         style={{
           fontFamily: "Vazirmatn, Tahoma, Arial, sans-serif",
@@ -5569,7 +5569,7 @@ export default function NewOrderClient() {
             )}
             {showInvoice && (
               <div id="invoice-preview-modal" className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 p-4 print:hidden">
-                <div className="w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+                <div className="w-full max-w-5xl max-h-[94vh] overflow-y-auto rounded-2xl bg-white shadow-2xl invoice-light">
 
                   {/* هدر کنترل‌ها */}
                   <div className="sticky top-0 z-10 flex flex-col gap-3 bg-teal-700 text-white px-5 py-4 rounded-t-2xl">
@@ -5782,7 +5782,7 @@ export default function NewOrderClient() {
         روی صفحه دیده نمی‌شود (hidden) و فقط هنگام چاپ نمایش داده می‌شود (print:block).
       */}
       {showInvoice && (
-        <div id="invoice-print-wrapper" className="hidden print:block bg-white">
+        <div id="invoice-print-wrapper" className="invoice-light hidden print:block bg-white">
           {renderInvoiceContent()}
         </div>
       )}

@@ -688,9 +688,125 @@ html body div[style*="background.png"] {
   background-position: center 50% !important;
   background-repeat: no-repeat !important;
 }
+
+/* ═══════════════ پیش‌فاکتور: نمایش روشن مثل قبل (بدون تم تیره) ═══════════════ */
+/* فقط داخل کانتینرهای با کلاس invoice-light اعمال می‌شود */
+
+.invoice-light [class~="bg-white"] { background-color: #ffffff !important; }
+.invoice-light [class~="bg-gray-200"] { background-color: #e5e7eb !important; }
+.invoice-light [class~="bg-gray-100"] { background-color: #f3f4f6 !important; }
+.invoice-light [class~="bg-gray-50"] { background-color: #f9fafb !important; }
+.invoice-light [class~="bg-teal-50"] { background-color: #f0fdfa !important; }
+.invoice-light [class~="bg-teal-50/50"] { background-color: rgba(240, 253, 250, 0.5) !important; }
+.invoice-light [class~="bg-teal-100/80"] { background-color: rgba(204, 251, 234, 0.8) !important; }
+.invoice-light [class~="bg-amber-50"] { background-color: #fffbeb !important; }
+.invoice-light [class~="bg-amber-50/70"] { background-color: rgba(254, 243, 199, 0.7) !important; }
+.invoice-light [class~="bg-rose-50"] { background-color: #fff1f2 !important; }
+.invoice-light [class~="bg-sky-50"] { background-color: #f0f9ff !important; }
+
+.invoice-light [class~="text-teal-900"] { color: #134e4a !important; }
+.invoice-light [class~="text-teal-800"] { color: #115e59 !important; }
+.invoice-light [class~="text-teal-700"] { color: #0f766e !important; }
+.invoice-light [class~="text-gray-800"] { color: #1f2937 !important; }
+.invoice-light [class~="text-gray-700"] { color: #374151 !important; }
+.invoice-light [class~="text-gray-600"] { color: #4b5563 !important; }
+.invoice-light [class~="text-gray-500"] { color: #6b7280 !important; }
+.invoice-light [class~="text-black"] { color: #000000 !important; }
+.invoice-light [class~="text-amber-900"] { color: #78350f !important; }
+.invoice-light [class~="text-amber-700"] { color: #b45309 !important; }
+.invoice-light [class~="text-rose-700"] { color: #be123c !important; }
+.invoice-light [class~="text-sky-700"] { color: #0369a1 !important; }
+.invoice-light [class~="text-white"] { color: #ffffff !important; }
+
+.invoice-light [class*="border-teal-"] { border-color: #99f6e4 !important; }
+.invoice-light [class~="border-teal-100"] { border-color: #ccfbf1 !important; }
+.invoice-light [class~="border-teal-600"] { border-color: #0d9488 !important; }
+.invoice-light [class~="border-gray-200"] { border-color: #e5e7eb !important; }
+.invoice-light [class~="border-gray-300"] { border-color: #d1d5db !important; }
+
+/* جدول پیش‌فاکتور روشن مثل قبل */
+.invoice-light table { background-color: #ffffff !important; color: #0f172a !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+.invoice-light table thead tr,
+.invoice-light table thead th { background-color: #0f766e !important; background-image: none !important; color: #ffffff !important; border-color: #0d9488 !important; }
+.invoice-light table tbody tr { background-color: #ffffff !important; color: #0f172a !important; }
+.invoice-light table tbody tr:nth-child(even) { background-color: #f9fafb !important; }
+.invoice-light table tbody td,
+.invoice-light table tbody th { color: #0f172a !important; border-color: #d1d5db !important; background-color: transparent !important; }
+.invoice-light table tbody [class~="text-teal-800"],
+.invoice-light table tbody [class~="text-teal-700"],
+.invoice-light table tbody [class~="text-teal-900"] { color: #0f766e !important; }
+.invoice-light table tbody [class~="text-gray-700"],
+.invoice-light table tbody [class~="text-gray-800"] { color: #374151 !important; }
+.invoice-light table tbody [class~="text-amber-900"],
+.invoice-light table tbody [class~="text-amber-700"] { color: #b45309 !important; }
+.invoice-light table tbody [class~="text-rose-700"] { color: #be123c !important; }
+.invoice-light table tbody [class~="text-sky-700"] { color: #0369a1 !important; }
+
+/* شیشه‌های روشن داخل پیش‌فاکتور (هدر، دکمه‌ها، کارت‌های خلاصه) */
+.invoice-light [class~="bg-white/95"],
+.invoice-light [class~="bg-white/90"],
+.invoice-light [class~="bg-white/85"],
+.invoice-light [class~="bg-white/80"],
+.invoice-light [class~="bg-white/70"],
+.invoice-light [class~="bg-white/60"] { background-color: rgba(255, 255, 255, 0.9) !important; }
+.invoice-light [class~="bg-white/50"],
+.invoice-light [class~="bg-white/40"],
+.invoice-light [class~="bg-white/30"],
+.invoice-light [class~="bg-white/25"] { background-color: rgba(255, 255, 255, 0.5) !important; }
+.invoice-light [class~="bg-white/20"],
+.invoice-light [class~="bg-white/15"],
+.invoice-light [class~="bg-white/10"] { background-color: rgba(255, 255, 255, 0.2) !important; }
+.invoice-light [class~="text-white/60"],
+.invoice-light [class~="text-white/50"] { color: rgba(255, 255, 255, 0.6) !important; }
 }
 
 /* keep original trailing print block below */
+
+/* ═══════════ پیش‌فاکتور: مستقل از تم تیرهٔ صفحه (ظاهر روشن و اندازهٔ قبلی) ═══════════ */
+@media screen {
+  html body #invoice-print-area,
+  html body #invoice-print-wrapper,
+  html body .invoice-light {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  /* قاب سرمه‌ایِ خودکارِ «div دور جدول» داخل پیش‌فاکتور خنثی می‌شود */
+  html body #invoice-print-area div[class]:has(> table),
+  html body #invoice-print-wrapper div[class]:has(> table),
+  html body .invoice-light div[class]:has(> table) {
+    background-color: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* اندازه و فاصلهٔ جدول‌ها مثل قبل (قاعده‌های سراسری متن را درشت و ستون‌ها را تنگ کرده بودند) */
+  html body #invoice-print-area table[class],
+  html body #invoice-print-wrapper table[class],
+  html body .invoice-light table[class] {
+    font-size: 12px !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  html body #invoice-print-area table thead th,
+  html body #invoice-print-wrapper table thead th,
+  html body .invoice-light table thead th {
+    font-size: 12px !important;
+    padding: 6px !important;
+    white-space: normal !important;
+    border-color: #0d9488 !important;
+  }
+  html body #invoice-print-area table tbody td,
+  html body #invoice-print-wrapper table tbody td,
+  html body .invoice-light table tbody td {
+    font-size: 12px !important;
+    padding: 5px 6px !important;
+    line-height: 1.45 !important;
+    border-color: #d1d5db !important;
+  }
+}
 @media print {
   .snow-overlay { display: none !important; }
   html body div[style*="background.png"] {
