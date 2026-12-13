@@ -87,7 +87,7 @@ type DepositAccount = {
 const formatCardDigits = (value?: string | null) =>
   String(value || "").replace(/\D/g, "").replace(/(.{4})/g, "$1 ").trim()
 // تصویر هدر/فوتر پیش‌فاکتور (به‌صورت <img> گذاشته می‌شود تا حتی وقتی در پنجره‌ی چاپ «Background graphics» خاموش است چاپ شود)
-const INVOICE_BG_URL = "https://i.ibb.co/nqFvCvnR/DBBFE0-A3-2036-4200-B276-0-B652-BA49849.png"
+const INVOICE_BG_URL = "/publicletterhead-bg.png.jpeg"
 
 // لیست اولیه‌ی توضیحات (از فایل seed — همان لیست نرم‌افزار قبلی). توضیحات جدیدی که
 // کارشناس‌ها اضافه می‌کنند روی سرور ذخیره می‌شود (/api/descriptions) و با این لیست ادغام می‌شود.
