@@ -626,8 +626,10 @@ export async function buildCreateInvoicePayload(
 
       // اگر قیمت واحد × تعداد دقیقاً عدد صحیح نباشد، سپیدار هنگام صدور سند بالانس نمی‌شود؛
       // در این صورت تعداد را ۱ و قیمت واحد را برابر مبلغ گردشدهٔ ردیف قرار می‌دهیم.
+      // مقایسه با مبلغ ارسالی (price = round(total))، نه با round(fee×amount): چون مبلغ ردیف
+      // همان price است و سپیدار همین را با fee×quantity مقایسه می‌کند.
       const rawSvcPrice = sg.fee * amount
-      const svcNonInteger = amount > 0 && Math.abs(rawSvcPrice - Math.round(rawSvcPrice)) > 0.001
+      const svcNonInteger = amount > 0 && Math.abs(rawSvcPrice - price) > 0.001
       const svcQty = svcNonInteger ? 1 : amount > 0 ? amount : 1
       const svcFee = svcNonInteger ? price : amount > 0 ? sg.fee : price
 
