@@ -764,14 +764,36 @@ html body div[style*="background.png"] {
    پس‌زمینه نگیرد؛ وگرنه روی تصویر سربرگ (لوگو و نقشهٔ بالا) سفید می‌کشد.
    این جدول اولین فرزند #invoice-print-area است. */
 html body #invoice-print-area > table,
+html body #invoice-print-area > table > thead > tr,
 html body #invoice-print-area > table > thead > tr > td,
 html body #invoice-print-area > table > tbody > tr,
 html body #invoice-print-area > table > tbody > tr > td,
+html body #invoice-print-area > table > tfoot > tr,
 html body #invoice-print-area > table > tfoot > tr > td {
   background-color: transparent !important;
   background-image: none !important;
   border: 0 !important;
   box-shadow: none !important;
+}
+
+@media print {
+  /* تصویر سربرگ به اندازهٔ دقیق یک برگهٔ A4، ثابت روی هر صفحه.
+     اندازه با میلی‌متر داده می‌شود تا به ارتفاع محتوا وابسته نباشد. */
+  html body #invoice-print-area .invoice-bg {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    overflow: hidden !important;
+  }
+  html body #invoice-print-area .invoice-bg > img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: fill !important;
+  }
 }
 
 /* keep original trailing print block below */
