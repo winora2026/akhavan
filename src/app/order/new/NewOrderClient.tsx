@@ -4352,7 +4352,7 @@ export default function NewOrderClient() {
                               <button
                                 onClick={(e) => { e.stopPropagation(); openDescriptionModal(item.id) }}
                                 className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold leading-5 whitespace-normal break-words text-right ${
-                                  item.description ? "bg-teal-500/25 text-teal-900" : "bg-teal-500/15 hover:bg-teal-500/30 text-teal-800"
+                                  "bg-teal-700 text-teal-50 hover:bg-teal-800"
                                 }`}
                                 title={item.description || "افزودن توضیحات (F4)"}
                               >
@@ -4383,7 +4383,7 @@ export default function NewOrderClient() {
                               <button
                                 onClick={(e) => { e.stopPropagation(); duplicateItem(item.id) }}
                                 title="کپی کامل این سطر"
-                                className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-2 py-1 text-xs font-bold text-teal-800"
+                                className="rounded-lg bg-teal-700 hover:bg-teal-800 px-2 py-1 text-xs font-bold text-teal-50"
                               >
                                 کپی
                               </button>
