@@ -749,6 +749,29 @@ html body div[style*="background.png"] {
 .invoice-light table tbody [class~="text-rose-700"] { color: #be123c !important; }
 .invoice-light table tbody [class~="text-sky-700"] { color: #0369a1 !important; }
 
+/* ردیف سرستون جدول و ردیف «مبلغ قابل پرداخت» مثل نمونهٔ قدیمی پررنگ و رنگی می‌مانند
+   (روی صفحه و در چاپ). قاعده‌های سفیدکنندهٔ بالا روی این دو ردیف اثر نمی‌کنند. */
+html body #invoice-print-area table thead tr,
+html body #invoice-print-wrapper table thead tr,
+html body .invoice-light table thead tr {
+  background-color: #0f766e !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+html body #invoice-print-area table tbody tr[class~="bg-teal-700"],
+html body #invoice-print-wrapper table tbody tr[class~="bg-teal-700"],
+html body .invoice-light table tbody tr[class~="bg-teal-700"] {
+  background-color: #0f766e !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+html body #invoice-print-area table tbody tr[class~="bg-teal-700"] > td,
+html body #invoice-print-wrapper table tbody tr[class~="bg-teal-700"] > td,
+html body .invoice-light table tbody tr[class~="bg-teal-700"] > td {
+  background-color: transparent !important;
+  color: #ffffff !important;
+}
+
 /* شیشه‌های روشن داخل پیش‌فاکتور (هدر، دکمه‌ها، کارت‌های خلاصه) */
 .invoice-light [class~="bg-white/95"],
 .invoice-light [class~="bg-white/90"],
