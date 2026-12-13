@@ -263,6 +263,7 @@ export async function GET(req: Request) {
 
       return {
         productionItemId: item.id,
+        productionOrderId: item.productionOrder?.id || null,
         barcode: item.barcode,
         productName: item.productName,
         length: item.length,
@@ -272,7 +273,7 @@ export async function GET(req: Request) {
         orderId: order?.id,
         orderNumber: order?.orderNumber,
         customerId: order?.customer?.id,
-        customerName: order?.customer?.name || "—",
+        customerName: order?.customer?.name || "نامشخص",
         customerPhone: order?.customer?.phone || null,
         installationCode: (salesItem as any)?.installationCode || null,
         servicesText: servicesText || null,
@@ -283,12 +284,52 @@ export async function GET(req: Request) {
         canExit: row.canExit,
         canTransfer: row.canTransfer,
         readyCompletedAt: row.readyCompletedAt,
+        readySms: "none" as "none" | "sent" | "failed" | "sending",
+        readySmsAt: null as string | null,
+        readySmsNote: null as string | null,
       }
     })
 
     if (customer) {
       const q = norm(customer)
       items = items.filter((i) => norm(i.customerName).includes(q))
+    }
+
+    // وضعیت پیامک «آماده تحویل» برای هر سفارش تولید
+    const poIds = Array.from(new Set(items.map((i: any) => i.productionOrderId).filter(Boolean))) as string[]
+    if (poIds.length > 0) {
+      const smsHist = await prisma.productionHistory.findMany({
+        where: { productionOrderId: { in: poIds }, action: "پیامک آماده تحویل" },
+        orderBy: { createdAt: "desc" },
+        select: { productionOrderId: true, newStatus: true, description: true, createdAt: true },
+      })
+      const byPo = new Map<string, typeof smsHist>()
+      for (const h of smsHist) {
+        const k = h.productionOrderId as string
+        const arr = byPo.get(k) || []
+        arr.push(h)
+        byPo.set(k, arr)
+      }
+      const SENDING_STALE_MS = 5 * 60 * 1000
+      for (const it of items as any[]) {
+        const hist = byPo.get(it.productionOrderId) || []
+        const last = hist[0]
+        if (!last) continue
+        const isSendingFresh = last.newStatus === "در حال ارسال" && Date.now() - new Date(last.createdAt).getTime() < SENDING_STALE_MS
+        if (last.newStatus === "ارسال شد") {
+          it.readySms = "sent"
+          it.readySmsAt = last.createdAt.toISOString()
+          it.readySmsNote = last.description || null
+        } else if (isSendingFresh) {
+          it.readySms = "sending"
+          it.readySmsAt = last.createdAt.toISOString()
+          it.readySmsNote = last.description || null
+        } else if (last.newStatus === "ناموفق") {
+          it.readySms = "failed"
+          it.readySmsAt = last.createdAt.toISOString()
+          it.readySmsNote = last.description || null
+        }
+      }
     }
 
     // مشتری‌ها از همه‌ی قطعات در حال تولید (حتی آن‌هایی که هنوز آماده نشده‌اند)

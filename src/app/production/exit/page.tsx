@@ -6,6 +6,7 @@ import Link from "next/link"
 
 type ReadyItem = {
   productionItemId: string
+  productionOrderId?: string | null
   barcode?: string | null
   productName: string
   length: number | null
@@ -25,6 +26,9 @@ type ReadyItem = {
   currentStation?: string | null
   canExit?: boolean
   canTransfer?: boolean
+  readySms?: "none" | "sent" | "failed" | "sending"
+  readySmsAt?: string | null
+  readySmsNote?: string | null
 }
 
 type ExitSlip = {
@@ -90,6 +94,7 @@ export default function ExitSlipPage() {
   const [currentSlip, setCurrentSlip] = useState<ExitSlip | null>(null)
   const [showPrint, setShowPrint] = useState(false)
   const [history, setHistory] = useState<ExitSlip[]>([])
+  const [sendingSmsId, setSendingSmsId] = useState<string | null>(null)
 
   // مشخصات راننده
   const [driverName, setDriverName] = useState("")
@@ -230,6 +235,40 @@ export default function ExitSlipPage() {
       alert(e.message || "خطا")
     } finally {
       setSaving(false)
+    }
+  }
+
+  const sendReadySms = async (it: ReadyItem) => {
+    const poId = it.productionOrderId
+    if (!poId) {
+      alert("شناسه سفارش تولید پیدا نشد")
+      return
+    }
+    const again = it.readySms === "sent"
+    const question = again
+      ? `پیامک آماده تحویل سفارش ${it.orderNumber || ""} قبلاً ارسال شده.\nدوباره برای ${it.customerName} ارسال شود؟`
+      : `پیامک «آماده تحویل» سفارش ${it.orderNumber || ""} برای ${it.customerName} ارسال شود؟`
+    if (!confirm(question)) return
+    setSendingSmsId(poId)
+    try {
+      const res = await fetch("/api/production/ready-sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productionOrderId: poId, force: again }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.error || "خطا در ارسال پیامک")
+      } else if (data.mock) {
+        alert("حالت آزمایشی: پیامک واقعی ارسال نشد.")
+      } else {
+        alert("پیامک ارسال شد")
+      }
+      await fetchReady(lockedCustomer || undefined)
+    } catch {
+      alert("خطا در ارتباط با سرور")
+    } finally {
+      setSendingSmsId(null)
     }
   }
 
@@ -494,6 +533,7 @@ export default function ExitSlipPage() {
                       <th className="p-2">خدمات</th>
                       <th className="p-2">بارکد</th>
                       <th className="p-2">وضعیت</th>
+                      <th className="p-2">پیامک آماده تحویل</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -554,6 +594,40 @@ export default function ExitSlipPage() {
                               ? "در آماده تحویل — هنوز به بارگیری منتقل نشده"
                               : it.statusText ||
                                 (notReady ? "در حال تولید" : "آماده خروج")}
+                          </td>
+                          <td className="p-2 text-center">
+                            {it.readySms === "sent" ? (
+                              <div className="flex flex-col items-center gap-1">
+                                <span className="inline-block rounded-lg bg-green-100 px-2 py-1 text-[11px] font-bold text-green-800" title={it.readySmsNote || ""}>
+                                  ✓ ارسال شد
+                                </span>
+                                {it.readySmsAt && <span className="text-[10px] text-gray-500">{formatFa(it.readySmsAt)}</span>}
+                                <button type="button" disabled={sendingSmsId === it.productionOrderId} onClick={() => sendReadySms(it)} className="text-[10px] font-bold text-sky-700 underline disabled:opacity-50">
+                                  ارسال مجدد
+                                </button>
+                              </div>
+                            ) : it.readySms === "failed" ? (
+                              <div className="flex flex-col items-center gap-1">
+                                <span className="inline-block rounded-lg bg-red-100 px-2 py-1 text-[11px] font-bold text-red-800" title={it.readySmsNote || "ارسال ناموفق"}>
+                                  ناموفق
+                                </span>
+                                <button type="button" disabled={sendingSmsId === it.productionOrderId || !it.productionOrderId} onClick={() => sendReadySms(it)} className="rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-gray-400 px-2 py-1 text-[10px] font-bold text-white">
+                                  {sendingSmsId === it.productionOrderId ? "..." : "تلاش مجدد"}
+                                </button>
+                              </div>
+                            ) : it.readySms === "sending" ? (
+                              <span className="text-[11px] font-bold text-amber-700">در حال ارسال...</span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={sendingSmsId === it.productionOrderId || !it.productionOrderId}
+                                onClick={() => sendReadySms(it)}
+                                title={it.productionOrderId ? "ارسال پیامک آماده تحویل به مشتری" : "شناسه سفارش تولید پیدا نشد"}
+                                className="rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-2 py-1.5 text-[11px] font-bold text-white"
+                              >
+                                {sendingSmsId === it.productionOrderId ? "..." : "ارسال پیامک"}
+                              </button>
+                            )}
                           </td>
                         </tr>
                       )
