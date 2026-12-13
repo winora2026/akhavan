@@ -760,6 +760,20 @@ html body div[style*="background.png"] {
 .invoice-light [class~="text-white/50"] { color: rgba(255, 255, 255, 0.6) !important; }
 }
 
+/* جدول پوششیِ پیش‌فاکتور (جدولی که فقط برای رزرو فضای هدر/فوتر در چاپ هست)
+   پس‌زمینه نگیرد؛ وگرنه روی تصویر سربرگ (لوگو و نقشهٔ بالا) سفید می‌کشد.
+   این جدول اولین فرزند #invoice-print-area است. */
+html body #invoice-print-area > table,
+html body #invoice-print-area > table > thead > tr > td,
+html body #invoice-print-area > table > tbody > tr,
+html body #invoice-print-area > table > tbody > tr > td,
+html body #invoice-print-area > table > tfoot > tr > td {
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 /* keep original trailing print block below */
 
 /* ═══════════ پیش‌فاکتور: مستقل از تم تیرهٔ صفحه (ظاهر روشن و اندازهٔ قبلی) ═══════════ */
