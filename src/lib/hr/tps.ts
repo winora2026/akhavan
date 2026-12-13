@@ -550,8 +550,10 @@ export async function syncTpsAttendance(options: {
         ? computeWorkedMinutes(shift, mergedCheckIn, mergedCheckOut)
         : minutesBetween(mergedCheckIn, mergedCheckOut)
       : existing?.workMinutes ?? null
+    // تأخیر فقط به ورود نیاز دارد و تعجیل فقط به خروج؛ پس حتی وقتی فقط یکی از ترددها ثبت شده باشد
+    // هم باید محاسبه شود. قبلاً فقط وقتی هر دو تردد بودند محاسبه می‌شد و تأخیر/تعجیل null می‌ماند.
     const mergedMetrics =
-      bothPresent && shift
+      shift && (mergedCheckIn || mergedCheckOut)
         ? computeMetricsWithRules(shift, group.employee.rules, mergedCheckIn, mergedCheckOut)
         : null
 
