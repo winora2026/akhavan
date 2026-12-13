@@ -26,8 +26,13 @@ export function mapServiceToStation(serviceName: string): string | null {
     return "بسته بندی"
   }
 
-  // تراش الگویی قبل از تراش
-  if (name.includes("تراش الگویی") || name.includes("الگویی")) {
+  // تراش الگویی قبل از تراش — فقط وقتی «تراش» هم در متن آمده باشد.
+  // کلمهٔ «الگویی» به‌تنهایی (مثل توضیح «الگویی + تیزی گرفته») شکل شیشه را توصیف می‌کند
+  // و نباید ایستگاه «تراش الگویی» بسازد.
+  if (
+    name.includes("تراش") &&
+    (name.includes("الگویی") || name.includes("الگو"))
+  ) {
     return "تراش الگویی"
   }
   if (name.includes("تراش")) return "تراش"
