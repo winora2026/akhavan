@@ -586,16 +586,24 @@ export async function buildCreateInvoicePayload(
 
   for (const g of groups) {
     const qty = round5(g.quantity)
-    const basePrice = Math.round(g.fee * qty)
+    const rawBasePrice = g.fee * qty
+    const basePrice = Math.round(rawBasePrice)
+    // اگر حاصل ضرب قیمت واحد × تعداد دقیقاً عدد صحیح نباشد، سپیدار هنگام صدور سند حسابداری
+    // بالانس نمی‌شود (مبلغ ردیف با مبلغ محاسبه‌شده توسط سپیدار فرق می‌کند). در این صورت
+    // تعداد را ۱ و قیمت واحد را برابر مبلغ گردشدهٔ ردیف قرار می‌دهیم تا سپیدار دوباره
+    // محاسبه کند و دقیقاً همان عدد صحیح به دست آید.
+    const baseNonInteger = Math.abs(rawBasePrice - basePrice) > 0.001
+    const baseQty = baseNonInteger ? 1 : qty
+    const baseFee = baseNonInteger ? basePrice : g.fee
 
     if (basePrice > 0) {
       const base = await resolveRef(g.name, g.code)
 
       items.push({
         itemRef: base.itemRef,
-        quantity: qty,
+        quantity: baseQty,
         secondaryQuantity: null,
-        fee: g.fee,
+        fee: baseFee,
         price: basePrice,
         discount: 0,
         tax: 0,
@@ -616,13 +624,20 @@ export async function buildCreateInvoicePayload(
         continue
       }
 
+      // اگر قیمت واحد × تعداد دقیقاً عدد صحیح نباشد، سپیدار هنگام صدور سند بالانس نمی‌شود؛
+      // در این صورت تعداد را ۱ و قیمت واحد را برابر مبلغ گردشدهٔ ردیف قرار می‌دهیم.
+      const rawSvcPrice = sg.fee * amount
+      const svcNonInteger = amount > 0 && Math.abs(rawSvcPrice - Math.round(rawSvcPrice)) > 0.001
+      const svcQty = svcNonInteger ? 1 : amount > 0 ? amount : 1
+      const svcFee = svcNonInteger ? price : amount > 0 ? sg.fee : price
+
       const svc = await resolveRef(sg.title, serviceCodeByName.get(nameKey(sg.title)) ?? null)
 
       items.push({
         itemRef: svc.itemRef,
-        quantity: amount > 0 ? amount : 1,
+        quantity: svcQty,
         secondaryQuantity: null,
-        fee: amount > 0 ? sg.fee : price,
+        fee: svcFee,
         price,
         discount: 0,
         tax: 0,
