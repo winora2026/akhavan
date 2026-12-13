@@ -4012,8 +4012,8 @@ export default function NewOrderClient() {
                               if (el && idx === productActiveIndex) el.scrollIntoView({ block: "nearest" })
                             }}
                             onClick={() => selectProduct(p)}
-                            className={`flex w-full items-center gap-2 text-right px-4 py-2 text-sm font-bold text-blue-900 hover:bg-yellow-100 border-b border-teal-50 ${
-                              idx === productActiveIndex ? "bg-yellow-100" : ""
+                            className={`flex w-full items-center gap-2 text-right px-4 py-2 text-sm font-bold text-blue-900 hover:bg-cyan-400/15 border-b border-teal-50 ${
+                              idx === productActiveIndex ? "bg-cyan-400/25 text-white" : ""
                             }`}
                           >
                             <bdi className="shrink-0 rounded-md bg-teal-50 px-1.5 py-0.5 text-teal-700 font-mono text-xs">
@@ -4896,8 +4896,8 @@ export default function NewOrderClient() {
                                 if (el && idx === bulkActiveIndex) el.scrollIntoView({ block: "nearest" })
                               }}
                               onClick={() => pickBulkProduct(p)}
-                              className={`flex w-full items-center gap-2 text-right px-3 py-2 text-sm font-bold text-blue-900 hover:bg-yellow-100 border-b border-teal-50 ${
-                                idx === bulkActiveIndex ? "bg-yellow-100" : ""
+                              className={`flex w-full items-center gap-2 text-right px-3 py-2 text-sm font-bold text-blue-900 hover:bg-cyan-400/15 border-b border-teal-50 ${
+                                idx === bulkActiveIndex ? "bg-cyan-400/25 text-white" : ""
                               }`}
                             >
                               <bdi className="shrink-0 rounded-md bg-teal-50 px-1.5 py-0.5 text-teal-700 font-mono text-xs">{p.code}</bdi>

@@ -256,6 +256,12 @@ body [class~="bg-yellow-100"],
 body [class~="bg-orange-100"] {
   background-color: rgba(250, 204, 21, 0.16) !important;
 }
+/* هاور/فوکوسِ زردِ روشن روی زمینهٔ تیره متن سفید را ناخوانا می‌کرد؛
+   همان ته‌رنگ کم‌رنگِ تیرهٔ تم را می‌دهیم تا نوشته خوانا بماند. */
+body [class~="hover:bg-yellow-100"]:hover,
+body [class~="focus:bg-yellow-100"]:focus {
+  background-color: rgba(250, 204, 21, 0.16) !important;
+}
 body [class~="bg-green-100"],
 body [class~="bg-emerald-100"] {
   background-color: rgba(52, 211, 153, 0.16) !important;
