@@ -53,6 +53,8 @@ export async function middleware(req: NextRequest) {
         pathname.startsWith("/execution/install/") ||
         pathname === "/execution/measurement" ||
         pathname.startsWith("/execution/measurement/") ||
+        pathname === "/profile" ||
+        pathname.startsWith("/api/profile") ||
         pathname.startsWith("/api/auth/") ||
         pathname.startsWith("/api/installations") ||
         pathname.startsWith("/api/measurements") ||
