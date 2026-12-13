@@ -58,9 +58,7 @@ const discountOptions = [3, 5, 7, 10, 12, 15]
 // گزینه‌های پاپ‌آپ «اجرت سکوریت» (توضیح تکمیلی که روی پیش‌فاکتور هم می‌آید)
 const LOGO_OPTIONS = ["با آرم استاندارد", "بدون آرم استاندارد"]
 
-// ارتفاع فضای رزروشده برای هدر/فوتر تصویری پیش‌فاکتور هنگام چاپ (باید با height دیوهای
-// invoice-header و invoice-footer یکی باشد). اگر بالای صفحه بیش از حد خالی شد کمترشان کنید.
-const INVOICE_HEADER_H = 230
+// ارتفاع فضای رزروشده برای فوتر تصویری پیش‌فاکتور هنگام چاپ (اطلاعات تماس پایین سربرگ).
 const INVOICE_FOOTER_H = 210
 // فضای رزروشده‌ی بالای هر صفحه‌ی چاپی برای محتوا (کمتر از ارتفاع تصویر هدر): در پیش‌نمایش، عنوان از حدود
 // ۱۲۰ پیکسلی بالای صفحه شروع می‌شود، پس در چاپ هم نباید ۲۳۰ پیکسل کامل رزرو شود؛ وگرنه ظرفیت هر صفحه
@@ -3040,16 +3038,31 @@ export default function NewOrderClient() {
           printColorAdjust: "exact",
         } as React.CSSProperties}
       >
-        {/* هدر تصویری — موقع چاپ روی هر صفحه تکرار می‌شود (position: fixed) */}
+        {/*
+          سربرگ کامل: تصویر تمام‌صفحهٔ A4 به اندازهٔ خود برگه (لوگو بالا، الگوی گوشه‌ها،
+          اطلاعات تماس پایین). موقع چاپ position:fixed می‌شود و روی هر صفحه تکرار می‌شود،
+          پس کل طرح سربرگ یک‌جا و بدون بریدگی می‌آید.
+        */}
         <div
-          className="invoice-header absolute top-0 left-0 right-0 z-0 overflow-hidden"
+          className="invoice-bg absolute inset-0 z-0 overflow-hidden"
           style={{
-            height: `${INVOICE_HEADER_H}px`,
             WebkitPrintColorAdjust: "exact",
             printColorAdjust: "exact",
           } as React.CSSProperties}
         >
-          <img src={INVOICE_BG_URL} alt="" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "auto", display: "block" }} />
+          <img
+            src={INVOICE_BG_URL}
+            alt=""
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "fill",
+              display: "block",
+            }}
+          />
         </div>
 
         {/*
@@ -3525,17 +3538,7 @@ export default function NewOrderClient() {
           </tbody>
         </table>
 
-        {/* فوتر تصویری — موقع چاپ روی هر صفحه تکرار می‌شود (position: fixed) */}
-        <div
-          className="invoice-footer absolute bottom-0 left-0 right-0 z-10 overflow-hidden"
-          style={{
-            height: `${INVOICE_FOOTER_H}px`,
-            WebkitPrintColorAdjust: "exact",
-            printColorAdjust: "exact",
-          } as React.CSSProperties}
-        >
-          <img src={INVOICE_BG_URL} alt="" style={{ position: "absolute", bottom: 0, left: 0, width: "100%", height: "auto", display: "block" }} />
-        </div>
+
       </div>
     )
   }
@@ -5833,17 +5836,15 @@ export default function NewOrderClient() {
             height: auto !important;
             overflow: visible !important;
           }
-          .invoice-header {
+          /* تصویر سربرگ به اندازهٔ کل برگهٔ چاپی، روی هر صفحه */
+          .invoice-bg {
             position: fixed !important;
-            top: 0;
-            left: 0;
-            right: 0;
-          }
-          .invoice-footer {
-            position: fixed !important;
-            bottom: 0;
-            left: 0;
-            right: 0;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            height: auto !important;
+            overflow: hidden !important;
           }
         }
       `}</style>
