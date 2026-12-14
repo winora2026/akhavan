@@ -237,6 +237,26 @@ function KpiIcon({ name }: { name: string }) {
   )
 }
 
+function tehranDayKey(d: Date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d)
+}
+
+// نام ایستگاه‌ها را برای مقایسه یکسان می‌کند (فاصله، نیم‌فاصله و رقم فارسی/عربی)
+function stationKey(name: string) {
+  return String(name || "")
+    .replace(/[\u064A\u0649]/g, "ی")
+    .replace(/\u0643/g, "ک")
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s\u200c\u200e\u200f]+/g, "")
+    .trim()
+}
+
 function faNum(n: number) {
   return toFaDigits(Math.round(n || 0).toLocaleString("en-US"))
 }
@@ -367,6 +387,7 @@ export default function HomePage() {
   const [currentUser, setCurrentUser] = useState<{
     displayName: string
     role: string
+    stationName?: string | null
     avatarUrl?: string | null
   } | null>(null)
   const [bgUrl, setBgUrl] = useState<string>(BG_CANDIDATES[0])
@@ -384,47 +405,40 @@ export default function HomePage() {
     prod: [],
   })
 
-  const DASH_CACHE_KEY = "akhavan_dash_v1"
-  const DASH_TTL = 5 * 60 * 1000
+  const [stationOverview, setStationOverview] = useState<any[]>([])
   const [refreshing, setRefreshing] = useState(false)
 
-  const loadDash = async (force = false) => {
-    if (!force) {
-      try {
-        const raw = localStorage.getItem(DASH_CACHE_KEY)
-        if (raw) {
-          const cached = JSON.parse(raw)
-          if (cached && Date.now() - (cached.ts || 0) < DASH_TTL) {
-            setDash({
-              orders: Array.isArray(cached.orders) ? cached.orders : [],
-              prod: Array.isArray(cached.prod) ? cached.prod : [],
-            })
-            return
-          }
-        }
-      } catch {}
-    }
+  // داده فقط یک‌بار با ورود به داشبورد خوانده می‌شود؛ بعد از آن فقط با دکمه رفرش
+  const loadDash = async () => {
     setRefreshing(true)
     try {
-      const [o, p] = await Promise.all([
+      const [dashRes, ordersRes, prodRes] = await Promise.all([
+        fetch("/api/production/dashboard", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
         fetch("/api/orders", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => []),
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
         fetch("/api/production/orders", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => []),
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
       ])
-      const next = {
-        orders: Array.isArray(o) ? o : [],
-        prod: Array.isArray(p) ? p : [],
-      }
-      setDash(next)
-      try {
-        localStorage.setItem(
-          DASH_CACHE_KEY,
-          JSON.stringify({ ts: Date.now(), orders: next.orders, prod: next.prod })
-        )
-      } catch {}
+      const orderList = Array.isArray(ordersRes)
+        ? ordersRes
+        : Array.isArray((ordersRes as any)?.orders)
+          ? (ordersRes as any).orders
+          : []
+      const prodList = Array.isArray(prodRes)
+        ? prodRes
+        : Array.isArray((prodRes as any)?.orders)
+          ? (prodRes as any).orders
+          : []
+      setStationOverview(
+        Array.isArray((dashRes as any)?.stationStats)
+          ? (dashRes as any).stationStats
+          : []
+      )
+      setDash({ orders: orderList, prod: prodList })
     } catch {}
     finally {
       setRefreshing(false)
@@ -432,7 +446,7 @@ export default function HomePage() {
   }
 
   useEffect(() => {
-    loadDash(false)
+    loadDash()
   }, [])
 
   const stats = useMemo(() => {
@@ -450,6 +464,25 @@ export default function HomePage() {
     const customers = new Set(
       orders.map((o) => o.customerId).filter(Boolean)
     ).size
+
+    // امروز به وقت تهران (برای سفارش‌ها و فاکتورهای همان روز)
+    const todayKey = tehranDayKey(new Date())
+    const dayOf = (o: any) =>
+      tehranDayKey(new Date(o.orderDate || o.createdAt || 0))
+    const todayOrders = orders.filter((o) => dayOf(o) === todayKey)
+    const todayInvoices = orders.filter(
+      (o) =>
+        o.status === "فاکتور" &&
+        tehranDayKey(
+          new Date(o.invoicedAt || o.orderDate || o.createdAt || 0)
+        ) === todayKey
+    )
+    const todayOrdersCount = todayOrders.length
+    const todayInvoicesCount = todayInvoices.length
+    const todayRevenue = todayInvoices.reduce(
+      (sum, o) => sum + (computeOrderTotals(o).finalTotal || 0),
+      0
+    )
 
     const today = new Date()
     const months = Array.from({ length: 6 }, (_, idx) => {
@@ -532,6 +565,9 @@ export default function HomePage() {
 
     return {
       revenue,
+      todayOrdersCount,
+      todayInvoicesCount,
+      todayRevenue,
       meterage,
       customers,
       growth: {
@@ -552,6 +588,24 @@ export default function HomePage() {
       pending,
     }
   }, [dash])
+
+  const totalDoneMeterage = stationOverview.reduce(
+    (sum, st) => sum + (Number(st.doneMeterage) || 0),
+    0
+  )
+
+  // فقط ایستگاه خود کاربر تولید (مثلاً برش) برای کارت «متراژ باقی مانده»
+  const myStation = useMemo(() => {
+    const mine = stationKey(currentUser?.stationName || "")
+    if (!mine) return null
+    return (
+      stationOverview.find((st: any) => stationKey(String(st.name || "")) === mine) ||
+      null
+    )
+  }, [stationOverview, currentUser?.stationName])
+  const stationQueueHref = `/production/station-queue?station=${encodeURIComponent(
+    myStation?.name || currentUser?.stationName || ""
+  )}`
 
   const chartMonths: { label: string; count: number }[] =
     chartRange === 1 ? stats.weeks : stats.months.slice(-chartRange)
@@ -639,6 +693,7 @@ export default function HomePage() {
           setCurrentUser({
             displayName: data.user.displayName,
             role: data.user.role,
+            stationName: data.user.stationName || null,
             avatarUrl: data.user.avatarUrl || null,
           })
         }
@@ -1125,7 +1180,7 @@ export default function HomePage() {
 
   return (
     <div
-      className="relative min-h-[calc(100dvh-2.5rem)] overflow-hidden lg:h-[calc(100dvh-2.5rem)]"
+      className="relative min-h-[calc(100dvh-2.5rem)]"
       style={{
         backgroundColor: "#04121b",
         backgroundImage: `linear-gradient(180deg, rgba(3,14,23,0.42) 0%, rgba(4,18,29,0.3) 45%, rgba(2,8,13,0.74) 100%), url('${bgUrl}')`,
@@ -1146,8 +1201,8 @@ export default function HomePage() {
       <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#050d15]/40 via-transparent to-[#03070c]/50" />
 
       <div className="relative z-10 p-2 md:p-3">
-      <div className="relative flex min-h-[calc(100dvh-2.5rem-1rem)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.015] shadow-[0_35px_120px_-45px_rgba(0,0,0,0.9)] md:rounded-[36px] lg:min-h-[calc(100dvh-2.5rem-1.5rem)] lg:flex-row">
-        <aside className="relative z-40 flex w-full flex-col gap-2 p-4 sm:px-6 lg:w-[384px] lg:shrink-0 lg:pb-4 lg:pt-4">
+      <div className="relative flex min-h-[calc(100dvh-2.5rem-1rem)] flex-col rounded-[28px] border border-white/10 bg-white/[0.015] shadow-[0_35px_120px_-45px_rgba(0,0,0,0.9)] md:rounded-[36px] lg:app-h-inset-sm lg:min-h-0 lg:flex-row">
+        <aside className="relative z-40 flex w-full flex-col gap-2 p-4 sm:px-6 lg:w-[340px] lg:shrink-0 lg:pb-4 lg:pt-4 xl:w-[384px]">
           <div className="w-full px-1 pb-1 pt-0.5">
             <BrandWordmark />
           </div>
@@ -1590,7 +1645,7 @@ export default function HomePage() {
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-                    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-2 sm:p-3 [scrollbar-width:thin] xl:gap-3 xl:p-5">
 
             {/* نوار بالا: خوش‌آمد + جستجو + تاریخ */}
             <div className="flex flex-wrap items-center gap-2">
@@ -1643,7 +1698,7 @@ export default function HomePage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => loadDash(true)}
+                  onClick={() => loadDash()}
                   disabled={refreshing}
                   className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0a2233]/75 px-3 py-3 text-xs font-bold text-white/80 backdrop-blur transition hover:bg-white/10 disabled:opacity-50"
                   title="بروزرسانی اطلاعات"
@@ -1677,8 +1732,9 @@ export default function HomePage() {
                 {[
                   {
                     label: "کل سفارشات",
-                    value: faNum(stats.ordersCount),
-                    unit: "سفارش",
+                    href: "/invoices",
+                    value: faNum(stats.todayOrdersCount),
+                    unit: `${faNum(stats.todayInvoicesCount)} فاکتور`,
                     icon: "cart",
                     delta: stats.growth.count,
                     series: stats.months.map((m) => m.count),
@@ -1686,24 +1742,42 @@ export default function HomePage() {
                   },
                   {
                     label: "خروجی تولید",
-                    value: faNum(Math.round(stats.meterage)),
+                    href: "/reports?tab=production",
+                    value: faNum(Math.round(totalDoneMeterage)),
                     unit: "متر مربع",
                     icon: "layers",
                     delta: stats.growth.meterage,
                     series: stats.months.map((m) => m.meterage),
                     tint: "border-teal-300/40 bg-gradient-to-br from-teal-400/90 to-cyan-600/80",
                   },
-                  {
-                    label: "درآمد",
-                    value: fmtMoney(stats.revenue),
-                    unit: "تومان",
-                    icon: "cash",
-                    delta: stats.growth.revenue,
-                    series: stats.months.map((m) => m.value),
-                    tint: "border-sky-300/40 bg-gradient-to-br from-sky-400/90 to-blue-600/80",
-                  },
+                  ...(isProductionOnly
+                    ? [
+                        {
+                          label: "متراژ باقی مانده",
+                          href: stationQueueHref,
+                          value: faNum(Number(myStation?.remainingMeterage) || 0),
+                          unit: "متر مربع",
+                          icon: "layers",
+                          delta: null as number | null,
+                          series: stats.months.map(() => 0),
+                          tint: "border-sky-300/40 bg-gradient-to-br from-sky-400/90 to-blue-600/80",
+                        },
+                      ]
+                    : [
+                        {
+                          label: "درآمد",
+                          href: "/reports?tab=sales",
+                          value: fmtMoney(stats.todayRevenue),
+                          unit: "تومان",
+                          icon: "cash",
+                          delta: stats.growth.revenue,
+                          series: stats.months.map((m) => m.value),
+                          tint: "border-sky-300/40 bg-gradient-to-br from-sky-400/90 to-blue-600/80",
+                        },
+                      ]),
                   {
                     label: "مشتریان فعال",
+                    href: "/customers",
                     value: faNum(stats.customers),
                     unit: "مشتری",
                     icon: "users",
@@ -1717,6 +1791,7 @@ export default function HomePage() {
                     className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl sm:p-5"
                   >
                     <span className="pointer-events-none absolute -left-10 -top-12 h-28 w-28 rounded-full bg-cyan-400/20 blur-2xl" />
+                    <Link href={k.href} className="absolute inset-0 z-10" aria-label={k.label} />
                     <div className="relative flex items-start justify-between gap-2">
                       <p className="whitespace-nowrap pt-1.5 text-[13px] font-bold text-white sm:text-[15px]">{k.label}</p>
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/40 bg-cyan-400/20 text-cyan-200 shadow-[0_0_26px_-4px_rgba(34,211,238,0.9)]">
@@ -1790,7 +1865,7 @@ export default function HomePage() {
                   <div className="grid grid-cols-2 gap-2">
                     {[
                       { href: "/order/new", title: "ثبت سفارش", icon: "cart" },
-                      { href: "/order", title: "ثبت استعلام", icon: "doc" },
+                      { href: "/order", title: "پیگیری پیش‌فاکتورها", icon: "doc" },
                       { href: "/customers", title: "افزودن مشتری", icon: "user" },
                       { href: "/reports", title: "مشاهده گزارش‌ها", icon: "chart" },
                     ].map((a) => (
@@ -1952,7 +2027,9 @@ export default function HomePage() {
 
                 <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl md:order-1">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="text-base font-black text-white">وضعیت سفارشات</p>
+                    <Link href="/production/dashboard" className="text-base font-black text-white hover:text-cyan-200">
+                      وضعیت سفارشات ←
+                    </Link>
                     <span className="grid h-5 w-5 place-items-center rounded-full border border-white/15 text-[9px] font-bold text-white/50">
                       !
                     </span>

@@ -817,7 +817,7 @@ export default function InvoicesPage() {
   }
 
   const thClass =
-    "p-3 font-bold whitespace-nowrap text-center cursor-pointer select-none hover:bg-teal-500/25 transition"
+    "px-0.5 py-1 font-bold text-center cursor-pointer select-none hover:bg-teal-500/25 transition"
 
   const chip = (active: boolean) =>
     `rounded-lg px-3 py-1 text-sm font-bold transition ${
@@ -828,7 +828,7 @@ export default function InvoicesPage() {
 
   return (
     <div
-      className="min-h-screen lg:app-h lg:overflow-hidden p-4 bg-cover bg-center bg-fixed"
+      className="app-min-h p-1 md:p-2 bg-cover bg-center bg-fixed"
       style={{
         backgroundImage:
           "linear-gradient(180deg, rgba(5,13,21,0.9) 0%, rgba(7,18,32,0.82) 45%, rgba(3,7,12,0.94) 100%), url('/background.png')",
@@ -844,7 +844,7 @@ export default function InvoicesPage() {
       </a>
       <div className="pointer-events-none fixed inset-0 bg-black/5" />
 
-      <div className="relative z-10 max-w-[1920px] mx-auto lg:h-full lg:flex lg:flex-col">
+      <div className="relative z-10 w-full mx-auto flex flex-col lg:app-h-inset-sm lg:overflow-hidden">
         <div className="mb-2 lg:shrink-0 flex items-center justify-between rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-2.5 shadow-lg border border-teal-500/20">
           <div className="w-48" />
           <div className="text-center flex-1">
@@ -853,7 +853,7 @@ export default function InvoicesPage() {
               نرم‌افزار اخوان | شیشه و آینه
             </p>
           </div>
-          <div className="flex gap-3 flex-wrap justify-end">
+          <div className="flex gap-1 flex-wrap justify-end">
             {canSyncSepidar && (
               <button
                 type="button"
@@ -882,7 +882,7 @@ export default function InvoicesPage() {
         </div>
 
         <div className="mb-2 lg:shrink-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-2.5 shadow-lg border border-teal-500/20">
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <div className="mb-2 flex flex-wrap items-center gap-1">
             <span className="text-sm font-bold text-blue-900 ml-1">نمایش:</span>
             <button
               type="button"
@@ -1010,18 +1010,18 @@ export default function InvoicesPage() {
         <div
           id="invoice-table"
           tabIndex={-1}
-          className="rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-2 shadow-lg border border-teal-500/20 overflow-auto min-h-[260px] lg:flex-1 lg:min-h-0 focus:outline-none focus:ring-2 focus:ring-teal-400"
+          className="rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-1 shadow-lg border border-teal-500/20 overflow-auto min-h-[260px] lg:flex-1 lg:min-h-0 focus:outline-none focus:ring-2 focus:ring-teal-400"
         >
           {loading ? (
             <p className="text-center text-blue-700 py-16 text-xl font-bold">
               در حال بارگذاری...
             </p>
           ) : (
-            <table className="w-full text-sm text-blue-900 border-collapse">
+            <table className="w-full text-[10px] text-blue-900 border-collapse">
               <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(20,184,166,0.35)]">
                 <tr className="border-b border-teal-500/30 bg-teal-100 text-right">
                   {canSyncSepidar && (
-                    <th className="p-3 font-bold text-center w-10">
+                    <th className="px-0.5 py-1 font-bold text-center w-10">
                       <input
                         type="checkbox"
                         checked={allSelectableChecked}
@@ -1031,7 +1031,7 @@ export default function InvoicesPage() {
                       />
                     </th>
                   )}
-                  <th className="p-3 font-bold text-center">ردیف</th>
+                  <th className="px-0.5 py-1 font-bold text-center">ردیف</th>
                   <th
                     className={thClass}
                     onClick={() => toggleSort("customerCode")}
@@ -1048,7 +1048,7 @@ export default function InvoicesPage() {
                     ش سفارش{sortIndicator("orderNumber")}
                   </th>
                   <th
-                    className={thClass}
+                    className={`${thClass} w-[70px] whitespace-nowrap`}
                     onClick={() => toggleSort("customerOrderNumber")}
                   >
                     ش سفارش مشتری{sortIndicator("customerOrderNumber")}
@@ -1057,19 +1057,19 @@ export default function InvoicesPage() {
                     className={thClass}
                     onClick={() => toggleSort("orderDate")}
                   >
-                    تاریخ پیش‌فاکتور{sortIndicator("orderDate")}
+                    ت. پیش‌فاکتور{sortIndicator("orderDate")}
                   </th>
                   <th
                     className={thClass}
                     onClick={() => toggleSort("invoiceDate")}
                   >
-                    تاریخ فاکتور{sortIndicator("invoiceDate")}
+                    ت. فاکتور{sortIndicator("invoiceDate")}
                   </th>
                   <th
                     className={thClass}
                     onClick={() => toggleSort("deliveryDate")}
                   >
-                    تاریخ تحویل{sortIndicator("deliveryDate")}
+                    ت. تحویل{sortIndicator("deliveryDate")}
                   </th>
                   <th className={thClass} onClick={() => toggleSort("priority")}>
                     اولویت{sortIndicator("priority")}
@@ -1108,7 +1108,7 @@ export default function InvoicesPage() {
                     className={thClass}
                     onClick={() => toggleSort("installationDate")}
                   >
-                    تاریخ نصب{sortIndicator("installationDate")}
+                    ت. نصب{sortIndicator("installationDate")}
                   </th>
                   <th
                     className={thClass}
@@ -1119,9 +1119,9 @@ export default function InvoicesPage() {
                   <th className={thClass} onClick={() => toggleSort("salesRep")}>
                     منتقل‌کننده{sortIndicator("salesRep")}
                   </th>
-                  <th className="p-3 font-bold text-center">سپیدار</th>
-                  <th className="p-3 font-bold text-center">پیامک</th>
-                  <th className="p-3 font-bold text-center">عملیات</th>
+                  <th className="px-0.5 py-1 font-bold text-center">سپیدار</th>
+                  <th className="px-0.5 py-1 font-bold text-center">پیامک</th>
+                  <th className="px-0.5 py-1 font-bold text-center">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -1137,7 +1137,7 @@ export default function InvoicesPage() {
                     >
                       {canSyncSepidar && (
                         <td
-                          className="p-3 text-center"
+                          className="px-0.5 py-1 text-center"
                           onClick={(e) => e.stopPropagation()}
                           onDoubleClick={(e) => e.stopPropagation()}
                         >
@@ -1150,73 +1150,82 @@ export default function InvoicesPage() {
                           />
                         </td>
                       )}
-                      <td className="p-3 text-center font-bold">{index + 1}</td>
-                      <td className="p-3 text-center font-mono font-semibold text-teal-700 whitespace-nowrap">
+                      <td className="px-0.5 py-1 text-center font-bold">{index + 1}</td>
+                      <td className="px-0.5 py-1 text-center font-mono font-semibold text-teal-700 whitespace-nowrap">
                         {customerCode || "—"}
                       </td>
-                      <td className="p-3 font-bold whitespace-nowrap">
+                      <td
+                        className="px-0.5 py-1 font-bold max-w-[130px] truncate"
+                        title={item.customer?.name || ""}
+                      >
                         {item.customer?.name || "—"}
                       </td>
-                      <td className="p-3 font-semibold text-center">
+                      <td className="px-0.5 py-1 font-semibold text-center">
                         {item.orderNumber}
                       </td>
-                      <td className="p-3 font-semibold text-center">
+                      <td className="px-0.5 py-1 font-semibold text-center whitespace-nowrap">
                         {item.customerOrderNumber || "—"}
                       </td>
-                      <td className="p-3 whitespace-nowrap text-center">
+                      <td className="px-0.5 py-1 whitespace-nowrap text-center">
                         {formatDate(getPreInvoiceDate(item))}
                       </td>
-                      <td className="p-3 whitespace-nowrap text-center font-semibold text-teal-800">
+                      <td className="px-0.5 py-1 whitespace-nowrap text-center font-semibold text-teal-800">
                         {formatDate(getInvoiceDate(item))}
                       </td>
-                      <td className="p-3 whitespace-nowrap text-center">
+                      <td className="px-0.5 py-1 whitespace-nowrap text-center">
                         {formatDate(item.deliveryDate)}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="px-0.5 py-1 text-center">
                         {item.priority || "عادی"}
                       </td>
-                      <td className="p-3 text-center font-semibold">
+                      <td className="px-0.5 py-1 text-center font-semibold">
                         {item.totalMeterage?.toFixed(4) || "0"}
                       </td>
-                      <td className="p-3 text-center font-semibold">
+                      <td className="px-0.5 py-1 text-center font-semibold">
                         {item.totalQuantity || 0}
                       </td>
-                      <td className="p-3 text-left font-bold text-teal-800 whitespace-nowrap">
+                      <td className="px-0.5 py-1 text-left font-bold text-teal-800 whitespace-nowrap">
                         {formatPrice(getTotalPrice(item))}
                       </td>
-                      <td className="p-3 text-left font-semibold text-orange-700 whitespace-nowrap">
+                      <td className="px-0.5 py-1 text-left font-semibold text-orange-700 whitespace-nowrap">
                         {item.discountAmount
                           ? formatPrice(item.discountAmount)
                           : "—"}
                       </td>
-                      <td className="p-3 text-left font-semibold text-amber-700 whitespace-nowrap">
+                      <td className="px-0.5 py-1 text-left font-semibold text-amber-700 whitespace-nowrap">
                         {vat ? formatPrice(vat) : "—"}
                       </td>
-                      <td className="p-3 text-center whitespace-nowrap">
+                      <td className="px-0.5 py-1 text-center whitespace-nowrap">
                         {item.installationDate
                           ? formatDate(item.installationDate)
                           : "—"}
                       </td>
-                      <td className="p-3 text-center text-xs font-semibold text-blue-800">
+                      <td
+                        className="px-0.5 py-1 text-center text-xs font-semibold text-blue-800 max-w-[80px] truncate"
+                        title={item.salesRep || ""}
+                      >
                         {item.salesRep || "—"}
                       </td>
-                      <td className="p-3 text-center text-xs font-semibold text-blue-800">
+                      <td
+                        className="px-0.5 py-1 text-center text-xs font-semibold text-blue-800 max-w-[80px] truncate"
+                        title={getInvoiceExpert(item)}
+                      >
                         {getInvoiceExpert(item)}
                       </td>
                       <td
-                        className="p-3 text-center"
+                        className="px-0.5 py-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
                         {item.sepidarSyncStatus === "SUCCESS" ? (
                           <span
-                            className="inline-block rounded-lg bg-green-100 text-green-800 text-xs font-bold px-2 py-1"
+                            className="inline-block rounded-lg bg-green-100 text-green-800 text-[11px] font-bold px-1.5 py-0.5"
                             title={item.sepidarInvoiceId || ""}
                           >
                             ✓ ارسال‌شده
                           </span>
                         ) : item.sepidarSyncStatus === "FAILED" ? (
                           <span
-                            className="inline-block rounded-lg bg-red-100 text-red-800 text-xs font-bold px-2 py-1"
+                            className="inline-block rounded-lg bg-red-100 text-red-800 text-[11px] font-bold px-1.5 py-0.5"
                             title={item.sepidarSyncError || ""}
                           >
                             خطا
@@ -1230,13 +1239,13 @@ export default function InvoicesPage() {
                         )}
                       </td>
                       <td
-                        className="p-3 text-center"
+                        className="px-0.5 py-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex flex-col gap-1 items-center">
                           {item.smsStatus === "SENT" ? (
                             <span
-                              className="inline-block rounded-lg bg-green-100 text-green-800 text-xs font-bold px-2 py-1"
+                              className="inline-block rounded-lg bg-green-100 text-green-800 text-[11px] font-bold px-1.5 py-0.5"
                               title={
                                 item.smsSentAt
                                   ? `ارسال: ${formatDate(item.smsSentAt)}`
@@ -1247,7 +1256,7 @@ export default function InvoicesPage() {
                             </span>
                           ) : item.smsStatus === "FAILED" ? (
                             <span
-                              className="inline-block rounded-lg bg-red-100 text-red-800 text-xs font-bold px-2 py-1"
+                              className="inline-block rounded-lg bg-red-100 text-red-800 text-[11px] font-bold px-1.5 py-0.5"
                               title={item.smsError || ""}
                             >
                               خطا
@@ -1262,7 +1271,7 @@ export default function InvoicesPage() {
                               e.stopPropagation()
                               sendSmsToCustomer(item)
                             }}
-                            className="rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-bold text-white transition focus:ring-2 focus:ring-sky-400"
+                            className="rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-2 py-1 text-[11px] font-bold text-white transition focus:ring-2 focus:ring-sky-400"
                             title={item.smsError || "ارسال پیامک ثبت سفارش به مشتری"}
                           >
                             {smsSendingId === item.id
@@ -1276,13 +1285,13 @@ export default function InvoicesPage() {
                         </div>
                       </td>
                       <td
-                        className="p-3 text-center"
+                        className="px-0.5 py-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex flex-col gap-1 items-center">
                           <Link
                             href={`/order/new?edit=${item.id}`}
-                            className="inline-block rounded-lg bg-blue-500/20 hover:bg-blue-500/40 px-3 py-1.5 text-xs font-bold text-blue-900 transition focus:ring-2 focus:ring-blue-400"
+                            className="inline-block rounded-lg bg-blue-500/20 hover:bg-blue-500/40 px-2 py-1 text-[11px] font-bold text-blue-900 transition focus:ring-2 focus:ring-blue-400"
                             onClick={(e) => e.stopPropagation()}
                           >
                             ویرایش
@@ -1299,7 +1308,7 @@ export default function InvoicesPage() {
                                 e.stopPropagation()
                                 sendToSepidar(item)
                               }}
-                              className="rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-bold text-white transition focus:ring-2 focus:ring-indigo-400"
+                              className="rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-2 py-1 text-[11px] font-bold text-white transition focus:ring-2 focus:ring-indigo-400"
                               title={
                                 item.sepidarSyncStatus === "SUCCESS"
                                   ? `ارسال‌شده: ${item.sepidarInvoiceId}`
@@ -1312,7 +1321,7 @@ export default function InvoicesPage() {
                                 : item.sepidarSyncStatus === "SUCCESS"
                                   ? "✓ سپیدار"
                                   : item.sepidarSyncStatus === "FAILED"
-                                    ? "تلاش مجدد سپیدار"
+                                    ? "تلاش مجدد"
                                     : "ارسال سپیدار"}
                             </button>
                           )}
@@ -1322,9 +1331,10 @@ export default function InvoicesPage() {
                               e.stopPropagation()
                               setRevertItem(item)
                             }}
-                            className="rounded-lg bg-amber-500/30 hover:bg-amber-500/50 px-3 py-1.5 text-xs font-bold text-amber-900 transition focus:ring-2 focus:ring-amber-400"
+                            className="rounded-lg bg-amber-500/30 hover:bg-amber-500/50 px-2 py-1 text-[11px] font-bold text-amber-900 transition focus:ring-2 focus:ring-amber-400"
+                            title="برگشت به پیش‌فاکتور"
                           >
-                            برگشت به پیش‌فاکتور
+                            برگشت
                           </button>
                         </div>
                       </td>
@@ -1343,7 +1353,7 @@ export default function InvoicesPage() {
         </div>
 
         {!loading && filtered.length > 0 && (
-          <div className="mt-2 lg:shrink-0 rounded-2xl bg-teal-600/10 backdrop-blur-2xl p-1.5 shadow-lg border border-teal-500/30">
+          <div className="mt-2 lg:shrink-0 rounded-2xl bg-teal-600/10 backdrop-blur-2xl p-1 shadow-lg border border-teal-500/30">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
               <div className="rounded-lg bg-white/50 border border-teal-500/20 px-2 py-1 text-center">
                 <p className="text-xs text-blue-700">تعداد کل</p>
@@ -1424,7 +1434,7 @@ export default function InvoicesPage() {
                 برش می‌شود و تغییر خدمات فقط لیبل و مسیر ایستگاه‌ها را اصلاح می‌کند.
               </p>
             </div>
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-1 justify-end">
               <button
                 onClick={() => setRevertItem(null)}
                 disabled={reverting}

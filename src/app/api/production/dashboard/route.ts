@@ -34,27 +34,53 @@ export async function GET() {
       }),
     ])
 
-    // تعداد کار آماده / در حال انجام در هر ایستگاه
-    const stationStats = []
-    for (const st of stations) {
-      const waiting = await prisma.productionItemStation.count({
-        where: { stationId: st.id, status: "در انتظار" },
-      })
-      const doing = await prisma.productionItemStation.count({
-        where: { stationId: st.id, status: "در حال انجام" },
-      })
-      const done = await prisma.productionItemStation.count({
-        where: { stationId: st.id, status: "تکمیل شده" },
-      })
-      stationStats.push({
+    // تعداد کار آماده / در حال انجام و متراژ انجام‌شده/باقی‌مانده در هر ایستگاه
+    const allStationRows = await prisma.productionItemStation.findMany({
+      where: { stationId: { in: stations.map((s) => s.id) } },
+      select: {
+        stationId: true,
+        status: true,
+        productionItem: {
+          select: {
+            meterage: true,
+            productionOrder: {
+              select: { order: { select: { status: true } } },
+            },
+          },
+        },
+      },
+    })
+
+    const stationStats = stations.map((st) => {
+      let waiting = 0
+      let doing = 0
+      let done = 0
+      let doneMeterage = 0
+      let remainingMeterage = 0
+      for (const row of allStationRows) {
+        if (row.stationId !== st.id) continue
+        if (row.status === "در انتظار") waiting++
+        else if (row.status === "در حال انجام") doing++
+        else if (row.status === "تکمیل شده") done++
+
+        // فقط سفارش‌هایی که فاکتور قطعی دارند (مثل کارتابل ایستگاه)
+        if (row.productionItem?.productionOrder?.order?.status !== "فاکتور") continue
+        const meterage = Number(row.productionItem?.meterage) || 0
+        if (row.status === "تکمیل شده") doneMeterage += meterage
+        else if (row.status === "در انتظار" || row.status === "در حال انجام")
+          remainingMeterage += meterage
+      }
+      return {
         id: st.id,
         name: st.name,
         waiting,
         doing,
         done,
         active: waiting + doing,
-      })
-    }
+        doneMeterage: Number(doneMeterage.toFixed(2)),
+        remainingMeterage: Number(remainingMeterage.toFixed(2)),
+      }
+    })
 
     // آخرین سفارش‌های تولید
     const recentOrders = await prisma.productionOrder.findMany({

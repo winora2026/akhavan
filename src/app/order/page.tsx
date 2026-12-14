@@ -249,7 +249,7 @@ const formatPrice = (n: number) =>
   Math.round(n || 0).toLocaleString("fa-IR")
 
 const thClass =
-  "p-3 font-bold text-center cursor-pointer select-none hover:bg-teal-200/60 whitespace-nowrap"
+  "p-1 font-bold text-center cursor-pointer select-none hover:bg-teal-200/60"
 
 export default function PreInvoicesPage() {
   const [orders, setOrders] = useState<OrderFromApi[]>([])
@@ -748,7 +748,7 @@ export default function PreInvoicesPage() {
 
   return (
     <div
-      className="app-min-h p-3 md:p-4 bg-cover bg-center bg-fixed"
+      className="app-min-h p-1 md:p-2 bg-cover bg-center bg-fixed"
       dir="rtl"
       style={{
         fontFamily: "Vazirmatn, Tahoma, sans-serif",
@@ -757,7 +757,7 @@ export default function PreInvoicesPage() {
       }}
     >
       <div className="pointer-events-none fixed inset-0 bg-black/20" />
-      <div className="relative z-10 max-w-[1800px] mx-auto flex flex-col lg:app-h-inset-sm lg:overflow-hidden">
+      <div className="relative z-10 w-full mx-auto flex flex-col lg:app-h-inset-sm lg:overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2 lg:shrink-0">
           <div>
             <h1 className="text-2xl md:text-3xl font-black text-blue-950">
@@ -795,7 +795,7 @@ export default function PreInvoicesPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white/85 backdrop-blur border border-teal-500/25 p-3 mb-2 lg:shrink-0 shadow">
+        <div className="rounded-2xl bg-white/85 backdrop-blur border border-teal-500/25 p-1 mb-2 lg:shrink-0 shadow">
           <div className="flex flex-wrap gap-2 mb-2">
             <button
               type="button"
@@ -952,10 +952,10 @@ export default function PreInvoicesPage() {
               در حال بارگذاری...
             </p>
           ) : (
-            <table className="w-full text-sm text-blue-900 border-collapse">
+            <table className="w-full text-[10px] text-blue-900 border-collapse">
               <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(20,184,166,0.35)]">
                 <tr className="border-b border-teal-500/30 bg-teal-100 text-right">
-                  <th className="p-3 font-bold text-center">ردیف</th>
+                  <th className="p-1 font-bold text-center">ردیف</th>
                   <th
                     className={thClass}
                     onClick={() => toggleSort("customerCode")}
@@ -972,7 +972,7 @@ export default function PreInvoicesPage() {
                     ش سفارش{sortIndicator("orderNumber")}
                   </th>
                   <th
-                    className={thClass}
+                    className={`${thClass} w-[88px] whitespace-nowrap`}
                     onClick={() => toggleSort("customerOrderNumber")}
                   >
                     ش سفارش مشتری{sortIndicator("customerOrderNumber")}
@@ -1034,8 +1034,8 @@ export default function PreInvoicesPage() {
                   <th className={thClass} onClick={() => toggleSort("salesRep")}>
                     کارشناس{sortIndicator("salesRep")}
                   </th>
-                  <th className="p-3 font-bold text-center">ویرایش</th>
-                  <th className="p-3 font-bold text-center">عملیات</th>
+                  <th className="p-1 font-bold text-center">ویرایش</th>
+                  <th className="p-1 font-bold text-center">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -1051,20 +1051,20 @@ export default function PreInvoicesPage() {
                         isInv ? "bg-amber-50/40" : "bg-white/30"
                       }`}
                     >
-                      <td className="p-3 text-center font-bold">{index + 1}</td>
-                      <td className="p-3 text-center font-mono font-semibold text-teal-700 whitespace-nowrap">
+                      <td className="p-1 text-center font-bold">{index + 1}</td>
+                      <td className="p-1 text-center font-mono font-semibold text-teal-700 whitespace-nowrap">
                         <bdi>{getCustomerCode(item) || "—"}</bdi>
                       </td>
-                      <td className="p-3 font-bold whitespace-nowrap">
+                      <td className="p-1 font-bold">
                         {item.customer?.name || "—"}
                       </td>
-                      <td className="p-3 font-semibold text-center">
+                      <td className="p-1 font-semibold text-center">
                         {item.orderNumber}
                       </td>
-                      <td className="p-3 font-semibold text-center">
+                      <td className="p-1 font-semibold text-center whitespace-nowrap">
                         {item.customerOrderNumber || "—"}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-1 text-center">
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                             isInv
@@ -1075,44 +1075,44 @@ export default function PreInvoicesPage() {
                           {isInv ? "فاکتور" : "پیش‌فاکتور"}
                         </span>
                       </td>
-                      <td className="p-3 whitespace-nowrap text-center">
+                      <td className="p-1 whitespace-nowrap text-center">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="p-3 whitespace-nowrap text-center">
+                      <td className="p-1 whitespace-nowrap text-center">
                         {formatDate(item.deliveryDate)}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-1 text-center">
                         {item.priority || "عادی"}
                       </td>
-                      <td className="p-3 text-center font-semibold">
+                      <td className="p-1 text-center font-semibold">
                         {item.totalMeterage?.toFixed(4) || "0"}
                       </td>
-                      <td className="p-3 text-center font-semibold">
+                      <td className="p-1 text-center font-semibold">
                         {item.totalQuantity || 0}
                       </td>
-                      <td className="p-3 text-left font-bold text-teal-800 whitespace-nowrap">
+                      <td className="p-1 text-left font-bold text-teal-800 whitespace-nowrap">
                         {formatPrice(getTotalPrice(item))}
                       </td>
-                      <td className="p-3 text-left font-semibold text-orange-700 whitespace-nowrap">
+                      <td className="p-1 text-left font-semibold text-orange-700 whitespace-nowrap">
                         {item.discountAmount
                           ? formatPrice(item.discountAmount)
                           : "—"}
                       </td>
-                      <td className="p-3 text-left font-semibold text-amber-700 whitespace-nowrap">
+                      <td className="p-1 text-left font-semibold text-amber-700 whitespace-nowrap">
                         {vat ? formatPrice(vat) : "—"}
                       </td>
-                      <td className="p-3 text-center whitespace-nowrap">
+                      <td className="p-1 text-center whitespace-nowrap">
                         {item.installationDate
                           ? formatDate(item.installationDate)
                           : "—"}
                       </td>
-                      <td className="p-3 text-center text-xs font-semibold text-blue-800">
+                      <td className="p-1 text-center text-xs font-semibold text-blue-800">
                         {isInv
                           ? item.convertedBy || item.salesRep || "—"
                           : item.salesRep || "—"}
                       </td>
                       <td
-                        className="p-3 text-center"
+                        className="p-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
                         {!isInv ? (
@@ -1132,11 +1132,11 @@ export default function PreInvoicesPage() {
                         )}
                       </td>
                       <td
-                        className="p-3 text-center"
+                        className="p-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
                         {!isInv ? (
-                          <div className="flex flex-wrap gap-1.5 justify-center">
+                          <div className="flex flex-wrap gap-1 justify-center">
                             <button
                               onClick={() => setConfirmItem(item)}
                               className="rounded-lg bg-teal-500 hover:bg-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow transition focus:ring-2 focus:ring-teal-300"
@@ -1181,7 +1181,7 @@ export default function PreInvoicesPage() {
         </div>
 
         {!loading && filtered.length > 0 && (
-          <div className="mt-2 lg:shrink-0 rounded-2xl bg-teal-600/10 backdrop-blur-2xl p-1.5 shadow-lg border border-teal-500/30">
+          <div className="mt-2 lg:shrink-0 rounded-2xl bg-teal-600/10 backdrop-blur-2xl p-1 shadow-lg border border-teal-500/30">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
               <div className="rounded-lg bg-white/50 border border-teal-500/20 px-2 py-1 text-center">
                 <p className="text-xs text-blue-700">تعداد کل</p>
@@ -1276,7 +1276,7 @@ export default function PreInvoicesPage() {
               </p>
 
               {newDates && (
-                <div className="rounded-xl bg-teal-50 border border-teal-200 p-3 text-sm">
+                <div className="rounded-xl bg-teal-50 border border-teal-200 p-1 text-sm">
                   {confirmItem.invoicedAt ? (
                     <p>
                       تاریخ فاکتور (اولیه):{" "}
@@ -1319,7 +1319,7 @@ export default function PreInvoicesPage() {
                 <li>سفارش به‌صورت خودکار وارد تولید می‌شود</li>
               </ul>
             </div>
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-1 justify-end">
               <button
                 onClick={() => setConfirmItem(null)}
                 disabled={sending}
@@ -1375,7 +1375,7 @@ export default function PreInvoicesPage() {
               className="w-full rounded-xl border border-amber-400 px-3 py-2 mb-4 font-semibold"
               placeholder="مثلاً: انصراف مشتری / قیمت / اشتباه ثبت / ..."
             />
-            <div className="flex gap-3 justify-end">
+            <div className="flex gap-1 justify-end">
               <button
                 type="button"
                 disabled={cancelling}

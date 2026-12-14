@@ -643,12 +643,6 @@ export default function StationQueuePage() {
     setSelectedReadyIds([])
   }, [openOrderKey, selectedStationId])
 
-  useEffect(() => {
-    if (!selectedStationId) return
-    const t = setInterval(() => fetchQueue(true), 60_000)
-    return () => clearInterval(t)
-  }, [selectedStationId])
-
   // اسم اپراتور هر ایستگاه در همین مرورگر ذخیره می‌شود (جدا برای هر تب/ایستگاه)
   useEffect(() => {
     if (!stationLocked) return
