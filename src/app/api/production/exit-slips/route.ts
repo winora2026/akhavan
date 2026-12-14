@@ -206,10 +206,20 @@ export async function POST(req: Request) {
         productionItemId: { in: productionItemIds },
         exitSlip: { status: { not: "ابطال" } },
       },
-      select: { barcode: true, productName: true },
+      select: { productionItemId: true, barcode: true, productName: true },
     })
-    if (alreadyExited.length > 0) {
-      const names = alreadyExited
+    // قطعه‌ای که بعد از خروج خدمت جدید گرفته و دوباره به بارگیری برگشته
+    // (ردیف بارگیری‌اش در حال انجام است)، حتی اگر قبلاً در برگهٔ خروج ثبت شده باشد
+    // دوباره قابل صدور برگهٔ خروج است.
+    const blockingExited = alreadyExited.filter((a) => {
+      const pi = productionItems.find((p) => p.id === a.productionItemId)
+      const loadingRow = pi?.stations?.find((s: any) =>
+        (s.station?.name || "").includes("بارگیری")
+      )
+      return !(loadingRow && loadingRow.status === "در حال انجام")
+    })
+    if (blockingExited.length > 0) {
+      const names = blockingExited
         .map((a) => a.barcode || a.productName)
         .join("، ")
       return NextResponse.json(
@@ -222,6 +232,7 @@ export async function POST(req: Request) {
     const productionItems = await prisma.productionItem.findMany({
       where: { id: { in: productionItemIds } },
       include: {
+        stations: { include: { station: true } },
         productionOrder: {
           include: {
             order: { include: { customer: true, items: true } },

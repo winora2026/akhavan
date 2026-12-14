@@ -185,14 +185,18 @@ export async function GET(req: Request) {
     }[] = []
 
     for (const item of prodItems) {
-      if (exitedIds.has(item.id)) continue
-
       const order = item.productionOrder?.order
       const readyRow = item.stations.find((s) => readyIds.includes(s.stationId))
       const loadingRow =
         loadingIds.length > 0
           ? item.stations.find((s) => loadingIds.includes(s.stationId))
           : undefined
+      // قطعه‌ای که بعد از خروج خدمت جدید گرفته و دوباره به بارگیری/انبار برگشته،
+      // حتی اگر قبلاً در برگهٔ خروج ثبت شده باشد، باید در لیست دیده شود.
+      const reworked =
+        (!!readyRow && !isClosed(readyRow.status)) ||
+        (!!loadingRow && loadingRow.status === "در حال انجام")
+      if (exitedIds.has(item.id) && !reworked) continue
       const readyDone = readyRow?.status === "تکمیل شده"
       const loadingDone = loadingRow?.status === "تکمیل شده"
       // اگر انبار آماده تحویل دوباره باز شده (خدمت جدید به قطعه اضافه شده)، قطعه

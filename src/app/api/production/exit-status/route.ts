@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic"
 /**
  * قطعاتی که در یک برگه‌ی خروج فعال (غیر ابطال) ثبت شده‌اند.
  * همان تعریفی که صدور برگه‌ی خروج و صفحه‌ی جزئیات سفارش برای «خروج خورده» استفاده می‌کنند.
+ * قطعه‌ای که بعد از خروج خدمت جدید گرفته و دوباره به بارگیری برگشته (ردیف بارگیری‌اش
+ * در حال انجام است) دیگر «خروج خورده» حساب نمی‌شود تا بتوان دوباره برگه صادر کرد.
  */
 export async function GET() {
   try {
@@ -15,11 +17,36 @@ export async function GET() {
       select: { productionItemId: true, barcode: true },
     })
 
-    const exitedItemIds = Array.from(
+    const ids = Array.from(
       new Set(rows.map((r) => r.productionItemId).filter(Boolean))
-    )
+    ) as string[]
+
+    // ردیف بارگیریِ هر قطعه را برای تشخیص «برگشت‌خورده» می‌خوانیم
+    const items = ids.length
+      ? await prisma.productionItem.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true,
+            stations: { select: { status: true, station: { select: { name: true } } } },
+          },
+        })
+      : []
+    const reworked = new Set<string>()
+    for (const it of items) {
+      const loadRow = it.stations.find((s) =>
+        (s.station?.name || "").includes("بارگیری")
+      )
+      if (loadRow && loadRow.status === "در حال انجام") reworked.add(it.id)
+    }
+
+    const exitedItemIds = ids.filter((id) => !reworked.has(id))
     const exitedBarcodes = Array.from(
-      new Set(rows.map((r) => r.barcode).filter((b): b is string => !!b))
+      new Set(
+        rows
+          .filter((r) => !reworked.has(r.productionItemId as string))
+          .map((r) => r.barcode)
+          .filter((b): b is string => !!b)
+      )
     )
 
     return NextResponse.json({ exitedItemIds, exitedBarcodes })
