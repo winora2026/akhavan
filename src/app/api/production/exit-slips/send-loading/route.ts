@@ -118,7 +118,11 @@ export async function POST(req: Request) {
         failed.push(`${label} (مسیر بارگیری ندارد)`)
         continue
       }
-      if (isClosed(loadRow.status) || loadRow.status === "در حال انجام") {
+      const readyOpen = !!readyRow && !isClosed(readyRow.status)
+      if (
+        loadRow.status === "در حال انجام" ||
+        (isClosed(loadRow.status) && !readyOpen)
+      ) {
         skipped++
         continue
       }
@@ -135,9 +139,16 @@ export async function POST(req: Request) {
         })
       }
 
+      // اگر قطعه قبلاً بارگیری/خارج شده بود و بعد خدمت جدیدی گرفته و به انبار
+      // آماده تحویل برگشته، ردیف بارگیری دوباره باز می‌شود.
+      const reopeningLoading = isClosed(loadRow.status)
       await prisma.productionItemStation.update({
         where: { id: loadRow.id },
-        data: { status: "در حال انجام", startedAt: loadRow.startedAt || now },
+        data: {
+          status: "در حال انجام",
+          startedAt: loadRow.startedAt || now,
+          ...(reopeningLoading ? { completedAt: null, quantityOut: 0 } : {}),
+        },
       })
       await prisma.productionItem.update({
         where: { id: item.id },

@@ -1114,7 +1114,15 @@ export default function StationQueuePage() {
     if (steps.length === 0)
       return { text: "در حال بررسی", tone: "pending" as const }
     const load = steps.find((s) => isLoadingName(s.name))
-    if (load && (load.status === "در حال انجام" || stepClosed(load.status)))
+    // اگر انبار آماده تحویل دوباره باز شده (خدمت جدید به قطعه اضافه شده)، قطعه
+    // دوباره در انبار است حتی اگر ردیف بارگیری قبلاً تکمیل شده باشد.
+    const readyWh = steps.find((s) => isReadyWhName(s.name))
+    const readyWhOpen = !!readyWh && !stepClosedIn(steps, readyWh)
+    if (
+      load &&
+      !readyWhOpen &&
+      (load.status === "در حال انجام" || stepClosed(load.status))
+    )
       return { text: "در بارگیری", tone: "loading" as const }
     const blockers = steps.filter(
       (s) =>

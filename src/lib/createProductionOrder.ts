@@ -689,11 +689,14 @@ async function updatePieceInPlace(
     )
     for (const r of fresh) {
       if (r.sequence <= firstNewSeq) continue
-      if (!String(nameById.get(r.stationId) || "").includes("انبار")) continue
+      const rName = String(nameById.get(r.stationId) || "")
+      // انبار و بارگیری ایستگاه فیزیکی نیستند؛ هر دو باید دوباره باز شوند تا قطعه
+      // بعد از انجام خدمت جدید دوباره از انبار به بارگیری برود.
+      if (!rName.includes("انبار") && !rName.includes("بارگیری")) continue
       if (!String(r.status || "").replace(/\u200c/g, " ").includes("تکمیل")) continue
       await prisma.productionItemStation.update({
         where: { id: r.id },
-        data: { status: "در انتظار", quantityOut: 0 },
+        data: { status: "در انتظار", quantityOut: 0, completedAt: null },
       })
       reopenedWarehouse = true
     }

@@ -195,8 +195,12 @@ export async function GET(req: Request) {
           : undefined
       const readyDone = readyRow?.status === "تکمیل شده"
       const loadingDone = loadingRow?.status === "تکمیل شده"
+      // اگر انبار آماده تحویل دوباره باز شده (خدمت جدید به قطعه اضافه شده)، قطعه
+      // دوباره در انبار است حتی اگر ردیف بارگیری قبلاً تکمیل شده باشد.
       const inLoading =
-        !!loadingRow && (loadingRow.status === "در حال انجام" || loadingDone)
+        !!loadingRow &&
+        !(readyRow && !readyDone) &&
+        (loadingRow.status === "در حال انجام" || loadingDone)
 
       const stage: Stage = inLoading ? "loading" : readyDone ? "ready" : "pending"
 
