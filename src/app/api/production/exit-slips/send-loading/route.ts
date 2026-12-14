@@ -83,12 +83,15 @@ export async function POST(req: Request) {
 
     for (const item of items) {
       const label = item.barcode || item.productName
-      if (exitedIds.has(item.id)) {
+      const readyRow = item.stations.find((s) => readyIds.includes(s.stationId))
+      // قطعه‌ای که بعد از خروج خدمت جدید گرفته و به انبار آماده تحویل برگشته
+      // (ردیف انبار آماده تحویلش باز است)، حتی اگر قبلاً در برگهٔ خروج ثبت شده باشد
+      // دوباره قابل انتقال به بارگیری است.
+      const reworked = !!readyRow && !isClosed(readyRow.status)
+      if (exitedIds.has(item.id) && !reworked) {
         skipped++
         continue
       }
-
-      const readyRow = item.stations.find((s) => readyIds.includes(s.stationId))
       // آماده تحویل ایستگاه فیزیکی نیست؛ اگر همه‌ی ایستگاه‌های مسیر رد شده باشند،
       // قطعه مستقیم به بارگیری می‌رود و همان لحظه آماده تحویل هم خودکار تکمیل می‌شود.
       const blockers = item.stations.filter(
