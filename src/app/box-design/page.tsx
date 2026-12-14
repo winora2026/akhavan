@@ -1203,7 +1203,7 @@ export default function BoxDesignPage() {
                             }
                             className={`w-full rounded-xl border border-teal-500/30 bg-white/70 px-3 py-2 ${focusClass}`}
                           >
-                            {[6, 8, 10, 12, 15, 19].map((t) => (
+                            {[4, 6, 8, 10, 12, 15, 19].map((t) => (
                               <option key={t} value={t}>
                                 {t} میل
                               </option>
