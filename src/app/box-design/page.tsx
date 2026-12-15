@@ -531,7 +531,7 @@ function BoxSchematic({
           </filter>
         </defs>
 
-        <rect x="8" y="8" width="744" height="504" rx="20" fill="#ffffff" opacity="0.56" />
+        <rect x="8" y="8" width="744" height="504" rx="20" fill="#ffffff" />
         <rect x="28" y="25" width={isMiter ? 275 : 270} height="38" rx="12" fill={isMiter ? "#fff7ed" : "#ecfeff"} stroke={isMiter ? "#d97706" : col.rim} strokeWidth="1.2" />
         <text x={isMiter ? 165 : 163} y="50" textAnchor="middle" fontSize="16" fontWeight="800" fill={isMiter ? "#9a3412" : col.stroke} style={{ fontFamily: "Vazirmatn, Tahoma, sans-serif" }}>
           {jointTitle}
@@ -1354,7 +1354,7 @@ export default function BoxDesignPage() {
                 {allResults.map((res, idx) => (
                   <div
                     key={boxes[idx].id}
-                    className="rounded-xl border border-teal-500/30 bg-white/80 p-4 flex flex-col"
+                    className="rounded-xl border border-teal-500/30 bg-white p-4 flex flex-col"
                   >
                     <div data-schematic className="flex-1 flex items-center justify-center min-h-[300px]">
                       <BoxSchematic
