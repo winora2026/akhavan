@@ -556,7 +556,7 @@ export default function AttendancePage() {
                     <td className="p-2 text-center">{formatFa(r.date)}</td>
                     <td
                       className={`p-2 text-center font-bold ${
-                        isManualIn(r) ? "text-red-400 font-black" : ""
+                        isManualIn(r) ? "text-red-600 font-black" : ""
                       }`}
                       dir="ltr"
                     >
@@ -564,7 +564,7 @@ export default function AttendancePage() {
                     </td>
                     <td
                       className={`p-2 text-center font-bold ${
-                        isManualOut(r) ? "text-red-400 font-black" : ""
+                        isManualOut(r) ? "text-red-600 font-black" : ""
                       }`}
                       dir="ltr"
                     >
