@@ -523,6 +523,13 @@ html body table tbody [class~="text-red-600"],
 html body table tbody [class~="text-rose-700"] {
   color: #b91c1c !important;
 }
+/* سلول‌هایی که مستقیم کلاس قرمز دارند (مثل ساعت دستی در حضور و غیاب) */
+html body table tbody td[class~="text-red-400"],
+html body table tbody td[class~="text-red-500"],
+html body table tbody td[class~="text-red-600"],
+html body table tbody td[class~="text-red-700"] {
+  color: #dc2626 !important;
+}
 html body table tbody [class~="text-amber-900"],
 html body table tbody [class~="text-amber-800"],
 html body table tbody [class~="text-amber-700"],
