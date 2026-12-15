@@ -561,11 +561,6 @@ export default function AttendancePage() {
                       dir="ltr"
                     >
                       {r.checkIn || "—"}
-                      {r.checkIn && isManualIn(r) && (
-                        <span className="block text-[10px] font-normal text-red-400">
-                          دستی
-                        </span>
-                      )}
                     </td>
                     <td
                       className={`p-2 text-center font-bold ${
@@ -574,11 +569,6 @@ export default function AttendancePage() {
                       dir="ltr"
                     >
                       {r.checkOut || "—"}
-                      {r.checkOut && isManualOut(r) && (
-                        <span className="block text-[10px] font-normal text-red-400">
-                          دستی
-                        </span>
-                      )}
                     </td>
                     <td className="p-2 text-center">
                       {fmtMinShort(r.workMinutes)}
@@ -818,6 +808,8 @@ export default function AttendancePage() {
                     </label>
                     <input
                       type="time"
+                      lang="en-GB"
+                      max="23:59"
                       className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
                       value={form.checkIn}
                       onChange={(e) =>
@@ -833,6 +825,8 @@ export default function AttendancePage() {
                     </label>
                     <input
                       type="time"
+                      lang="en-GB"
+                      max="23:59"
                       className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
                       value={form.checkOut}
                       onChange={(e) =>
@@ -937,6 +931,8 @@ export default function AttendancePage() {
                       </label>
                       <input
                         type="time"
+                        lang="en-GB"
+                        max="23:59"
                         className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
                         value={form.leaveStartTime}
                         onChange={(e) =>
@@ -950,6 +946,8 @@ export default function AttendancePage() {
                       </label>
                       <input
                         type="time"
+                        lang="en-GB"
+                        max="23:59"
                         className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
                         value={form.leaveEndTime}
                         onChange={(e) =>
