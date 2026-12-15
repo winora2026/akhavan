@@ -932,14 +932,17 @@ model AttendanceLog {
   date          DateTime
   checkIn       String?
   checkOut      String?
+  checkInManual Boolean  @default(false)
+  checkOutManual Boolean @default(false)
   workMinutes   Int?
   delayMinutes  Int?
   earlyMinutes  Int?
   overtimeMin   Int?
   shiftName     String?
   // مرخصی ثبت‌شده برای همان روز (استعلاجی / استحقاقی / ساعتی)
-  leaveType     String?
-  leaveMinutes  Int?
+  leaveType         String?
+  leaveDurationType String? // DAILY | HOURLY
+  leaveMinutes      Int?
   deviceName    String?
   source        String   @default("MANUAL") // MANUAL IMPORT API
   notes         String?

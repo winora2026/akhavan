@@ -241,7 +241,11 @@ function normName(s: string) {
 function formatFa(d?: string | null) {
   if (!d) return "—"
   try {
-    return new Date(d).toLocaleDateString("fa-IR")
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(d))
   } catch {
     return "—"
   }

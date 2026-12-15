@@ -6,9 +6,6 @@ import { resolveEmployee } from "@/lib/hr"
 import { applyThursdayRule, computeWorkedMinutes, isTehranThursday, resolveShift } from "@/lib/hr/shift"
 import { computeMetricsWithRules } from "@/lib/hr/employee-rules"
 
-/** نوع‌های مجاز مرخصی در گزارش تردد */
-const LEAVE_TYPES = ["استعلاجی", "استحقاقی", "ساعتی"] as const
-
 // مرز روز به وقت تهران محاسبه می‌شود تا تاریخ شمسی انتخاب‌شده در فرم با رکوردها یکی باشد
 function startOfDay(d: Date) {
   return tehranDayStart(d)
@@ -27,6 +24,9 @@ function minutesBetween(a?: string | null, b?: string | null) {
   const diff = bh * 60 + bm - (ah * 60 + am)
   return diff >= 0 ? diff : null
 }
+
+const hasOwn = (obj: any, key: string) =>
+  Object.prototype.hasOwnProperty.call(obj, key)
 
 export async function GET(req: NextRequest) {
   try {
@@ -95,16 +95,24 @@ export async function GET(req: NextRequest) {
       const work =
         r.workMinutes ??
         minutesBetween(r.checkIn, r.checkOut)
+      const hasAnyManualFlag = r.checkInManual || r.checkOutManual
+      const legacyManual = r.source === "MANUAL" && !hasAnyManualFlag
+      const leaveDurationType =
+        r.leaveDurationType ??
+        (r.leaveType === "ساعتی" ? "HOURLY" : r.leaveType ? "DAILY" : null)
       return {
         id: r.id,
         date: r.date.toISOString(),
         checkIn: r.checkIn,
         checkOut: r.checkOut,
+        checkInManual: r.checkInManual || (legacyManual && !!r.checkIn),
+        checkOutManual: r.checkOutManual || (legacyManual && !!r.checkOut),
         workMinutes: work,
         delayMinutes: r.delayMinutes,
         earlyMinutes: r.earlyMinutes,
         overtimeMin: r.overtimeMin,
         leaveType: r.leaveType,
+        leaveDurationType,
         leaveMinutes: r.leaveMinutes,
         shiftName: r.shiftName || r.employee.shiftName,
         deviceName: r.deviceName,
@@ -196,10 +204,12 @@ export async function POST(req: NextRequest) {
           continue
         }
 
-        const checkIn = row.checkIn ? String(row.checkIn).trim() || null : null
-        const checkOut = row.checkOut ? String(row.checkOut).trim() || null : null
         const dayStart = startOfDay(date)
         const dayEnd = endOfDay(date)
+        const existing = await prisma.attendanceLog.findFirst({
+          where: { employeeId: employee.id, date: { gte: dayStart, lte: dayEnd } },
+          orderBy: { createdAt: "asc" },
+        })
 
         // شیفت پرسنل + قاعدهٔ پنجشنبه (پایان ۱۳:۰۰، بعد از آن اضافه‌کار)
         const baseShift = resolveShift(shiftList, employee.shiftName)
@@ -208,65 +218,205 @@ export async function POST(req: NextRequest) {
             ? applyThursdayRule(baseShift)
             : baseShift
 
-        const rawWork = minutesBetween(checkIn, checkOut)
-        const workMinutes =
-          typeof row.workMinutes === "number"
-            ? row.workMinutes
-            : shift && rawWork != null
-              ? computeWorkedMinutes(shift, checkIn, checkOut)
-              : rawWork
+        const modeRaw = String(row.mode || "").trim().toUpperCase()
+        const mode = ["IN", "OUT", "BOTH", "LEAVE"].includes(modeRaw)
+          ? modeRaw
+          : ""
+        const incomingIn = row.checkIn ? String(row.checkIn).trim() || null : null
+        const incomingOut = row.checkOut ? String(row.checkOut).trim() || null : null
 
-        const metrics = shift
-          ? computeMetricsWithRules(shift, employee.rules, checkIn, checkOut)
-          : null
+        let checkIn = existing?.checkIn ?? null
+        let checkOut = existing?.checkOut ?? null
+        let checkInManual = existing?.checkInManual ?? false
+        let checkOutManual = existing?.checkOutManual ?? false
+        let timesChanged = false
 
-        const leaveTypeRaw = String(row.leaveType || "").trim()
-        const leaveType = (LEAVE_TYPES as readonly string[]).includes(leaveTypeRaw)
-          ? leaveTypeRaw
-          : null
-        let leaveMinutes: number | null = null
-        if (row.leaveMinutes != null && row.leaveMinutes !== "") {
-          const n = Number(row.leaveMinutes)
-          if (Number.isFinite(n) && n >= 0) leaveMinutes = Math.trunc(n)
+        if (mode === "IN") {
+          if (!incomingIn) {
+            errors.push("ساعت ورود را وارد کنید")
+            continue
+          }
+          checkIn = incomingIn
+          checkInManual = true
+          timesChanged = true
+        } else if (mode === "OUT") {
+          if (!incomingOut) {
+            errors.push("ساعت خروج را وارد کنید")
+            continue
+          }
+          checkOut = incomingOut
+          checkOutManual = true
+          timesChanged = true
+        } else if (mode === "BOTH") {
+          if (!incomingIn && !incomingOut) {
+            errors.push("ساعت ورود یا خروج را وارد کنید")
+            continue
+          }
+          if (incomingIn) {
+            checkIn = incomingIn
+            checkInManual = true
+          }
+          if (incomingOut) {
+            checkOut = incomingOut
+            checkOutManual = true
+          }
+          timesChanged = true
+        } else if (mode === "LEAVE") {
+          // فقط مرخصی؛ ساعت‌های تردد دست‌نخورده می‌مانند
+        } else if (hasOwn(row, "checkIn") || hasOwn(row, "checkOut")) {
+          // حالت دسته‌ای / CSV / فرم قدیمی
+          checkIn = incomingIn
+          checkOut = incomingOut
+          const manualSource =
+            String(row.source || "MANUAL").toUpperCase() === "MANUAL"
+          checkInManual =
+            row.checkInManual != null
+              ? !!row.checkInManual
+              : manualSource && !!checkIn
+          checkOutManual =
+            row.checkOutManual != null
+              ? !!row.checkOutManual
+              : manualSource && !!checkOut
+          timesChanged = true
         }
+
+        let leaveType = existing?.leaveType ?? null
+        let leaveMinutes = existing?.leaveMinutes ?? null
+        let leaveDurationType =
+          existing?.leaveDurationType ??
+          (existing?.leaveType === "ساعتی"
+            ? "HOURLY"
+            : existing?.leaveType
+              ? "DAILY"
+              : null)
+
+        if (
+          mode === "LEAVE" ||
+          hasOwn(row, "leaveType") ||
+          hasOwn(row, "leaveDurationType")
+        ) {
+          const rawType = hasOwn(row, "leaveType")
+            ? String(row.leaveType || "").trim()
+            : existing?.leaveType || ""
+
+          if (!rawType) {
+            if (mode === "LEAVE") {
+              errors.push("نوع مرخصی را انتخاب کنید")
+              continue
+            }
+            leaveType = null
+            leaveMinutes = null
+            leaveDurationType = null
+          } else {
+            leaveType = rawType
+            const rawDur = hasOwn(row, "leaveDurationType")
+              ? row.leaveDurationType || ""
+              : leaveDurationType || ""
+            let dur: "DAILY" | "HOURLY" =
+              String(rawDur).toUpperCase() === "HOURLY" ? "HOURLY" : "DAILY"
+            if (rawType === "ساعتی") dur = "HOURLY"
+            leaveDurationType = dur
+
+            if (dur === "HOURLY") {
+              let mins: number | null = null
+              if (row.leaveStartTime && row.leaveEndTime) {
+                mins = minutesBetween(
+                  String(row.leaveStartTime),
+                  String(row.leaveEndTime)
+                )
+              }
+              if (
+                mins == null &&
+                row.leaveMinutes != null &&
+                row.leaveMinutes !== ""
+              ) {
+                const n = Number(row.leaveMinutes)
+                if (Number.isFinite(n) && n > 0) mins = Math.trunc(n)
+              }
+              if (mins == null || mins <= 0) {
+                errors.push("ساعت شروع و پایان مرخصی ساعتی نامعتبر است")
+                continue
+              }
+              leaveMinutes = mins
+            } else {
+              let mins =
+                shift?.lengthMinutes ||
+                employee.rules?.dayEquivalentMinutes ||
+                480
+              if (
+                row.leaveMinutes != null &&
+                row.leaveMinutes !== ""
+              ) {
+                const n = Number(row.leaveMinutes)
+                if (Number.isFinite(n) && n > 0) mins = Math.trunc(n)
+              }
+              leaveMinutes = mins
+            }
+          }
+        }
+
+        // محاسبهٔ کارکرد و تأخیر/تعجیل/اضافه‌کار از روی ساعت‌های نهایی
+        let workMinutes = existing?.workMinutes ?? null
+        let delayMinutes = existing?.delayMinutes ?? null
+        let earlyMinutes = existing?.earlyMinutes ?? null
+        let overtimeMin = existing?.overtimeMin ?? null
+
+        if (typeof row.workMinutes === "number") workMinutes = row.workMinutes
+        if (typeof row.delayMinutes === "number") delayMinutes = row.delayMinutes
+        if (typeof row.earlyMinutes === "number") earlyMinutes = row.earlyMinutes
+        if (typeof row.overtimeMin === "number") overtimeMin = row.overtimeMin
+
+        if (timesChanged || (!existing && (checkIn || checkOut))) {
+          const rawWork = minutesBetween(checkIn, checkOut)
+          if (typeof row.workMinutes !== "number") {
+            workMinutes =
+              shift && rawWork != null
+                ? computeWorkedMinutes(shift, checkIn, checkOut)
+                : rawWork
+          }
+          const metrics = shift
+            ? computeMetricsWithRules(shift, employee.rules, checkIn, checkOut)
+            : null
+          if (typeof row.delayMinutes !== "number")
+            delayMinutes = metrics ? metrics.delayMinutes : null
+          if (typeof row.earlyMinutes !== "number")
+            earlyMinutes = metrics ? metrics.earlyMinutes : null
+          if (typeof row.overtimeMin !== "number")
+            overtimeMin = metrics ? metrics.overtimeMin : null
+        }
+
+        // منبع: اگر فقط مرخصی روی رکورد دستگاه ثبت شده، منبع دستگاه حفظ شود
+        const source =
+          mode === "LEAVE" && existing
+            ? existing.source
+            : row.source || existing?.source || "MANUAL"
 
         const data = {
           checkIn,
           checkOut,
+          checkInManual,
+          checkOutManual,
           workMinutes,
-          delayMinutes:
-            typeof row.delayMinutes === "number"
-              ? row.delayMinutes
-              : metrics
-                ? metrics.delayMinutes
-                : null,
-          earlyMinutes:
-            typeof row.earlyMinutes === "number"
-              ? row.earlyMinutes
-              : metrics
-                ? metrics.earlyMinutes
-                : null,
-          overtimeMin:
-            typeof row.overtimeMin === "number"
-              ? row.overtimeMin
-              : metrics
-                ? metrics.overtimeMin
-                : null,
-          shiftName: shift?.name ?? employee.shiftName ?? null,
+          delayMinutes,
+          earlyMinutes,
+          overtimeMin,
+          shiftName:
+            shift?.name ?? employee.shiftName ?? existing?.shiftName ?? null,
           leaveType,
+          leaveDurationType,
           leaveMinutes,
-          deviceName: row.deviceName?.trim() || null,
-          source: row.source || "MANUAL",
-          notes: row.notes?.trim() || null,
+          deviceName: row.deviceName?.trim() || existing?.deviceName || null,
+          source,
+          notes: hasOwn(row, "notes")
+            ? row.notes?.trim() || null
+            : existing?.notes ?? null,
         }
 
-        // ثبت دستی برای روزی که قبلاً رکورد دارد، همان رکورد را کامل می‌کند (تکراری نمی‌سازد)
-        const existing = await prisma.attendanceLog.findFirst({
-          where: { employeeId: employee.id, date: { gte: dayStart, lte: dayEnd } },
-          orderBy: { createdAt: "asc" },
-        })
         const rec = existing
-          ? await prisma.attendanceLog.update({ where: { id: existing.id }, data })
+          ? await prisma.attendanceLog.update({
+              where: { id: existing.id },
+              data,
+            })
           : await prisma.attendanceLog.create({
               data: { employeeId: employee.id, date: dayStart, ...data },
             })

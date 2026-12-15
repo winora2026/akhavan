@@ -536,14 +536,30 @@ export async function syncTpsAttendance(options: {
       orderBy: { createdAt: "asc" },
     })
 
-    // ثبت دستی (مرخصی/خروج) نباید توسط سینک دستگاه پاک شود:
-    // اگر برای این روز مرخصی ثبت شده باشد، خروج و مرخصی دستی حفظ می‌شوند
-    // و فقط ورود (در صورت نبودن) از دستگاه پر می‌شود.
+        // ثبت دستی (مرخصی/ورود/خروج) نباید توسط سینک دستگاه پاک یا بازنویسی شود.
     const hasManualLeave = !!existing?.leaveType
-    const mergedCheckIn = checkIn ?? existing?.checkIn ?? null
-    const mergedCheckOut = hasManualLeave
-      ? existing?.checkOut ?? checkOut
-      : checkOut
+    const legacyManual = existing?.source === "MANUAL"
+    const existingManualIn =
+      !!existing?.checkInManual || (legacyManual && !!existing?.checkIn)
+    const existingManualOut =
+      !!existing?.checkOutManual || (legacyManual && !!existing?.checkOut)
+
+    const useExistingIn = existingManualIn && existing?.checkIn != null
+    const mergedCheckIn = useExistingIn
+      ? existing!.checkIn
+      : checkIn ?? existing?.checkIn ?? null
+    const mergedCheckInManual = useExistingIn
+
+    const useExistingOut = hasManualLeave
+      ? existing?.checkOut != null
+      : existingManualOut && existing?.checkOut != null
+    const mergedCheckOut = useExistingOut
+      ? existing!.checkOut
+      : checkOut ?? existing?.checkOut ?? null
+    const mergedCheckOutManual = useExistingOut
+      ? existingManualOut
+      : false
+
     const bothPresent = !!mergedCheckIn && !!mergedCheckOut
     const mergedWorkMinutes = bothPresent
       ? shift
@@ -563,18 +579,14 @@ export async function syncTpsAttendance(options: {
       shiftName: shift?.name ?? group.employee.shiftName ?? existing?.shiftName ?? null,
       delayMinutes:
         metrics?.delayMinutes ?? existing?.delayMinutes ?? null,
-      earlyMinutes: metrics?.earlyMinutes ?? existing?.earlyMinutes ?? null,
-      overtimeMin: metrics?.overtimeMin ?? existing?.overtimeMin ?? null,
+      earlyMinutes:
+        metrics?.earlyMinutes ?? existing?.earlyMinutes ?? null,
+      overtimeMin:
+        metrics?.overtimeMin ?? existing?.overtimeMin ?? null,
     }
 
-    const data = {
-      checkIn: mergedCheckIn,
-      checkOut: mergedCheckOut,
-      workMinutes: mergedWorkMinutes,
-      deviceName: tpsConfig.deviceName,
-      source: hasManualLeave ? (existing?.source || "MANUAL") : "DEVICE",
-      ...shiftData,
-    }
+    const hasManual = hasManualLeave || mergedCheckInManual || mergedCheckOutManual
+    const mergedSource = hasManual ? existing?.source || "MANUAL" : "DEVICE"
 
     if (existing) {
       await prisma.attendanceLog.update({
@@ -582,9 +594,11 @@ export async function syncTpsAttendance(options: {
         data: {
           checkIn: mergedCheckIn,
           checkOut: mergedCheckOut,
+          checkInManual: mergedCheckInManual,
+          checkOutManual: mergedCheckOutManual,
           workMinutes: mergedWorkMinutes,
           deviceName: tpsConfig.deviceName,
-          source: hasManualLeave ? (existing.source || "MANUAL") : "DEVICE",
+          source: mergedSource,
           ...shiftData,
         },
       })
@@ -596,6 +610,8 @@ export async function syncTpsAttendance(options: {
           date: dayStart,
           checkIn,
           checkOut,
+          checkInManual: false,
+          checkOutManual: false,
           workMinutes,
           deviceName: tpsConfig.deviceName,
           source: "DEVICE",

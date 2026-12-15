@@ -21,11 +21,14 @@ type Row = {
   date: string
   checkIn?: string | null
   checkOut?: string | null
+  checkInManual?: boolean
+  checkOutManual?: boolean
   workMinutes?: number | null
   delayMinutes?: number | null
   earlyMinutes?: number | null
   overtimeMin?: number | null
   leaveType?: string | null
+  leaveDurationType?: string | null
   leaveMinutes?: number | null
   shiftName?: string | null
   deviceName?: string | null
@@ -39,10 +42,23 @@ type Row = {
   }
 }
 
+const LEAVE_TYPES = [
+  "استحقاقی",
+  "استعلاجی",
+  "تشویقی",
+  "بدون حقوق",
+  "مأموریت",
+  "سایر",
+]
+
 function formatFa(d?: string) {
   if (!d) return "—"
   try {
-    return new Date(d).toLocaleDateString("fa-IR")
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(d))
   } catch {
     return "—"
   }
@@ -62,6 +78,30 @@ function fmtMinShort(m?: number | null) {
   const min = m % 60
   if (h <= 0) return `${min}د`
   return `${h}:${String(min).padStart(2, "0")}`
+}
+
+function leaveTypeLabel(type?: string | null) {
+  if (!type) return "—"
+  return type.startsWith("مرخصی") ? type : `مرخصی ${type}`
+}
+
+function leaveDurationFa(r: {
+  leaveType?: string | null
+  leaveDurationType?: string | null
+}) {
+  if (r.leaveType === "ساعتی") return ""
+  if (r.leaveDurationType === "HOURLY") return "ساعتی"
+  if (r.leaveDurationType === "DAILY") return "روزانه"
+  if (r.leaveType) return "روزانه"
+  return ""
+}
+
+function isManualIn(r: Row) {
+  return !!r.checkInManual
+}
+
+function isManualOut(r: Row) {
+  return !!r.checkOutManual
 }
 
 export default function AttendancePage() {
@@ -90,12 +130,15 @@ export default function AttendancePage() {
   const [form, setForm] = useState({
     employeeId: "",
     date: new DateObject({ calendar: persian, locale: persian_fa }) as any,
+    mode: "IN" as "IN" | "OUT" | "BOTH" | "LEAVE",
     checkIn: "08:00",
     checkOut: "17:00",
     delayMinutes: "",
     earlyMinutes: "",
     leaveType: "",
-    leaveMinutes: "",
+    leaveDurationType: "DAILY" as "DAILY" | "HOURLY",
+    leaveStartTime: "08:00",
+    leaveEndTime: "12:00",
     notes: "",
   })
   const [saving, setSaving] = useState(false)
@@ -118,12 +161,14 @@ export default function AttendancePage() {
     })()
   }, [])
 
-  const load = async () => {
+  const load = async (range?: { from?: any; to?: any }) => {
     setLoading(true)
     try {
       const params = new URLSearchParams()
-      if (from?.toDate) params.set("from", from.toDate().toISOString())
-      if (to?.toDate) params.set("to", to.toDate().toISOString())
+      const f = range?.from ?? from
+      const t = range?.to ?? to
+      if (f?.toDate) params.set("from", f.toDate().toISOString())
+      if (t?.toDate) params.set("to", t.toDate().toISOString())
       if (q.trim()) params.set("q", q.trim())
       if (employeeId) params.set("employeeId", employeeId)
 
@@ -150,23 +195,49 @@ export default function AttendancePage() {
     e.preventDefault()
     if (!form.employeeId) return alert("پرسنل را انتخاب کنید")
     if (!form.date) return alert("تاریخ را انتخاب کنید")
+
+    const payload: any = {
+      employeeId: form.employeeId,
+      date: form.date.toDate().toISOString(),
+      mode: form.mode,
+      notes: form.notes || null,
+      source: "MANUAL",
+    }
+
+    if (form.mode === "IN") {
+      if (!form.checkIn) return alert("ساعت ورود را وارد کنید")
+      payload.checkIn = form.checkIn
+    } else if (form.mode === "OUT") {
+      if (!form.checkOut) return alert("ساعت خروج را وارد کنید")
+      payload.checkOut = form.checkOut
+    } else if (form.mode === "BOTH") {
+      if (!form.checkIn || !form.checkOut)
+        return alert("ساعت ورود و خروج را وارد کنید")
+      payload.checkIn = form.checkIn
+      payload.checkOut = form.checkOut
+    } else if (form.mode === "LEAVE") {
+      if (!form.leaveType) return alert("نوع مرخصی را انتخاب کنید")
+      payload.leaveType = form.leaveType
+      payload.leaveDurationType = form.leaveDurationType
+      if (form.leaveDurationType === "HOURLY") {
+        if (!form.leaveStartTime || !form.leaveEndTime)
+          return alert("ساعت شروع و پایان مرخصی را وارد کنید")
+        payload.leaveStartTime = form.leaveStartTime
+        payload.leaveEndTime = form.leaveEndTime
+      }
+    }
+
+    if (form.mode !== "LEAVE") {
+      if (form.delayMinutes) payload.delayMinutes = Number(form.delayMinutes)
+      if (form.earlyMinutes) payload.earlyMinutes = Number(form.earlyMinutes)
+    }
+
     setSaving(true)
     try {
       const res = await fetch("/api/hr/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          employeeId: form.employeeId,
-          date: form.date.toDate().toISOString(),
-          checkIn: form.checkIn || null,
-          checkOut: form.checkOut || null,
-          delayMinutes: form.delayMinutes ? Number(form.delayMinutes) : null,
-          earlyMinutes: form.earlyMinutes ? Number(form.earlyMinutes) : null,
-          leaveType: form.leaveType || null,
-          leaveMinutes: form.leaveMinutes ? Number(form.leaveMinutes) : null,
-          notes: form.notes || null,
-          source: "MANUAL",
-        }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || data.errors?.[0] || "خطا")
@@ -175,8 +246,10 @@ export default function AttendancePage() {
       if (form.date) {
         setFrom(form.date)
         setTo(form.date)
+        load({ from: form.date, to: form.date })
+      } else {
+        load()
       }
-      load()
     } catch (err: any) {
       alert(err.message)
     } finally {
@@ -378,7 +451,7 @@ export default function AttendancePage() {
             />
           </div>
           <button
-            onClick={load}
+            onClick={() => load()}
             className="rounded-xl bg-sky-600 text-white font-bold px-5 py-2"
           >
             نمایش
@@ -481,11 +554,31 @@ export default function AttendancePage() {
                       {r.employee.department || r.employee.groupName || "—"}
                     </td>
                     <td className="p-2 text-center">{formatFa(r.date)}</td>
-                    <td className="p-2 text-center font-bold" dir="ltr">
+                    <td
+                      className={`p-2 text-center font-bold ${
+                        isManualIn(r) ? "text-red-400 font-black" : ""
+                      }`}
+                      dir="ltr"
+                    >
                       {r.checkIn || "—"}
+                      {r.checkIn && isManualIn(r) && (
+                        <span className="block text-[10px] font-normal text-red-400">
+                          دستی
+                        </span>
+                      )}
                     </td>
-                    <td className="p-2 text-center font-bold" dir="ltr">
+                    <td
+                      className={`p-2 text-center font-bold ${
+                        isManualOut(r) ? "text-red-400 font-black" : ""
+                      }`}
+                      dir="ltr"
+                    >
                       {r.checkOut || "—"}
+                      {r.checkOut && isManualOut(r) && (
+                        <span className="block text-[10px] font-normal text-red-400">
+                          دستی
+                        </span>
+                      )}
                     </td>
                     <td className="p-2 text-center">
                       {fmtMinShort(r.workMinutes)}
@@ -499,10 +592,20 @@ export default function AttendancePage() {
                     <td className="p-2 text-center text-sky-200/85 font-semibold">
                       {fmtMinShort(r.overtimeMin)}
                     </td>
-                    <td className="p-2 text-center text-xs font-bold text-fuchsia-200/90">
-                      {r.leaveType
-                        ? `${r.leaveType}${r.leaveMinutes ? ` (${fmtMinShort(r.leaveMinutes)})` : ""}`
-                        : "—"}
+                    <td className="p-2 text-center text-xs font-bold">
+                      {r.leaveType ? (
+                        <span className="inline-flex flex-col items-center gap-0.5 rounded-lg border border-fuchsia-400/25 bg-fuchsia-500/15 px-2 py-1 text-fuchsia-200">
+                          <span>{leaveTypeLabel(r.leaveType)}</span>
+                          <span className="text-[10px] font-semibold text-fuchsia-300/80">
+                            {leaveDurationFa(r)}
+                            {r.leaveMinutes
+                              ? `${leaveDurationFa(r) ? " · " : ""}${fmtMinShort(r.leaveMinutes)}`
+                              : ""}
+                          </span>
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="p-2 text-center text-xs">
                       {r.source === "DEVICE"
@@ -562,7 +665,11 @@ export default function AttendancePage() {
 
             <div className="space-y-4">
               {timeline.checkIn && (
-                <TimelineItem time={timeline.checkIn} label="ورود" tone="green" />
+                <TimelineItem
+                  time={timeline.checkIn}
+                  label={isManualIn(timeline) ? "ورود (دستی)" : "ورود"}
+                  tone={isManualIn(timeline) ? "red" : "green"}
+                />
               )}
               {/* استراحت نمایشی — تا وقتی لاگ جداگانه استراحت نداریم */}
               {timeline.checkIn && timeline.checkOut && (
@@ -572,7 +679,11 @@ export default function AttendancePage() {
                 </>
               )}
               {timeline.checkOut && (
-                <TimelineItem time={timeline.checkOut} label="خروج" tone="green" />
+                <TimelineItem
+                  time={timeline.checkOut}
+                  label={isManualOut(timeline) ? "خروج (دستی)" : "خروج"}
+                  tone={isManualOut(timeline) ? "red" : "green"}
+                />
               )}
               {!timeline.checkIn && !timeline.checkOut && (
                 <p className="text-center text-white/45 font-bold py-4">
@@ -602,7 +713,7 @@ export default function AttendancePage() {
                 <span className="text-white/45">مرخصی</span>
                 <span className="font-bold text-purple-300">
                   {timeline.leaveType
-                    ? `${timeline.leaveType}${timeline.leaveMinutes ? ` (${fmtMin(timeline.leaveMinutes)})` : ""}`
+                    ? `${leaveTypeLabel(timeline.leaveType)}${leaveDurationFa(timeline) ? ` (${leaveDurationFa(timeline)})` : ""}${timeline.leaveMinutes ? ` · ${fmtMin(timeline.leaveMinutes)}` : ""}`
                     : "—"}
                 </span>
               </div>
@@ -619,7 +730,11 @@ export default function AttendancePage() {
                     ? "ثبت کامل"
                     : timeline.checkIn
                       ? "فقط ورود"
-                      : "ناقص"}
+                      : timeline.checkOut
+                        ? "فقط خروج"
+                        : timeline.leaveType
+                          ? "مرخصی"
+                          : "ناقص"}
                 </span>
               </div>
             </div>
@@ -668,90 +783,192 @@ export default function AttendancePage() {
                 inputClass="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-bold text-white/70">ورود</label>
-                <input
-                  type="time"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
-                  value={form.checkIn}
-                  onChange={(e) =>
-                    setForm({ ...form, checkIn: e.target.value })
-                  }
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-white/70">خروج</label>
-                <input
-                  type="time"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
-                  value={form.checkOut}
-                  onChange={(e) =>
-                    setForm({ ...form, checkOut: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-bold text-white/70">تأخیر (دقیقه)</label>
-                <input
-                  type="number"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
-                  value={form.delayMinutes}
-                  onChange={(e) =>
-                    setForm({ ...form, delayMinutes: e.target.value })
-                  }
-                  placeholder="خودکار"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-white/70">تعجیل (دقیقه)</label>
-                <input
-                  type="number"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
-                  value={form.earlyMinutes}
-                  onChange={(e) =>
-                    setForm({ ...form, earlyMinutes: e.target.value })
-                  }
-                  placeholder="خودکار"
-                />
+            <div>
+              <label className="block text-xs font-bold text-white/70 mb-1">
+                نوع ثبت
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {([
+                  { key: "IN", label: "فقط ورود" },
+                  { key: "OUT", label: "فقط خروج" },
+                  { key: "BOTH", label: "ورود و خروج" },
+                  { key: "LEAVE", label: "مرخصی" },
+                ] as const).map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => setForm({ ...form, mode: m.key })}
+                    className={`rounded-xl px-2 py-2 text-xs font-bold border ${
+                      form.mode === m.key
+                        ? "bg-teal-500 text-white border-teal-400"
+                        : "bg-white/10 text-white/80 border-white/15"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-bold text-white/70">مرخصی</label>
-                <select
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
-                  value={form.leaveType}
-                  onChange={(e) =>
-                    setForm({ ...form, leaveType: e.target.value })
-                  }
-                >
-                  <option value="">بدون مرخصی</option>
-                  <option value="استعلاجی">استعلاجی</option>
-                  <option value="استحقاقی">استحقاقی</option>
-                  <option value="ساعتی">ساعتی</option>
-                </select>
+            {form.mode !== "LEAVE" && (
+              <div className="grid grid-cols-2 gap-2">
+                {(form.mode === "IN" || form.mode === "BOTH") && (
+                  <div>
+                    <label className="block text-xs font-bold text-white/70">
+                      ورود
+                    </label>
+                    <input
+                      type="time"
+                      className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                      value={form.checkIn}
+                      onChange={(e) =>
+                        setForm({ ...form, checkIn: e.target.value })
+                      }
+                    />
+                  </div>
+                )}
+                {(form.mode === "OUT" || form.mode === "BOTH") && (
+                  <div>
+                    <label className="block text-xs font-bold text-white/70">
+                      خروج
+                    </label>
+                    <input
+                      type="time"
+                      className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                      value={form.checkOut}
+                      onChange={(e) =>
+                        setForm({ ...form, checkOut: e.target.value })
+                      }
+                    />
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="block text-xs font-bold text-white/70">مدت مرخصی ساعتی (دقیقه)</label>
-                <input
-                  type="number"
-                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
-                  value={form.leaveMinutes}
-                  onChange={(e) =>
-                    setForm({ ...form, leaveMinutes: e.target.value })
-                  }
-                  disabled={form.leaveType !== "ساعتی"}
-                  placeholder="فقط برای ساعتی"
-                />
+            )}
+            {form.mode !== "LEAVE" && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-white/70">
+                    تأخیر (دقیقه)
+                  </label>
+                  <input
+                    type="number"
+                    className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                    value={form.delayMinutes}
+                    onChange={(e) =>
+                      setForm({ ...form, delayMinutes: e.target.value })
+                    }
+                    placeholder="خودکار"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-white/70">
+                    تعجیل (دقیقه)
+                  </label>
+                  <input
+                    type="number"
+                    className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                    value={form.earlyMinutes}
+                    onChange={(e) =>
+                      setForm({ ...form, earlyMinutes: e.target.value })
+                    }
+                    placeholder="خودکار"
+                  />
+                </div>
               </div>
-            </div>
+            )}
+            {form.mode === "LEAVE" && (
+              <div className="space-y-3 rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/10 p-3">
+                <div>
+                  <label className="block text-xs font-bold text-white/70">
+                    نوع مرخصی
+                  </label>
+                  <select
+                    className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                    value={form.leaveType}
+                    onChange={(e) =>
+                      setForm({ ...form, leaveType: e.target.value })
+                    }
+                  >
+                    <option value="">انتخاب کنید...</option>
+                    {LEAVE_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-white/70 mb-1">
+                    حالت مرخصی
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, leaveDurationType: "DAILY" })
+                      }
+                      className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold border ${
+                        form.leaveDurationType === "DAILY"
+                          ? "bg-fuchsia-500 text-white border-fuchsia-400"
+                          : "bg-white/10 text-white/80 border-white/15"
+                      }`}
+                    >
+                      روزانه
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, leaveDurationType: "HOURLY" })
+                      }
+                      className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold border ${
+                        form.leaveDurationType === "HOURLY"
+                          ? "bg-fuchsia-500 text-white border-fuchsia-400"
+                          : "bg-white/10 text-white/80 border-white/15"
+                      }`}
+                    >
+                      ساعتی
+                    </button>
+                  </div>
+                </div>
+                {form.leaveDurationType === "HOURLY" ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-white/70">
+                        از ساعت
+                      </label>
+                      <input
+                        type="time"
+                        className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                        value={form.leaveStartTime}
+                        onChange={(e) =>
+                          setForm({ ...form, leaveStartTime: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-white/70">
+                        تا ساعت
+                      </label>
+                      <input
+                        type="time"
+                        className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-white placeholder:text-white/40"
+                        value={form.leaveEndTime}
+                        onChange={(e) =>
+                          setForm({ ...form, leaveEndTime: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-fuchsia-100/70">
+                    مرخصی روزانه برای تمام روز ثبت می‌شود.
+                  </p>
+                )}
+              </div>
+            )}
             <p className="text-[11px] text-white/45 leading-5">
-              اگر ورود یا خروج ثبت نشده، ساعت دستی را بزنید و ذخیره کنید؛ رکورد همان روز
-              کامل می‌شود و ردیف تکراری ساخته نمی‌شود. تأخیر، تعجیل و اضافه‌کار از روی شیفت
-              همان فرد حساب می‌شوند.
+              در حالت «فقط ورود» یا «فقط خروج»، فقط همان ساعت ذخیره می‌شود و
+              ساعت سمت دیگر دست‌نخورده می‌ماند. برای مرخصی، نوع و حالت
+              روزانه/ساعتی را انتخاب کنید.
             </p>
             <div>
               <label className="block text-xs font-bold text-white/70">توضیح</label>
@@ -790,27 +1007,34 @@ function TimelineItem({
 }: {
   time: string
   label: string
-  tone: "green" | "blue"
+  tone: "green" | "blue" | "red"
 }) {
+  const barClass =
+    tone === "green"
+      ? "bg-emerald-500"
+      : tone === "red"
+        ? "bg-red-500"
+        : "bg-sky-500"
+  const badgeClass =
+    tone === "green"
+      ? "bg-emerald-500/20 text-emerald-300"
+      : tone === "red"
+        ? "bg-red-500/20 text-red-300"
+        : "bg-sky-500/20 text-sky-300"
   return (
     <div className="flex items-center gap-3">
-      <span className="font-black text-lg w-14 tabular-nums" dir="ltr">
+      <span
+        className={`font-black text-lg w-14 tabular-nums ${
+          tone === "red" ? "text-red-400" : ""
+        }`}
+        dir="ltr"
+      >
         {time}
       </span>
       <div className="flex-1">
-        <div
-          className={`h-2 rounded-full ${
-            tone === "green" ? "bg-emerald-500" : "bg-sky-500"
-          }`}
-        />
+        <div className={`h-2 rounded-full ${barClass}`} />
       </div>
-      <span
-        className={`rounded-full text-xs font-bold px-2.5 py-1 ${
-          tone === "green"
-            ? "bg-emerald-500/20 text-emerald-300"
-            : "bg-sky-500/20 text-sky-300"
-        }`}
-      >
+      <span className={`rounded-full text-xs font-bold px-2.5 py-1 ${badgeClass}`}>
         {label}
       </span>
     </div>
