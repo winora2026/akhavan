@@ -96,6 +96,7 @@ export function ResizableTh({
       <span
         className="absolute top-0 bottom-0 left-0 w-2 cursor-col-resize z-20 hover:bg-teal-500/30"
         onMouseDown={(e) => ctx?.startResize(colKey, e)}
+        onClick={(e) => e.stopPropagation()}
         title="تغییر عرض ستون"
       />
     </th>
