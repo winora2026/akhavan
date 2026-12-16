@@ -34,19 +34,20 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status") || "همه"
 
     const where: any = {}
+    // فیلتر بر اساس «تاریخ ثبت» (روزی که واریزی در سیستم ثبت شده) است، نه تاریخ واریز
     if (from || to) {
-      where.depositDate = {}
-      if (from) where.depositDate.gte = startOfDay(new Date(from))
-      if (to) where.depositDate.lte = endOfDay(new Date(to))
+      where.createdAt = {}
+      if (from) where.createdAt.gte = startOfDay(new Date(from))
+      if (to) where.createdAt.lte = endOfDay(new Date(to))
     }
-    if (status === "PENDING" || status === "CONFIRMED") {
+    if (["PENDING", "CONFIRMED", "UNKNOWN"].includes(status)) {
       where.status = status
     }
 
     let rows = await prisma.customerDeposit.findMany({
       where,
       include: { bankAccount: true, customer: true },
-      orderBy: [{ depositDate: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ createdAt: "desc" }, { depositDate: "desc" }],
     })
 
     if (q) {
@@ -114,9 +115,18 @@ export async function POST(req: NextRequest) {
         bankAccountId: body.bankAccountId,
         receiptImageUrl: body.receiptImageUrl || null,
         notes: body.notes || null,
-        status: "PENDING",
+        status: ["PENDING", "CONFIRMED", "UNKNOWN"].includes(body.status)
+          ? body.status
+          : "PENDING",
         createdById: session.id,
         createdByName: session.displayName,
+        ...(body.status === "CONFIRMED"
+          ? {
+              confirmedById: session.id,
+              confirmedByName: session.displayName,
+              confirmedAt: new Date(),
+            }
+          : {}),
       },
       include: { bankAccount: true, customer: true },
     })
@@ -199,6 +209,11 @@ export async function PATCH(req: NextRequest) {
         }
       }
 
+      const nextStatus = ["PENDING", "CONFIRMED", "UNKNOWN"].includes(
+        body.status
+      )
+        ? body.status
+        : existing.status
       const row = await prisma.customerDeposit.update({
         where: { id },
         data: {
@@ -215,6 +230,21 @@ export async function PATCH(req: NextRequest) {
               ? body.receiptImageUrl
               : existing.receiptImageUrl,
           notes: body.notes !== undefined ? body.notes : existing.notes,
+          status: nextStatus,
+          ...(nextStatus === "CONFIRMED" && existing.status !== "CONFIRMED"
+            ? {
+                confirmedById: session.id,
+                confirmedByName: session.displayName,
+                confirmedAt: new Date(),
+              }
+            : {}),
+          ...(nextStatus !== "CONFIRMED"
+            ? {
+                confirmedById: null,
+                confirmedByName: null,
+                confirmedAt: null,
+              }
+            : {}),
         },
         include: { bankAccount: true, customer: true },
       })

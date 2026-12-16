@@ -28,6 +28,7 @@ type Deposit = {
   receiptImageUrl?: string | null
   notes?: string | null
   status: string
+  createdAt?: string | null
   createdByName?: string | null
   confirmedByName?: string | null
   confirmedAt?: string | null
@@ -212,7 +213,11 @@ export default function CustomerDepositsPage() {
   const [depositDate, setDepositDate] = useState<any>(today)
   const [notes, setNotes] = useState("")
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null)
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [status, setStatus] = useState("PENDING")
+  const [registerDate, setRegisterDate] = useState<any>(makeToday())
+  const [zoomImage, setZoomImage] = useState(false)
 
   const canConfirm = me?.role === "finance" || me?.role === "admin"
 
@@ -355,7 +360,8 @@ export default function CustomerDepositsPage() {
       const list: Deposit[] = Array.isArray(data) ? data : []
       setRows(
         list.filter((r) => {
-          const d = new Date(r.depositDate)
+          // فیلتر روی «تاریخ ثبت» است (روزی که واریزی در سیستم ثبت شده)
+          const d = new Date(r.createdAt || r.depositDate)
           if (!isNaN(d.getTime())) {
             if (localFrom && d < localFrom) return false
             if (localTo && d > localTo) return false
@@ -478,10 +484,13 @@ export default function CustomerDepositsPage() {
     setAmount("")
     setNotes("")
     setReceiptUrl(null)
+    setReceiptPreview(null)
+    setStatus("PENDING")
     setSelectedCustomer(null)
     setCustomerSearch("")
     setBankAccountId("")
     setDepositDate(makeToday())
+    setRegisterDate(makeToday())
   }
 
   const openCreate = () => {
@@ -514,6 +523,17 @@ export default function CustomerDepositsPage() {
     )
     setNotes(r.notes || "")
     setReceiptUrl(r.receiptImageUrl || null)
+    setReceiptPreview(r.receiptImageUrl || null)
+    setStatus(r.status || "PENDING")
+    setRegisterDate(
+      r.createdAt
+        ? new DateObject({
+            date: new Date(r.createdAt),
+            calendar: persian,
+            locale: persian_fa,
+          })
+        : makeToday()
+    )
     setShowForm(true)
   }
 
@@ -568,6 +588,7 @@ export default function CustomerDepositsPage() {
           depositDate?.toDate?.()?.toISOString?.() || new Date().toISOString(),
         receiptImageUrl: receiptUrl,
         notes: notes || null,
+        status,
       }
 
       let res: Response
@@ -680,7 +701,8 @@ export default function CustomerDepositsPage() {
     }
     const header = [
       "ردیف",
-      "تاریخ",
+      "تاریخ ثبت",
+      "تاریخ واریز",
       "کد مشتری",
       "نام مشتری",
       "مبلغ (ریال)",
@@ -693,6 +715,7 @@ export default function CustomerDepositsPage() {
     ]
     const data = visibleRows.map((r, i) => [
       i + 1,
+      formatFaDate(r.createdAt || r.depositDate),
       formatFaDate(r.depositDate),
       resolveCustomerCode(r.customerName, r.customerCode || r.customer?.customerCode),
       r.customerName,
@@ -700,11 +723,15 @@ export default function CustomerDepositsPage() {
       r.bankAccount?.name || "",
       digitsOnly(r.bankAccount?.cardNumber),
       r.createdByName || "",
-      r.status === "PENDING" ? "در انتظار تأیید" : "تأیید شده",
+      r.status === "PENDING"
+        ? "در انتظار تأیید"
+        : r.status === "UNKNOWN"
+          ? "نامعلوم"
+          : "تأیید شده",
       r.confirmedByName || "",
       r.notes || "",
     ])
-    data.push(["", "", "", "جمع", Math.round(totalAmount), "", "", "", "", "", ""])
+    data.push(["", "", "", "", "جمع", Math.round(totalAmount), "", "", "", "", "", ""])
     const csv =
       "\uFEFF" +
       [header, ...data]
@@ -822,6 +849,7 @@ export default function CustomerDepositsPage() {
               <option value="همه">همه</option>
               <option value="PENDING">در انتظار تأیید</option>
               <option value="CONFIRMED">تأیید شده</option>
+              <option value="UNKNOWN">نامعلوم</option>
             </select>
           </div>
           <button
@@ -876,7 +904,8 @@ export default function CustomerDepositsPage() {
               <thead className="bg-teal-700 text-white sticky top-0 z-10">
                 <tr>
                   <th className="p-3 text-center">#</th>
-                  <th className="p-3">تاریخ</th>
+                  <th className="p-3">تاریخ ثبت</th>
+                  <th className="p-3">تاریخ واریز</th>
                   <th className="p-3">کد مشتری</th>
                   <th className="p-3">نام مشتری</th>
                   <th className="p-3">مبلغ (ریال)</th>
@@ -890,6 +919,7 @@ export default function CustomerDepositsPage() {
               <tbody>
                 {visibleRows.map((r, idx) => {
                   const pending = r.status === "PENDING"
+                  const unknown = r.status === "UNKNOWN"
                   const code =
                     resolveCustomerCode(
                       r.customerName,
@@ -899,12 +929,17 @@ export default function CustomerDepositsPage() {
                     <tr
                       key={r.id}
                       className={
-                        pending
-                          ? "bg-amber-50 border-b border-amber-100"
-                          : "bg-green-50 border-b border-green-100"
+                        unknown
+                          ? "bg-purple-50 border-b border-purple-100"
+                          : pending
+                            ? "bg-amber-50 border-b border-amber-100"
+                            : "bg-green-50 border-b border-green-100"
                       }
                     >
                       <td className="p-3 text-center font-bold">{idx + 1}</td>
+                      <td className="p-3 text-center whitespace-nowrap font-bold">
+                        {formatFaDate(r.createdAt || r.depositDate)}
+                      </td>
                       <td className="p-3 text-center whitespace-nowrap">
                         {formatFaDate(r.depositDate)}
                       </td>
@@ -944,7 +979,11 @@ export default function CustomerDepositsPage() {
                         )}
                       </td>
                       <td className="p-3 text-center">
-                        {pending ? (
+                        {unknown ? (
+                          <span className="rounded-full bg-purple-600 text-white px-3 py-1 text-sm font-bold">
+                            نامعلوم ؟
+                          </span>
+                        ) : pending ? (
                           <span className="rounded-full bg-amber-500 text-white px-3 py-1 text-sm font-bold">
                             در انتظار
                           </span>
@@ -988,7 +1027,7 @@ export default function CustomerDepositsPage() {
                 })}
                 {visibleRows.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-gray-500 text-lg">
+                    <td colSpan={11} className="p-8 text-center text-gray-500 text-lg">
                       موردی نیست
                     </td>
                   </tr>
@@ -1000,187 +1039,256 @@ export default function CustomerDepositsPage() {
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[92vh] overflow-y-auto text-base">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-4xl p-5 max-h-[94vh] overflow-y-auto text-base">
             <h2 className="text-xl font-black mb-4">
               {editingId ? "ویرایش واریزی" : "ثبت واریزی جدید"}
             </h2>
 
-            <div className="space-y-3">
-              <div className="relative" onClick={(e) => e.stopPropagation()}>
-                <label className="text-sm font-bold">مشتری</label>
-                <input
-                  className="w-full rounded-xl border px-3 py-2.5"
-                  value={customerSearch}
-                  onChange={(e) => {
-                    setCustomerSearch(e.target.value)
-                    setSelectedCustomer(null)
-                    setCustActive(0)
-                    setShowCustDrop(true)
-                  }}
-                  onFocus={() => setShowCustDrop(true)}
-                  onKeyDown={(e) => {
-                    const listOpen =
-                      showCustDrop && !selectedCustomer && customerSearch.trim() !== "" && filteredCustomers.length > 0
-                    if (e.key === "ArrowDown" && listOpen) {
-                      e.preventDefault()
-                      setCustActive((i) => Math.min(i + 1, filteredCustomers.length - 1))
-                    } else if (e.key === "ArrowUp" && listOpen) {
-                      e.preventDefault()
-                      setCustActive((i) => Math.max(i - 1, 0))
-                    } else if (e.key === "Enter" && listOpen) {
-                      e.preventDefault()
-                      pickCustomer(filteredCustomers[Math.min(custActive, filteredCustomers.length - 1)])
-                    } else if (e.key === "Escape" && showCustDrop) {
-                      setShowCustDrop(false)
-                    }
-                  }}
-                  placeholder="جستجوی نام یا کد مشتری... (کلمه‌ها به هر ترتیبی)"
-                  autoComplete="off"
-                />
-                {showCustDrop && customerSearch.trim() && !selectedCustomer && (
-                  <div className="absolute z-10 left-0 right-0 bg-white border rounded-xl mt-1 max-h-72 overflow-auto shadow-lg">
-                    {filteredCustomers.length === 0 ? (
-                      <p className="px-3 py-2 text-sm text-gray-500">
-                        موردی یافت نشد — با همین نام ثبت می‌شود
-                      </p>
-                    ) : (
-                      filteredCustomers.map((c, idx) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          ref={(el) => {
-                            if (el && idx === custActive) el.scrollIntoView({ block: "nearest" })
-                          }}
-                          className={`w-full text-right px-3 py-2.5 hover:bg-teal-50 border-b last:border-0 ${
-                            idx === custActive ? "bg-teal-50" : ""
-                          }`}
-                          onClick={() => pickCustomer(c)}
-                        >
-                          {c.customerCode ? (
-                            <bdi className="text-xs text-teal-700 font-mono ml-2">{c.customerCode}</bdi>
-                          ) : null}
-                          <span className="font-bold">
-                            <bdi>{c.name}</bdi>
-                          </span>
-                        </button>
-                      ))
-                    )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* ستون فرم */}
+              <div className="space-y-3">
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                  <label className="text-sm font-bold">مشتری</label>
+                  <input
+                    className="w-full rounded-xl border px-3 py-2.5"
+                    value={customerSearch}
+                    onChange={(e) => {
+                      setCustomerSearch(e.target.value)
+                      setSelectedCustomer(null)
+                      setCustActive(0)
+                      setShowCustDrop(true)
+                    }}
+                    onFocus={() => setShowCustDrop(true)}
+                    onKeyDown={(e) => {
+                      const listOpen =
+                        showCustDrop && !selectedCustomer && customerSearch.trim() !== "" && filteredCustomers.length > 0
+                      if (e.key === "ArrowDown" && listOpen) {
+                        e.preventDefault()
+                        setCustActive((i) => Math.min(i + 1, filteredCustomers.length - 1))
+                      } else if (e.key === "ArrowUp" && listOpen) {
+                        e.preventDefault()
+                        setCustActive((i) => Math.max(i - 1, 0))
+                      } else if (e.key === "Enter" && listOpen) {
+                        e.preventDefault()
+                        pickCustomer(filteredCustomers[Math.min(custActive, filteredCustomers.length - 1)])
+                      } else if (e.key === "Escape" && showCustDrop) {
+                        setShowCustDrop(false)
+                      }
+                    }}
+                    placeholder="جستجوی نام یا کد مشتری... (کلمه‌ها به هر ترتیبی)"
+                    autoComplete="off"
+                  />
+                  {showCustDrop && customerSearch.trim() && !selectedCustomer && (
+                    <div className="absolute z-10 left-0 right-0 bg-white border rounded-xl mt-1 max-h-72 overflow-auto shadow-lg">
+                      {filteredCustomers.length === 0 ? (
+                        <p className="px-3 py-2 text-sm text-gray-500">
+                          موردی یافت نشد — با همین نام ثبت می‌شود
+                        </p>
+                      ) : (
+                        filteredCustomers.map((c, idx) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            ref={(el) => {
+                              if (el && idx === custActive) el.scrollIntoView({ block: "nearest" })
+                            }}
+                            className={`w-full text-right px-3 py-2.5 hover:bg-teal-50 border-b last:border-0 ${
+                              idx === custActive ? "bg-teal-50" : ""
+                            }`}
+                            onClick={() => pickCustomer(c)}
+                          >
+                            {c.customerCode ? (
+                              <bdi className="text-xs text-teal-700 font-mono ml-2">{c.customerCode}</bdi>
+                            ) : null}
+                            <span className="font-bold">
+                              <bdi>{c.name}</bdi>
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                  {selectedCustomer?.customerCode && (
+                    <p className="text-sm text-teal-700 mt-1" dir="ltr">
+                      کد: {selectedCustomer.customerCode}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-sm font-bold">مبلغ (ریال)</label>
+                  <input
+                    className="w-full rounded-xl border px-3 py-2.5 text-lg font-bold"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    inputMode="numeric"
+                    dir="ltr"
+                    placeholder="مثال: 200000000"
+                  />
+                  {amount && (
+                    <p className="text-sm text-gray-600 mt-1" dir="ltr">
+                      {formatRial(
+                        Number(String(amount).replace(/,/g, "").replace(/٬/g, "")) || 0
+                      )}{" "}
+                      ریال
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-sm font-bold">تاریخ ثبت</label>
+                    <input
+                      readOnly
+                      value={formatFaDate(
+                        registerDate?.toDate ? registerDate.toDate().toISOString() : null
+                      )}
+                      title="تاریخ ثبت در سیستم؛ خودکار روی امروز ثبت می‌شود و ثابت می‌ماند"
+                      className="w-full rounded-xl border bg-slate-100 px-3 py-2.5 text-center font-bold text-gray-700 cursor-default"
+                    />
                   </div>
-                )}
-                {selectedCustomer?.customerCode && (
-                  <p className="text-sm text-teal-700 mt-1" dir="ltr">
-                    کد: {selectedCustomer.customerCode}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="text-sm font-bold">مبلغ (ریال)</label>
-                <input
-                  className="w-full rounded-xl border px-3 py-2.5 text-lg font-bold"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  inputMode="numeric"
-                  dir="ltr"
-                  placeholder="مثال: 200000000"
-                />
-                {amount && (
-                  <p className="text-sm text-gray-600 mt-1" dir="ltr">
-                    {formatRial(
-                      Number(String(amount).replace(/,/g, "").replace(/٬/g, "")) ||
-                        0
-                    )}{" "}
-                    ریال
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="text-sm font-bold">تاریخ واریز</label>
-                <DatePicker
-                  value={depositDate}
-                  onChange={setDepositDate}
-                  calendar={persian}
-                  locale={persian_fa}
-                  inputClass="w-full rounded-xl border px-3 py-2.5"
-                  portal
-                  zIndex={1100}
-                />
-              </div>
-
-              <div>
-                <label className="text-sm font-bold">حساب مقصد</label>
-                <select
-                  className="w-full rounded-xl border px-3 py-2.5"
-                  value={bankAccountId}
-                  onChange={(e) => setBankAccountId(e.target.value)}
-                >
-                  <option value="">انتخاب حساب...</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-                {selectedAccount && (
-                  <div className="mt-2 text-sm bg-slate-50 border rounded-xl p-3 space-y-1">
-                    {selectedAccount.cardNumber && (
-                      <p>
-                        کارت:{" "}
-                        <b dir="ltr">{formatCard(selectedAccount.cardNumber)}</b>
-                      </p>
-                    )}
-                    {selectedAccount.accountNumber && (
-                      <p>
-                        حساب: <b dir="ltr">{selectedAccount.accountNumber}</b>
-                      </p>
-                    )}
-                    {selectedAccount.iban && (
-                      <p>
-                        شبا: <b dir="ltr">{selectedAccount.iban}</b>
-                      </p>
-                    )}
+                  <div>
+                    <label className="text-sm font-bold">تاریخ واریز</label>
+                    <DatePicker
+                      value={depositDate}
+                      onChange={setDepositDate}
+                      calendar={persian}
+                      locale={persian_fa}
+                      inputClass="w-full rounded-xl border px-3 py-2.5"
+                      containerClassName="w-full"
+                      portal
+                      zIndex={1100}
+                    />
                   </div>
-                )}
+                </div>
+
+                <div>
+                  <label className="text-sm font-bold">حساب مقصد</label>
+                  <select
+                    className="w-full rounded-xl border px-3 py-2.5"
+                    value={bankAccountId}
+                    onChange={(e) => setBankAccountId(e.target.value)}
+                  >
+                    <option value="">انتخاب حساب...</option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedAccount && (
+                    <div className="mt-2 text-sm bg-slate-50 border rounded-xl p-3 space-y-1">
+                      {selectedAccount.cardNumber && (
+                        <p>
+                          کارت:{" "}
+                          <b dir="ltr">{formatCard(selectedAccount.cardNumber)}</b>
+                        </p>
+                      )}
+                      {selectedAccount.accountNumber && (
+                        <p>
+                          حساب: <b dir="ltr">{selectedAccount.accountNumber}</b>
+                        </p>
+                      )}
+                      {selectedAccount.iban && (
+                        <p>
+                          شبا: <b dir="ltr">{selectedAccount.iban}</b>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-sm font-bold">وضعیت</label>
+                  <select
+                    className="w-full rounded-xl border px-3 py-2.5"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="PENDING">در انتظار تأیید</option>
+                    <option value="UNKNOWN">نامعلوم</option>
+                    <option value="CONFIRMED">تأیید شده</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-bold">توضیحات</label>
+                  <textarea
+                    className="w-full rounded-xl border px-3 py-2.5"
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </div>
+
+                <p className="text-sm text-gray-600">
+                  ثبت‌کننده: <b>{me?.displayName || "—"}</b>
+                </p>
               </div>
 
-              <div>
+              {/* ستون فیش واریزی */}
+              <div className="space-y-2">
                 <label className="text-sm font-bold">فیش واریزی</label>
                 <input
                   type="file"
                   accept="image/*,.pdf"
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
                   onChange={(e) => {
                     const f = e.target.files?.[0]
-                    if (f) uploadReceipt(f)
+                    if (!f) return
+                    try {
+                      setReceiptPreview(URL.createObjectURL(f))
+                    } catch {}
+                    uploadReceipt(f)
                   }}
                 />
                 {uploading && <p className="text-sm">در حال آپلود...</p>}
-                {receiptUrl && (
-                  <a
-                    href={receiptUrl}
-                    target="_blank"
-                    className="text-teal-700 text-sm font-bold block mt-1"
-                    rel="noreferrer"
-                  >
-                    فایل آپلود شد — مشاهده
-                  </a>
+                {receiptPreview ? (
+                  <div className="rounded-xl border bg-slate-50 p-2">
+                    {/\.pdf($|\?)/i.test(receiptPreview) ? (
+                      <a
+                        href={receiptUrl || receiptPreview}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block text-center py-6 text-teal-700 font-bold underline"
+                      >
+                        فایل PDF فیش — مشاهده
+                      </a>
+                    ) : (
+                      <div className="relative">
+                        <img
+                          src={receiptPreview}
+                          alt="فیش واریزی"
+                          onClick={() => setZoomImage(true)}
+                          className="mx-auto max-h-[62vh] w-auto max-w-full cursor-zoom-in rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setZoomImage(true)}
+                          className="absolute bottom-2 left-2 rounded-lg bg-black/70 px-3 py-1 text-xs font-bold text-white hover:bg-black/85"
+                        >
+                          بزرگ‌نمایی
+                        </button>
+                      </div>
+                    )}
+                    {receiptUrl && (
+                      <a
+                        href={receiptUrl}
+                        target="_blank"
+                        className="text-teal-700 text-xs font-bold block mt-2 text-center"
+                        rel="noreferrer"
+                      >
+                        فایل آپلود شد — مشاهده در تب جدید
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed p-8 text-center text-sm text-gray-500">
+                    عکس فیش را انتخاب کنید تا همین‌جا کنار فرم نمایش داده شود
+                  </div>
                 )}
               </div>
-
-              <div>
-                <label className="text-sm font-bold">توضیحات</label>
-                <textarea
-                  className="w-full rounded-xl border px-3 py-2.5"
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
-
-              <p className="text-sm text-gray-600">
-                ثبت‌کننده: <b>{me?.displayName || "—"}</b>
-              </p>
             </div>
 
             <div className="flex gap-2 justify-end mt-5">
@@ -1188,6 +1296,7 @@ export default function CustomerDepositsPage() {
                 className="rounded-xl border px-5 py-2.5 font-bold"
                 onClick={() => {
                   setShowForm(false)
+                  setZoomImage(false)
                   resetForm()
                 }}
               >
@@ -1195,13 +1304,27 @@ export default function CustomerDepositsPage() {
               </button>
               <button
                 className="rounded-xl bg-teal-600 text-white px-5 py-2.5 font-bold disabled:opacity-50"
-                disabled={saving}
+                disabled={saving || uploading}
                 onClick={submit}
               >
                 {saving ? "..." : editingId ? "ذخیره تغییرات" : "ثبت واریزی"}
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {zoomImage && receiptPreview && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
+          onClick={() => setZoomImage(false)}
+          title="بستن"
+        >
+          <img
+            src={receiptPreview}
+            alt="فیش واریزی"
+            className="max-h-[96vh] max-w-[96vw] rounded-lg shadow-2xl"
+          />
         </div>
       )}
     </div>
