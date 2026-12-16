@@ -10,6 +10,7 @@ type UserRow = {
   displayName: string
   role: string
   isActive: boolean
+  passwordHash?: string
 }
 
 function roleLabel(role: string) {
@@ -174,6 +175,29 @@ export default function AccessSettingsPage() {
                 </div>
                 <div className="text-xs font-bold text-sky-200/80">
                   تعداد صفحه‌های بسته‌شده: {denied.size}
+                </div>
+              </div>
+
+              <div className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <label className="mb-1.5 block text-xs font-bold text-white/60">
+                  هش پسورد کاربر انتخاب‌شده
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={current?.passwordHash || ""}
+                    className="flex-1 rounded-lg border border-white/15 bg-[#0d2434] px-3 py-2 text-xs font-mono text-white/80 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (current?.passwordHash)
+                        navigator.clipboard?.writeText(current.passwordHash)
+                    }}
+                    className="rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-bold text-white/80 hover:bg-white/10"
+                  >
+                    کپی
+                  </button>
                 </div>
               </div>
 

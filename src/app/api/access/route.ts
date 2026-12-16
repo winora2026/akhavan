@@ -21,7 +21,7 @@ export async function GET() {
   }
   const users = await prisma.user.findMany({
     orderBy: { username: "asc" },
-    select: { id: true, username: true, displayName: true, role: true, isActive: true },
+    select: { id: true, username: true, displayName: true, role: true, isActive: true, passwordHash: true },
   })
   const access = await readAccess()
   return NextResponse.json({ users, access })
