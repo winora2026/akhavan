@@ -1185,7 +1185,7 @@ export default function InvoicesPage() {
                         {customerCode || "—"}
                       </td>
                       <td
-                        className="px-0.5 py-1 font-bold max-w-[130px] truncate"
+                        className="px-0.5 py-1 font-bold max-w-[130px] truncate" style={{ whiteSpace: "nowrap" }}
                         title={item.customer?.name || ""}
                       >
                         {item.customer?.name || "—"}

@@ -1085,7 +1085,7 @@ export default function PreInvoicesPage() {
                       <td className="p-1 text-center font-mono font-semibold text-teal-700 whitespace-nowrap">
                         <bdi>{getCustomerCode(item) || "—"}</bdi>
                       </td>
-                      <td className="p-1 font-bold">
+                      <td className="p-1 font-bold" style={{ whiteSpace: "nowrap" }}>
                         {item.customer?.name || "—"}
                       </td>
                       <td className="p-1 font-semibold text-center">
