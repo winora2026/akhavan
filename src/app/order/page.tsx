@@ -1,5 +1,4 @@
 "use client"
-import { ResizableTh, ColumnResizeProvider } from "@/components/columnResize"
 
 import { useState, useEffect, useMemo, useRef } from "react"
 import Link from "next/link"
@@ -982,93 +981,91 @@ export default function PreInvoicesPage() {
               در حال بارگذاری...
             </p>
           ) : (
-            <ColumnResizeProvider storageKey="akhavan-order-cols">
-<table className="w-full text-[10px] text-blue-900 border-collapse">
+            <table className="w-full text-[10px] text-blue-900 border-collapse">
               <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(20,184,166,0.35)]">
                 <tr className="border-b border-teal-500/30 bg-teal-100 text-right">
-                  <ResizableTh colKey="c0" className="p-1 font-bold text-center">ردیف</ResizableTh>
-                  <ResizableTh colKey="c1"
+                  <th className="p-1 font-bold text-center">ردیف</th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("customerCode")}
                   >
                     کد مشتری{sortIndicator("customerCode")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c2" className={thClass} onClick={() => toggleSort("customer")}>
+                  </th>
+                  <th className={thClass} onClick={() => toggleSort("customer")}>
                     نام مشتری{sortIndicator("customer")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c3"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("orderNumber")}
                   >
                     ش سفارش{sortIndicator("orderNumber")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c4"
-                    className={`${thClass} w-[52px]`}
-                    style={{ whiteSpace: "normal", wordBreak: "break-word" }}
+                  </th>
+                  <th
+                    className={`${thClass} w-[88px] whitespace-nowrap`}
                     onClick={() => toggleSort("customerOrderNumber")}
                   >
                     ش سفارش مشتری{sortIndicator("customerOrderNumber")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c5" className={thClass} onClick={() => toggleSort("status")}>
+                  </th>
+                  <th className={thClass} onClick={() => toggleSort("status")}>
                     وضعیت{sortIndicator("status")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c6"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("orderDate")}
                   >
                     تاریخ پیش‌فاکتور{sortIndicator("orderDate")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c7"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("deliveryDate")}
                   >
                     تاریخ تحویل{sortIndicator("deliveryDate")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c8" className={thClass} onClick={() => toggleSort("priority")}>
+                  </th>
+                  <th className={thClass} onClick={() => toggleSort("priority")}>
                     اولویت{sortIndicator("priority")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c9"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("totalMeterage")}
                   >
                     متراژ کل{sortIndicator("totalMeterage")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c10"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("totalQuantity")}
                   >
                     تعداد کل{sortIndicator("totalQuantity")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c11"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("totalPrice")}
                   >
                     قیمت کل{sortIndicator("totalPrice")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c12"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("discountAmount")}
                   >
                     تخفیف{sortIndicator("discountAmount")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c13"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("vatAmount")}
                   >
                     ارزش افزوده{sortIndicator("vatAmount")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c14"
+                  </th>
+                  <th
                     className={thClass}
                     onClick={() => toggleSort("installationDate")}
                   >
                     تاریخ نصب{sortIndicator("installationDate")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c15" className={thClass} onClick={() => toggleSort("salesRep")}>
+                  </th>
+                  <th className={thClass} onClick={() => toggleSort("salesRep")}>
                     کارشناس{sortIndicator("salesRep")}
-                  </ResizableTh>
-                  <ResizableTh colKey="c16" className="p-1 font-bold text-center">نقشه</ResizableTh>
-                  <ResizableTh colKey="c17" className="p-1 font-bold text-center">ویرایش</ResizableTh>
-                  <ResizableTh colKey="c18" className="p-1 font-bold text-center">عملیات</ResizableTh>
+                  </th>
+                  <th className="p-1 font-bold text-center">نقشه</th>
+                  <th className="p-1 font-bold text-center">ویرایش</th>
+                  <th className="p-1 font-bold text-center">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -1220,7 +1217,6 @@ export default function PreInvoicesPage() {
                 })}
               </tbody>
             </table>
-</ColumnResizeProvider>
           )}
 
           {!loading && filtered.length === 0 && (
