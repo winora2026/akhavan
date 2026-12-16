@@ -103,7 +103,7 @@ const PERSIAN_DATE_REGEX = /^\d{3,4}\/\d{1,2}\/\d{1,2}$/
 
 // فیلترهای انتخاب‌شده در مرورگر ذخیره می‌شوند تا با رفتن به صفحه‌ی دیگر و برگشتن، دوباره از اول نباشد.
 // فیلترهایی که قدیمی‌تر از این مدت باشند نادیده گرفته می‌شوند (تا فردا با فیلترِ دیروز باز نشود).
-const FILTERS_KEY = "invoicesPageFilters"
+const FILTERS_KEY = "invoicesPageFilters_v2"
 const FILTERS_TTL_MS = 12 * 60 * 60 * 1000
 
 const parseOrderDate = (dateStr: string | null | undefined): Date | null => {
@@ -290,10 +290,13 @@ export default function InvoicesPage() {
           if (typeof f.selectedMonth === "string") setSelectedMonth(f.selectedMonth)
           if (typeof f.selectedExpert === "string") setSelectedExpert(f.selectedExpert)
           if (f.dayFilter === "today" || f.dayFilter === "all") setDayFilter(f.dayFilter)
-          if (typeof f.sortKey === "string" && f.sortKey !== "invoiceDate")
+          if (typeof f.sortKey === "string" && f.sortKey !== "invoiceDate") {
             setSortKey(f.sortKey as SortKey)
-          else setSortKey("orderNumber")
-          if (f.sortDir === "asc" || f.sortDir === "desc") setSortDir(f.sortDir)
+            if (f.sortDir === "asc" || f.sortDir === "desc") setSortDir(f.sortDir)
+          } else {
+            setSortKey("orderNumber")
+            setSortDir("desc")
+          }
         }
       }
     } catch (e) {
