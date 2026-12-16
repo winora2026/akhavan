@@ -128,7 +128,7 @@ async function syncJobsFromOrders() {
           orderNumber: o.orderNumber,
           customerName: o.customer?.name || existing.customerName,
           customerPhone: phone || existing.customerPhone,
-          address: address || existing.address,
+          address: existing.address || address,
           installationDate: o.installationDate || existing.installationDate,
           salesRep: o.salesRep || existing.salesRep,
           isReadyForInstall: ready,

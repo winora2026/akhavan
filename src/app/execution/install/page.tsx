@@ -189,6 +189,9 @@ export default function InstallationPage() {
     data: SheetData | null
   } | null>(null)
   const [mapJob, setMapJob] = useState<Job | null>(null)
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null)
+  const [addressDraft, setAddressDraft] = useState("")
+  const [savingAddress, setSavingAddress] = useState(false)
 
   const [detail, setDetail] = useState<Job | null>(null)
   const [checklist, setChecklist] = useState<Checklist>(emptyChecklist())
@@ -302,6 +305,39 @@ export default function InstallationPage() {
     } catch (e: any) {
       alert(e.message || "خطا در دریافت برگه خروج")
       setSheetModal(null)
+    }
+  }
+
+  const startEditAddress = (row: Job) => {
+    setEditingAddressId(row.id)
+    setAddressDraft(row.address || "")
+  }
+
+  const saveAddress = async (row: Job) => {
+    const val = addressDraft.trim()
+    setSavingAddress(true)
+    try {
+      const res = await fetch(`/api/installations/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: val || null }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا در ذخیره آدرس")
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === row.id ? { ...it, address: val || null } : it
+        )
+      )
+      setDetail((d) =>
+        d && d.id === row.id ? { ...d, address: val || null } : d
+      )
+      setEditingAddressId(null)
+      setAddressDraft("")
+    } catch (e: any) {
+      alert(e.message || "خطا در ذخیره آدرس")
+    } finally {
+      setSavingAddress(false)
     }
   }
 
@@ -724,7 +760,48 @@ export default function InstallationPage() {
                         )}
                       </td>
                       <td className="p-2 border border-teal-100 text-xs min-w-[280px] max-w-[420px] break-words leading-6">
-                        {row.address || "—"}
+                        {editingAddressId === row.id ? (
+                          <div className="flex flex-col gap-1">
+                            <textarea
+                              value={addressDraft}
+                              onChange={(e) => setAddressDraft(e.target.value)}
+                              rows={3}
+                              autoFocus
+                              placeholder="آدرس نصب را بنویسید..."
+                              className="w-full rounded-lg border border-[#67e8f9] bg-[#ffffff] px-2 py-1 text-xs font-bold text-[#0b1220] leading-6"
+                            />
+                            <div className="flex gap-1">
+                              <button
+                                type="button"
+                                disabled={savingAddress}
+                                onClick={() => saveAddress(row)}
+                                className="rounded-lg bg-teal-700 text-[#ffffff] text-xs font-bold px-2.5 py-1 disabled:opacity-50"
+                              >
+                                {savingAddress ? "در حال ذخیره..." : "ذخیره"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingAddress}
+                                onClick={() => setEditingAddressId(null)}
+                                className="rounded-lg bg-gray-500 text-[#ffffff] text-xs font-bold px-2.5 py-1 disabled:opacity-50"
+                              >
+                                انصراف
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-start gap-1">
+                            <span className="flex-1">{row.address || "—"}</span>
+                            <button
+                              type="button"
+                              onClick={() => startEditAddress(row)}
+                              title="ثبت یا ویرایش آدرس"
+                              className="shrink-0 rounded-lg bg-teal-600 text-[#ffffff] text-[11px] font-bold px-2 py-0.5"
+                            >
+                              ویرایش
+                            </button>
+                          </div>
+                        )}
                       </td>
                       <td className="p-2 border border-teal-100 text-center text-xs font-bold text-blue-900">
                         {regionOf(row) || "—"}
