@@ -772,7 +772,7 @@ export default function InstallationPage() {
                       <td className="p-2 border border-teal-100 text-center">
                         <button
                           onClick={() => openSheet(row)}
-                          className="rounded-lg bg-teal-700 text-white text-xs font-bold px-2.5 py-1.5"
+                          className="rounded-lg bg-teal-700 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
                         >
                           برگه خروج
                         </button>
@@ -781,7 +781,7 @@ export default function InstallationPage() {
                         {row.mapFiles && row.mapFiles.length > 0 ? (
                           <button
                             onClick={() => setMapJob(row)}
-                            className="rounded-lg bg-indigo-700 text-white text-xs font-bold px-2.5 py-1.5"
+                            className="rounded-lg bg-indigo-700 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
                           >
                             نمایش نقشه
                           </button>
@@ -792,7 +792,7 @@ export default function InstallationPage() {
                       <td className="p-2 border border-teal-100 text-center">
                         <button
                           onClick={() => openDetail(row)}
-                          className="rounded-lg bg-blue-900 text-white text-xs font-bold px-2.5 py-1.5"
+                          className="rounded-lg bg-blue-900 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
                         >
                           {row.status === "DONE" ? "مشاهده" : "نصاب / نتیجه"}
                         </button>
@@ -800,7 +800,7 @@ export default function InstallationPage() {
                           <button
                             onClick={() => revertToPending(row)}
                             title="برگرداندن به لیست انجام‌نشده‌ها"
-                            className="ml-1 rounded-lg bg-amber-600 text-white text-xs font-bold px-2.5 py-1.5"
+                            className="ml-1 rounded-lg bg-amber-600 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
                           >
                             برگرداندن
                           </button>
