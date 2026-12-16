@@ -1325,7 +1325,7 @@ export default function InvoicesPage() {
                               e.stopPropagation()
                               setMapItem(item)
                             }}
-                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-2 py-1 text-[10px] font-bold text-white transition focus:ring-2 focus:ring-indigo-400"
+                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-2 py-1 text-[10px] font-bold text-[#ffffff] transition focus:ring-2 focus:ring-indigo-400"
                           >
                             نمایش نقشه
                           </button>
@@ -1466,7 +1466,7 @@ export default function InvoicesPage() {
               </h3>
               <button
                 onClick={() => setMapItem(null)}
-                className="rounded-lg bg-gray-200 hover:bg-gray-300 px-3 py-1 text-sm font-bold text-blue-900"
+                className="rounded-lg bg-teal-700 hover:bg-teal-800 px-3 py-1 text-sm font-bold text-[#ffffff]"
               >
                 بستن
               </button>

@@ -189,6 +189,7 @@ export default function InstallationPage() {
     data: SheetData | null
   } | null>(null)
   const [mapJob, setMapJob] = useState<Job | null>(null)
+  const [compact, setCompact] = useState(false)
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null)
   const [addressDraft, setAddressDraft] = useState("")
   const [savingAddress, setSavingAddress] = useState(false)
@@ -636,6 +637,17 @@ export default function InstallationPage() {
           >
             اعمال
           </button>
+          <button
+            type="button"
+            onClick={() => setCompact((c) => !c)}
+            className={`rounded-xl border font-bold px-4 py-2 ${
+              compact
+                ? "bg-teal-700 text-[#ffffff] border-teal-800"
+                : "bg-white/80 text-blue-900 border-teal-200"
+            }`}
+          >
+            {compact ? "نمایش معمولی" : "نمایش فشرده"}
+          </button>
         </div>
 
         {/* خلاصه تعداد به تفکیک منطقه */}
@@ -666,7 +678,14 @@ export default function InstallationPage() {
           ) : sorted.length === 0 ? (
             <p className="p-6 text-center font-bold text-gray-600">موردی نیست</p>
           ) : (
-            <table className="w-full min-w-[1450px] text-sm border-collapse">
+            <>
+            <style>{`
+              .install-table thead th { white-space: normal !important; word-break: break-word !important; line-height: 1.15 !important; vertical-align: middle !important; }
+              .install-table tbody td.customer-name { white-space: nowrap !important; }
+              .install-table.compact thead th { padding: 6px 8px !important; font-size: 13px !important; }
+              .install-table.compact tbody td, .install-table.compact tbody th { padding: 6px 8px !important; font-size: 13px !important; line-height: 1.4 !important; }
+            `}</style>
+            <table className={`install-table w-full min-w-[1000px] text-sm border-collapse ${compact ? "compact" : ""}`}>
               <thead>
                 <tr className="bg-teal-700 text-white">
                   <th className="p-2 border border-teal-800">ردیف</th>
@@ -744,7 +763,7 @@ export default function InstallationPage() {
                       <td className="p-2 border border-teal-100 text-center font-semibold whitespace-nowrap">
                         {formatFa(row.invoiceDate)}
                       </td>
-                      <td className="p-2 border border-teal-100 font-bold">
+                      <td className="p-2 border border-teal-100 font-bold customer-name">
                         {row.customerName}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
@@ -850,6 +869,7 @@ export default function InstallationPage() {
                         <button
                           onClick={() => openSheet(row)}
                           className="rounded-lg bg-teal-700 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
+                          style={{ color: "#ffffff" }}
                         >
                           برگه خروج
                         </button>
@@ -859,6 +879,7 @@ export default function InstallationPage() {
                           <button
                             onClick={() => setMapJob(row)}
                             className="rounded-lg bg-indigo-700 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
+                            style={{ color: "#ffffff" }}
                           >
                             نمایش نقشه
                           </button>
@@ -870,6 +891,7 @@ export default function InstallationPage() {
                         <button
                           onClick={() => openDetail(row)}
                           className="rounded-lg bg-blue-900 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
+                          style={{ color: "#ffffff" }}
                         >
                           {row.status === "DONE" ? "مشاهده" : "نصاب / نتیجه"}
                         </button>
@@ -878,6 +900,7 @@ export default function InstallationPage() {
                             onClick={() => revertToPending(row)}
                             title="برگرداندن به لیست انجام‌نشده‌ها"
                             className="ml-1 rounded-lg bg-amber-600 text-[#ffffff] text-xs font-bold px-2.5 py-1.5"
+                            style={{ color: "#ffffff" }}
                           >
                             برگرداندن
                           </button>
@@ -888,6 +911,7 @@ export default function InstallationPage() {
                 })}
               </tbody>
             </table>
+            </>
           )}
         </div>
 
@@ -1118,7 +1142,7 @@ export default function InstallationPage() {
 
             <div className="flex flex-wrap gap-2 justify-end">
               <button
-                className="rounded-xl border px-4 py-2 font-bold"
+                className="rounded-xl bg-teal-700 hover:bg-teal-800 px-4 py-2 font-bold text-[#ffffff] border-teal-800"
                 onClick={() => setDetail(null)}
               >
                 بستن
@@ -1171,7 +1195,7 @@ export default function InstallationPage() {
               </h2>
               <button
                 onClick={() => setSheetModal(null)}
-                className="rounded-xl border px-4 py-1.5 font-bold"
+                className="rounded-xl bg-teal-700 hover:bg-teal-800 px-4 py-1.5 font-bold text-[#ffffff] border-teal-800"
               >
                 بستن
               </button>
@@ -1238,7 +1262,7 @@ export default function InstallationPage() {
               </h2>
               <button
                 onClick={() => setMapJob(null)}
-                className="rounded-xl border px-4 py-1.5 font-bold"
+                className="rounded-xl bg-teal-700 hover:bg-teal-800 px-4 py-1.5 font-bold text-[#ffffff] border-teal-800"
               >
                 بستن
               </button>
