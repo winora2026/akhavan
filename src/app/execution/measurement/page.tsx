@@ -816,7 +816,7 @@ export default function MeasurementPage() {
           "linear-gradient(180deg, rgba(5,13,21,0.9) 0%, rgba(7,18,32,0.82) 45%, rgba(3,7,12,0.94) 100%), url('/background.png')",
       }}
     >
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[1800px] mx-auto">
         {/* یادآوری پاپ‌آپ */}
         {reminders.length > 0 && (
           <div className="fixed top-4 left-4 right-4 z-[60] flex flex-col gap-2 md:left-auto md:w-96">
@@ -960,7 +960,7 @@ export default function MeasurementPage() {
           ) : sorted.length === 0 ? (
             <p className="p-6 text-center font-bold text-gray-600">موردی نیست</p>
           ) : (
-            <table className="w-full text-sm border-collapse">
+            <table className="w-full min-w-[1350px] text-sm border-collapse">
               <thead>
                 <tr className="bg-teal-700 text-white">
                   <th className="p-2 border border-teal-800">ردیف</th>
@@ -1053,7 +1053,7 @@ export default function MeasurementPage() {
                       <td className="p-2 border border-teal-100 text-center text-xs font-bold">
                         {regionOf(row) || "—"}
                       </td>
-                      <td className="p-2 border border-teal-100 text-xs max-w-[220px] break-words">
+                      <td className="p-2 border border-teal-100 text-xs min-w-[300px] max-w-[460px] break-words leading-6">
                         {row.address || "—"}
                       </td>
                       <td className="p-2 border border-teal-100 text-xs">
@@ -1084,8 +1084,14 @@ export default function MeasurementPage() {
                           {row.status === "DONE" ? "انجام‌شده" : "انجام‌نشده"}
                         </span>
                       </td>
-                      <td className="p-2 border border-teal-100 text-xs max-w-[240px] break-words whitespace-pre-line">
-                        {row.resultNotes || "—"}
+                      <td className="p-2 border border-teal-100 text-xs min-w-[200px] max-w-[340px] break-words whitespace-pre-line">
+                        {row.resultNotes ? (
+                          <div className="inline-block rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 font-bold text-teal-900 leading-6">
+                            {row.resultNotes}
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="p-2 border border-teal-100 text-center whitespace-nowrap">
                         <div className="flex flex-wrap gap-1 justify-center">
@@ -1483,9 +1489,9 @@ export default function MeasurementPage() {
               </div>
             )}
 
-            <label className="text-xs font-bold">توضیحات نصاب / نتیجه</label>
+            <label className="text-xs font-bold text-blue-950">توضیحات نصاب / نتیجه</label>
             <textarea
-              className="w-full rounded-xl border px-3 py-2 mb-2"
+              className="w-full rounded-xl border border-teal-300 bg-white px-3 py-2 mb-2 font-bold text-blue-950 disabled:bg-gray-50 disabled:text-blue-950 disabled:opacity-100"
               rows={3}
               value={resultNotes}
               onChange={(e) => setResultNotes(e.target.value)}

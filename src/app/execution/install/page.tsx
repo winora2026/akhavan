@@ -479,7 +479,7 @@ export default function InstallationPage() {
           "linear-gradient(180deg, rgba(5,13,21,0.9) 0%, rgba(7,18,32,0.82) 45%, rgba(3,7,12,0.94) 100%), url('/background.png')",
       }}
     >
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[1800px] mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <Link
@@ -590,7 +590,7 @@ export default function InstallationPage() {
           ) : sorted.length === 0 ? (
             <p className="p-6 text-center font-bold text-gray-600">موردی نیست</p>
           ) : (
-            <table className="w-full text-sm border-collapse">
+            <table className="w-full min-w-[1250px] text-sm border-collapse">
               <thead>
                 <tr className="bg-teal-700 text-white">
                   <th className="p-2 border border-teal-800">ردیف</th>
@@ -677,7 +677,7 @@ export default function InstallationPage() {
                           "—"
                         )}
                       </td>
-                      <td className="p-2 border border-teal-100 text-xs max-w-[220px] break-words">
+                      <td className="p-2 border border-teal-100 text-xs min-w-[280px] max-w-[420px] break-words leading-6">
                         {row.address || "—"}
                       </td>
                       <td className="p-2 border border-teal-100 text-center text-xs font-bold text-blue-900">
@@ -703,16 +703,16 @@ export default function InstallationPage() {
                       <td className="p-2 border border-teal-100 text-center">
                         {statusBadge(row)}
                       </td>
-                      <td className="p-2 border border-teal-100 text-xs max-w-[240px] break-words whitespace-pre-line">
+                      <td className="p-2 border border-teal-100 text-xs min-w-[200px] max-w-[320px] break-words whitespace-pre-line">
                         {row.resultNotes || row.problemNotes ? (
                           <>
                             {row.resultNotes ? (
-                              <div className="text-gray-800">
+                              <div className="inline-block rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 font-bold text-teal-900 leading-6">
                                 {row.resultNotes}
                               </div>
                             ) : null}
                             {row.problemNotes || row.problemReason ? (
-                              <div className="text-red-700 mt-0.5">
+                              <div className="text-red-700 font-bold mt-0.5">
                                 {[row.problemReason, row.problemNotes]
                                   .filter(Boolean)
                                   .join(" — ")}
@@ -857,9 +857,9 @@ export default function InstallationPage() {
               </div>
             )}
 
-            <label className="text-xs font-bold">نتیجه / توضیحات نصب</label>
+            <label className="text-xs font-bold text-blue-950">نتیجه / توضیحات نصب</label>
             <textarea
-              className="w-full rounded-xl border px-3 py-2 mb-2"
+              className="w-full rounded-xl border border-teal-300 bg-white px-3 py-2 mb-2 font-bold text-blue-950 disabled:bg-gray-50 disabled:text-blue-950 disabled:opacity-100"
               rows={3}
               value={resultNotes}
               disabled={detail.status === "DONE"}
