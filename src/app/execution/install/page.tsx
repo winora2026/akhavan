@@ -76,6 +76,26 @@ type Job = {
   readyAt?: string | null
   notes?: string | null
   createdAt: string
+  invoiceDate?: string | null
+  mapFiles?: { url: string; name: string; type: string }[]
+}
+
+type SheetData = {
+  orderNumber: string
+  customerName: string
+  customerPhone?: string | null
+  invoiceDate?: string | null
+  items: {
+    id: string
+    productName: string
+    length: number
+    width: number
+    quantity: number
+    meterage: number
+    installationCode?: string | null
+    servicesText?: string | null
+    notes?: string | null
+  }[]
 }
 
 type SortKey =
@@ -162,6 +182,13 @@ export default function InstallationPage() {
   const [sortKey, setSortKey] = useState<SortKey>("installationDate")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
   const [currentUser, setCurrentUser] = useState("")
+
+  const [sheetModal, setSheetModal] = useState<{
+    job: Job
+    loading: boolean
+    data: SheetData | null
+  } | null>(null)
+  const [mapJob, setMapJob] = useState<Job | null>(null)
 
   const [detail, setDetail] = useState<Job | null>(null)
   const [checklist, setChecklist] = useState<Checklist>(emptyChecklist())
@@ -263,6 +290,19 @@ export default function InstallationPage() {
     const res = await fetch("/api/upload", { method: "POST", body: fd })
     if (!res.ok) throw new Error("آپلود ناموفق")
     return res.json() as Promise<{ url: string; name: string }>
+  }
+
+  const openSheet = async (row: Job) => {
+    setSheetModal({ job: row, loading: true, data: null })
+    try {
+      const res = await fetch(`/api/installations/${row.id}/sheet`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا")
+      setSheetModal({ job: row, loading: false, data })
+    } catch (e: any) {
+      alert(e.message || "خطا در دریافت برگه خروج")
+      setSheetModal(null)
+    }
   }
 
   const openDetail = (row: Job) => {
@@ -590,7 +630,7 @@ export default function InstallationPage() {
           ) : sorted.length === 0 ? (
             <p className="p-6 text-center font-bold text-gray-600">موردی نیست</p>
           ) : (
-            <table className="w-full min-w-[1250px] text-sm border-collapse">
+            <table className="w-full min-w-[1450px] text-sm border-collapse">
               <thead>
                 <tr className="bg-teal-700 text-white">
                   <th className="p-2 border border-teal-800">ردیف</th>
@@ -600,6 +640,7 @@ export default function InstallationPage() {
                   >
                     سفارش{sortMark("orderNumber")}
                   </th>
+                  <th className="p-2 border border-teal-800">تاریخ فاکتور</th>
                   <th
                     className="p-2 border border-teal-800 cursor-pointer"
                     onClick={() => toggleSort("customerName")}
@@ -639,6 +680,8 @@ export default function InstallationPage() {
                     وضعیت{sortMark("status")}
                   </th>
                   <th className="p-2 border border-teal-800">توضیحات نصاب</th>
+                  <th className="p-2 border border-teal-800">برگه خروج</th>
+                  <th className="p-2 border border-teal-800">نقشه</th>
                   <th className="p-2 border border-teal-800">عملیات</th>
                 </tr>
               </thead>
@@ -661,6 +704,9 @@ export default function InstallationPage() {
                       </td>
                       <td className="p-2 border border-teal-100 text-center font-black text-teal-800">
                         {row.orderNumber}
+                      </td>
+                      <td className="p-2 border border-teal-100 text-center font-semibold whitespace-nowrap">
+                        {formatFa(row.invoiceDate)}
                       </td>
                       <td className="p-2 border border-teal-100 font-bold">
                         {row.customerName}
@@ -719,6 +765,26 @@ export default function InstallationPage() {
                               </div>
                             ) : null}
                           </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="p-2 border border-teal-100 text-center">
+                        <button
+                          onClick={() => openSheet(row)}
+                          className="rounded-lg bg-teal-700 text-white text-xs font-bold px-2.5 py-1.5"
+                        >
+                          برگه خروج
+                        </button>
+                      </td>
+                      <td className="p-2 border border-teal-100 text-center">
+                        {row.mapFiles && row.mapFiles.length > 0 ? (
+                          <button
+                            onClick={() => setMapJob(row)}
+                            className="rounded-lg bg-indigo-700 text-white text-xs font-bold px-2.5 py-1.5"
+                          >
+                            نمایش نقشه
+                          </button>
                         ) : (
                           "—"
                         )}
@@ -1014,6 +1080,115 @@ export default function InstallationPage() {
                   برگرداندن به انجام‌نشده
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {sheetModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3">
+          <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-lg font-black text-blue-950">
+                برگه خروج سفارش {sheetModal.job.orderNumber} — {sheetModal.job.customerName}
+              </h2>
+              <button
+                onClick={() => setSheetModal(null)}
+                className="rounded-xl border px-4 py-1.5 font-bold"
+              >
+                بستن
+              </button>
+            </div>
+
+            {sheetModal.loading ? (
+              <p className="p-6 text-center font-bold text-blue-800">
+                در حال بارگذاری...
+              </p>
+            ) : sheetModal.data ? (
+              <>
+                <p className="text-sm text-gray-600 mb-3">
+                  تاریخ فاکتور: {formatFa(sheetModal.data.invoiceDate)} | تلفن:{" "}
+                  {sheetModal.data.customerPhone || "—"}
+                </p>
+                <div className="rounded-xl overflow-x-auto">
+                  <table className="w-full min-w-[900px] text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-teal-700 text-white">
+                        <th className="p-2 border border-teal-800">ردیف</th>
+                        <th className="p-2 border border-teal-800">نام کالا</th>
+                        <th className="p-2 border border-teal-800">طول</th>
+                        <th className="p-2 border border-teal-800">عرض</th>
+                        <th className="p-2 border border-teal-800">تعداد</th>
+                        <th className="p-2 border border-teal-800">متراژ</th>
+                        <th className="p-2 border border-teal-800">کد نصب</th>
+                        <th className="p-2 border border-teal-800">خدمات</th>
+                        <th className="p-2 border border-teal-800">توضیحات</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sheetModal.data.items.map((it, idx) => (
+                        <tr key={it.id} className="odd:bg-white even:bg-teal-50/40">
+                          <td className="p-2 border border-teal-100 text-center">{idx + 1}</td>
+                          <td className="p-2 border border-teal-100 font-bold">{it.productName}</td>
+                          <td className="p-2 border border-teal-100 text-center">{it.length ?? "—"}</td>
+                          <td className="p-2 border border-teal-100 text-center">{it.width ?? "—"}</td>
+                          <td className="p-2 border border-teal-100 text-center font-bold">{it.quantity}</td>
+                          <td className="p-2 border border-teal-100 text-center">
+                            {it.meterage != null ? Number(it.meterage).toFixed(2) : "—"}
+                          </td>
+                          <td className="p-2 border border-teal-100 text-center">{it.installationCode || "—"}</td>
+                          <td className="p-2 border border-teal-100 text-xs whitespace-pre-line">
+                            {it.servicesText || "—"}
+                          </td>
+                          <td className="p-2 border border-teal-100 text-xs">{it.notes || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {mapJob && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3">
+          <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-lg font-black text-blue-950">
+                نقشه سفارش {mapJob.orderNumber} — {mapJob.customerName}
+              </h2>
+              <button
+                onClick={() => setMapJob(null)}
+                className="rounded-xl border px-4 py-1.5 font-bold"
+              >
+                بستن
+              </button>
+            </div>
+            <div className="space-y-4">
+              {(mapJob.mapFiles || []).map((m, i) => (
+                <div key={`${m.url}-${i}`} className="rounded-xl border border-teal-200 p-2">
+                  {m.type === "pdf" || /\.pdf($|\?)/i.test(m.url) ? (
+                    <a
+                      href={m.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm font-bold text-teal-700 underline"
+                    >
+                      مشاهده فایل نقشه ({m.name || `نقشه ${i + 1}`})
+                    </a>
+                  ) : (
+                    <a href={m.url} target="_blank" rel="noreferrer">
+                      <img
+                        src={m.url}
+                        alt={m.name || "نقشه"}
+                        className="w-full h-auto rounded-lg"
+                      />
+                    </a>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         </div>

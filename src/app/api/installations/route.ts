@@ -167,13 +167,60 @@ export async function GET(req: NextRequest) {
       ]
     }
 
-    const items = await prisma.installationJob.findMany({
+    const jobs = await prisma.installationJob.findMany({
       where,
       orderBy: [
         { isReadyForInstall: "desc" },
         { installationDate: "asc" },
         { createdAt: "desc" },
       ],
+    })
+
+    // تاریخ فاکتور و نقشه‌های سفارش از خود فاکتور خوانده می‌شود
+    const orderIds = Array.from(new Set(jobs.map((j) => j.orderId)))
+    const orders = orderIds.length
+      ? await prisma.order.findMany({
+          where: { id: { in: orderIds } },
+          select: {
+            id: true,
+            invoicedAt: true,
+            orderDate: true,
+            mapImageUrl: true,
+            mapImages: true,
+          },
+        })
+      : []
+    const orderMap = new Map(orders.map((o) => [o.id, o]))
+
+    const items = jobs.map((j) => {
+      const o = orderMap.get(j.orderId)
+      let mapFiles: { url: string; name: string; type: string }[] = []
+      if (o?.mapImages) {
+        try {
+          const parsed = JSON.parse(o.mapImages)
+          if (Array.isArray(parsed)) {
+            mapFiles = parsed
+              .map((m: any) =>
+                typeof m === "string"
+                  ? { url: m, name: "نقشه", type: "image" }
+                  : {
+                      url: String(m?.url || ""),
+                      name: String(m?.name || "نقشه"),
+                      type: String(m?.type || "image"),
+                    }
+              )
+              .filter((m) => m.url)
+          }
+        } catch {}
+      }
+      if (!mapFiles.length && o?.mapImageUrl) {
+        mapFiles = [{ url: o.mapImageUrl, name: "نقشه", type: "image" }]
+      }
+      return {
+        ...j,
+        invoiceDate: (o?.invoicedAt || o?.orderDate)?.toISOString() || null,
+        mapFiles,
+      }
     })
 
     return NextResponse.json({ items })
