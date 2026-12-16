@@ -1,7 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react"
-import { createPortal } from "react-dom"
+import { useState, useRef, useEffect, useMemo } from "react"
 import { computeOrderTotals } from "@/lib/orderTotals"
 import Link from "next/link"
 import TasksCard from "@/components/TasksCard"
@@ -408,120 +407,60 @@ type SalesRootItem = {
   children?: SubItem[]
 }
 
-/** زیرمنوی کنار منو: با Portal روی کل صفحه باز می‌شود تا از قاب منو بیرون نزند
- *  و موقعیتش طوری تنظیم می‌شود که کامل داخل صفحه بماند. */
+/** زیرمنوی کنار منو: مثل زیرمنوی فروش، چسبیده به همان آیتم باز می‌شود.
+ *  align="bottom" برای آیتم‌های پایین منو است تا زیرمنو به سمت بالا باز شود
+ *  و از لبهٔ پایین صفحه بیرون نزند. */
 function SubMenu({
   items,
   onClose,
+  align = "top",
 }: {
   items: SubItem[]
   onClose: () => void
+  align?: "top" | "bottom"
 }) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const anchorRef = useRef<HTMLElement | null>(null)
-  const [pos, setPos] = useState<{
-    right: number
-    top: number
-    maxHeight: number
-  } | null>(null)
-
-  useLayoutEffect(() => {
-    const el = panelRef.current
-    if (el && !anchorRef.current) {
-      anchorRef.current = el.parentElement
-    }
-
-    const update = () => {
-      const anchor = anchorRef.current
-      if (!anchor) return
-      if (window.innerWidth < 1024) {
-        setPos(null)
-        return
-      }
-      const r = anchor.getBoundingClientRect()
-      const maxHeight = Math.max(
-        160,
-        Math.min(window.innerHeight - 16, window.innerHeight * 0.84)
-      )
-      const h = Math.min(panelRef.current?.scrollHeight || 320, maxHeight)
-      let top = r.top
-      if (top + h > window.innerHeight - 8) top = window.innerHeight - 8 - h
-      if (top < 8) top = 8
-      // ۶ پیکسل فاصله از لبهٔ منو
-      const right = Math.min(
-        Math.max(8, window.innerWidth - r.left + 6),
-        window.innerWidth - 200
-      )
-      setPos({ right, top, maxHeight })
-    }
-    update()
-    const raf = requestAnimationFrame(update)
-    window.addEventListener("resize", update)
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener("resize", update)
-    }
-  }, [items])
-
-  const panel = (
-    <div
-      ref={panelRef}
-      className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 overflow-y-auto"
-      style={pos ? { maxHeight: pos.maxHeight } : undefined}
-    >
-      <div className="flex flex-col gap-1">
-        {items.map((sub) => (
-          <Link
-            key={sub.href + sub.title}
-            href={sub.href}
-            role="menuitem"
-            onClick={onClose}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 focus:bg-sky-400/25 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
-              sub.indent ? "mr-4 border-r-2 border-sky-300/40" : ""
-            }`}
-          >
-            <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
-              <svg
-                className="w-5 h-5 text-white"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.4}
-                  d={sub.icon}
-                />
-              </svg>
-            </div>
-            <span className="text-base font-black text-white whitespace-nowrap">
-              {sub.title}
-            </span>
-          </Link>
-        ))}
-      </div>
-    </div>
-  )
-
-  if (pos) {
-    return createPortal(
-      <div
-        data-submenu="true"
-        className="fixed z-[80] min-w-[240px]"
-        style={{ right: pos.right, top: pos.top, maxHeight: pos.maxHeight }}
-        role="menu"
-        onMouseLeave={onClose}
-      >
-        {panel}
-      </div>,
-      document.body
-    )
-  }
-
   return (
-    <div className="z-50 w-full min-w-[240px] mt-1" role="menu" onMouseLeave={onClose}>
-      {panel}
+    <div
+      className={`z-[80] w-full min-w-[240px] mt-1 static lg:absolute lg:right-full lg:mt-0 lg:w-auto ${
+        align === "bottom" ? "lg:bottom-0" : "lg:top-0"
+      }`}
+      role="menu"
+      onMouseLeave={onClose}
+    >
+      <div className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 max-h-[min(70vh,520px)] lg:max-h-[75vh] overflow-y-auto">
+        <div className="flex flex-col gap-1">
+          {items.map((sub) => (
+            <Link
+              key={sub.href + sub.title}
+              href={sub.href}
+              role="menuitem"
+              onClick={onClose}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 focus:bg-sky-400/25 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
+                sub.indent ? "mr-4 border-r-2 border-sky-300/40" : ""
+              }`}
+            >
+              <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
+                <svg
+                  className="w-5 h-5 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.4}
+                    d={sub.icon}
+                  />
+                </svg>
+              </div>
+              <span className="text-base font-black text-white whitespace-nowrap">
+                {sub.title}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -884,11 +823,6 @@ export default function HomePage() {
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Element | null
-      // کلیک داخل زیرمنوی Portal شده نباید منو را ببندد
-      if (target && typeof target.closest === "function" && target.closest("[data-submenu]")) {
-        return
-      }
       if (salesRef.current && !salesRef.current.contains(e.target as Node)) {
         setShowSalesMenu(false)
         setSalesFlyout(null)
@@ -1209,8 +1143,9 @@ export default function HomePage() {
   const renderSubMenu = (
     open: boolean,
     items: SubItem[],
-    onClose: () => void
-  ) => (open ? <SubMenu items={items} onClose={onClose} /> : null)
+    onClose: () => void,
+    align: "top" | "bottom" = "bottom"
+  ) => (open ? <SubMenu items={items} onClose={onClose} align={align} /> : null)
 
   const renderSalesCascadingMenu = (open: boolean, onClose: () => void) =>
     open ? (
@@ -1577,7 +1512,8 @@ export default function HomePage() {
                           renderSubMenu(
                             showExecutionMenu,
                             executionItems,
-                            () => setShowExecutionMenu(false)
+                            () => setShowExecutionMenu(false),
+                            "top"
                           )}
                       </div>
                     )
