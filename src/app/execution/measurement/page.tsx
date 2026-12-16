@@ -1015,6 +1015,7 @@ export default function MeasurementPage() {
                     کارشناس{sortMark("salesRep")}
                   </th>
                   <th className="p-2 border border-teal-800">وضعیت</th>
+                  <th className="p-2 border border-teal-800">توضیحات نصاب</th>
                   <th className="p-2 border border-teal-800">عملیات</th>
                 </tr>
               </thead>
@@ -1082,6 +1083,9 @@ export default function MeasurementPage() {
                         >
                           {row.status === "DONE" ? "انجام‌شده" : "انجام‌نشده"}
                         </span>
+                      </td>
+                      <td className="p-2 border border-teal-100 text-xs max-w-[240px] break-words whitespace-pre-line">
+                        {row.resultNotes || "—"}
                       </td>
                       <td className="p-2 border border-teal-100 text-center whitespace-nowrap">
                         <div className="flex flex-wrap gap-1 justify-center">

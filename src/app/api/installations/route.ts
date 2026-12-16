@@ -17,6 +17,30 @@ function isReadyWh(name: string) {
   return n.includes("آماده تحویل") || n === norm("انبار محصول دو")
 }
 
+/** آیا سفارش «اجرت نصب» در خدمات اقلامش دارد؟ */
+function hasInstallFee(items: { servicesData?: string | null }[]): boolean {
+  for (const it of items) {
+    const raw = it.servicesData
+    if (!raw) continue
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
+      const arr = Array.isArray(parsed)
+        ? parsed
+        : parsed?.services ?? parsed?.items ?? []
+      for (const s of arr) {
+        const title = norm(
+          String(s?.title || s?.name || s?.serviceName || s || "")
+        )
+        if (title.includes("اجرت") && title.includes("نصب")) return true
+      }
+    } catch {
+      const n = norm(String(raw))
+      if (n.includes("اجرت") && n.includes("نصب")) return true
+    }
+  }
+  return false
+}
+
 /** آیا همه اقلام تولید سفارش مسیرشان تا انبار آماده تحویل تمام شده؟ */
 async function computeReady(orderId: string): Promise<{ ready: boolean; at: Date | null }> {
   const prod = await prisma.productionOrder.findFirst({
@@ -48,14 +72,25 @@ async function computeReady(orderId: string): Promise<{ ready: boolean; at: Date
 
 /** سفارش‌های دارای نصب را با جدول InstallationJob همگام می‌کند */
 async function syncJobsFromOrders() {
-  const orders = await prisma.order.findMany({
+  const allOrders = await prisma.order.findMany({
     where: {
-      hasInstallation: true,
-      status: { in: ["فاکتور", "ثبت‌شده"] },
+      status: { notIn: ["لغو شده", "پیش‌فاکتور"] },
+      OR: [
+        { hasInstallation: true },
+        { items: { some: { servicesData: { contains: "نصب" } } } },
+      ],
     },
-    include: { customer: true },
+    include: {
+      customer: true,
+      items: { select: { servicesData: true } },
+    },
     orderBy: { installationDate: "asc" },
   })
+
+  // نصب یا با تیک «دارد» ثبت می‌شود یا با خدمت «اجرت نصب» روی فاکتور
+  const orders = allOrders.filter(
+    (o) => o.hasInstallation || hasInstallFee(o.items)
+  )
 
   for (const o of orders) {
     const existing = await prisma.installationJob.findUnique({

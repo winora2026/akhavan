@@ -624,7 +624,7 @@ export default function InstallationPage() {
                     className="p-2 border border-teal-800 cursor-pointer"
                     onClick={() => toggleSort("isReadyForInstall")}
                   >
-                    آماده‌تحویل{sortMark("isReadyForInstall")}
+                    آماده / در حال تولید{sortMark("isReadyForInstall")}
                   </th>
                   <th
                     className="p-2 border border-teal-800 cursor-pointer"
@@ -638,6 +638,7 @@ export default function InstallationPage() {
                   >
                     وضعیت{sortMark("status")}
                   </th>
+                  <th className="p-2 border border-teal-800">توضیحات نصاب</th>
                   <th className="p-2 border border-teal-800">عملیات</th>
                 </tr>
               </thead>
@@ -691,7 +692,9 @@ export default function InstallationPage() {
                             آماده
                           </span>
                         ) : (
-                          <span className="text-xs text-gray-500">در تولید</span>
+                          <span className="rounded-full bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5">
+                            در حال تولید
+                          </span>
                         )}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
@@ -699,6 +702,26 @@ export default function InstallationPage() {
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
                         {statusBadge(row)}
+                      </td>
+                      <td className="p-2 border border-teal-100 text-xs max-w-[240px] break-words whitespace-pre-line">
+                        {row.resultNotes || row.problemNotes ? (
+                          <>
+                            {row.resultNotes ? (
+                              <div className="text-gray-800">
+                                {row.resultNotes}
+                              </div>
+                            ) : null}
+                            {row.problemNotes || row.problemReason ? (
+                              <div className="text-red-700 mt-0.5">
+                                {[row.problemReason, row.problemNotes]
+                                  .filter(Boolean)
+                                  .join(" — ")}
+                              </div>
+                            ) : null}
+                          </>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
                         <button
