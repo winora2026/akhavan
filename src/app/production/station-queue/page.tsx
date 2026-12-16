@@ -488,6 +488,7 @@ export default function StationQueuePage() {
   const [histFrom, setHistFrom] = useState<any>(null)
   const [histTo, setHistTo] = useState<any>(null)
   const [histRows, setHistRows] = useState<HistoryRow[]>([])
+  const [histSelected, setHistSelected] = useState<string[]>([])
   const [histLoading, setHistLoading] = useState(false)
   const [histTruncated, setHistTruncated] = useState(false)
 
@@ -939,6 +940,7 @@ export default function StationQueuePage() {
     const to = override ? override.to : histTo
     try {
       setHistLoading(true)
+      setHistSelected([])
       const params = new URLSearchParams({ stationId: selectedStationId })
       if (q.trim()) params.set("q", q.trim())
       if (from?.toDate) {
@@ -2329,6 +2331,45 @@ export default function StationQueuePage() {
       setLastResult({ type: "ok", text: data.message || "برگشت انجام شد" })
       await fetchQueue(true)
       if (showHistory) await fetchHistory()
+    } catch (e) {
+      console.error(e)
+      alert("خطا در ارتباط با سرور")
+    } finally {
+      setScanLoading(false)
+    }
+  }
+
+  // برگشت گروهی انتخاب‌شده‌ها از تاریخچه‌ی ایستگاه
+  const undoStationBulk = async (rows: HistoryRow[]) => {
+    if (rows.length === 0) return
+    if (
+      !confirm(
+        `${rows.length} قلم انتخاب‌شده از ایستگاه «${selectedStationName}» برگردانده شود؟`
+      )
+    )
+      return
+    try {
+      setScanLoading(true)
+      const res = await fetch("/api/production/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "undo-batch",
+          stationId: selectedStationId,
+          productionItemIds: rows.map((r) => r.productionItem.id),
+          operatorName: operatorName || undefined,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        alert(data.error || "خطا در برگشت")
+        return
+      }
+      alert(data.message || "برگشت انجام شد")
+      setLastResult({ type: "ok", text: data.message || "برگشت انجام شد" })
+      setHistSelected([])
+      await fetchQueue(true)
+      await fetchHistory()
     } catch (e) {
       console.error(e)
       alert("خطا در ارتباط با سرور")
@@ -4003,14 +4044,29 @@ export default function StationQueuePage() {
               </div>
             </div>
 
-            <p className="shrink-0 px-4 pt-2 text-xs text-blue-700">
-              {histLoading ? "در حال بارگذاری..." : `${histRows.length} مورد`}
-              {histTruncated
-                ? " — فقط جدیدترین ۴۰۰ مورد نمایش داده شده؛ برای دیدن قدیمی‌تر‌ها فیلتر بازه‌ی تاریخ یا جستجو را به‌کار ببرید"
-                : ""}
-              {" | "}
-              «برگشت» فقط وقتی فعال است که ایستگاه‌های بعدیِ آن قطعه هنوز رد نشده باشند
-            </p>
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-2">
+              <p className="text-xs text-blue-700">
+                {histLoading ? "در حال بارگذاری..." : `${histRows.length} مورد`}
+                {histTruncated
+                  ? " — فقط جدیدترین ۴۰۰ مورد نمایش داده شده؛ برای دیدن قدیمی‌تر‌ها فیلتر بازه‌ی تاریخ یا جستجو را به‌کار ببرید"
+                  : ""}
+                {" | "}
+                «برگشت» فقط وقتی فعال است که ایستگاه‌های بعدیِ آن قطعه هنوز رد نشده باشند
+              </p>
+              <button
+                type="button"
+                disabled={histSelected.length === 0 || scanLoading}
+                onClick={() =>
+                  void undoStationBulk(
+                    histRows.filter((r) => histSelected.includes(r.id))
+                  )
+                }
+                className="rounded-xl bg-amber-500 px-4 py-1.5 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                title="برگشت همه‌ی اقلام تیک‌خورده"
+              >
+                برگشت انتخاب‌شده‌ها ({histSelected.length})
+              </button>
+            </div>
 
             <div className="min-h-0 flex-1 overflow-auto p-3">
               {histRows.length === 0 && !histLoading ? (
@@ -4019,6 +4075,28 @@ export default function StationQueuePage() {
                 <table className="w-full border-collapse border border-gray-400 text-sm">
                   <thead>
                     <tr className="bg-teal-100">
+                      <th className={thS}>
+                        <input
+                          type="checkbox"
+                          title="انتخاب همه"
+                          disabled={histRows.every((r) => !r.canUndo)}
+                          checked={
+                            histRows.filter((r) => r.canUndo).length > 0 &&
+                            histRows
+                              .filter((r) => r.canUndo)
+                              .every((r) => histSelected.includes(r.id))
+                          }
+                          onChange={(e) =>
+                            setHistSelected(
+                              e.target.checked
+                                ? histRows
+                                    .filter((r) => r.canUndo)
+                                    .map((r) => r.id)
+                                : []
+                            )
+                          }
+                        />
+                      </th>
                       <th className={thS}>ردیف</th>
                       <th className={thS}>ش سفارش</th>
                       <th className={thS}>مشتری</th>
@@ -4034,6 +4112,25 @@ export default function StationQueuePage() {
                   <tbody>
                     {histRows.map((r, i) => (
                       <tr key={r.id} className="border border-gray-400 bg-white hover:bg-yellow-50">
+                        <td className="border border-gray-400 px-2 py-1 text-center">
+                          <input
+                            type="checkbox"
+                            disabled={!r.canUndo}
+                            title={
+                              r.canUndo
+                                ? "انتخاب برای برگشت"
+                                : "این ردیف قابل برگشت نیست"
+                            }
+                            checked={histSelected.includes(r.id)}
+                            onChange={() =>
+                              setHistSelected((prev) =>
+                                prev.includes(r.id)
+                                  ? prev.filter((x) => x !== r.id)
+                                  : [...prev, r.id]
+                              )
+                            }
+                          />
+                        </td>
                         <td className="border border-gray-400 px-2 py-1 text-center font-bold">
                           {i + 1}
                         </td>
