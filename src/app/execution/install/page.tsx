@@ -688,56 +688,56 @@ export default function InstallationPage() {
             <table className={`install-table w-full min-w-[1000px] text-sm border-collapse ${compact ? "compact" : ""}`}>
               <thead>
                 <tr className="bg-teal-700 text-white">
-                  <th className="p-2 border border-teal-800">ردیف</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>ردیف</th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("orderNumber")}
                   >
                     سفارش{sortMark("orderNumber")}
                   </th>
-                  <th className="p-2 border border-teal-800">تاریخ فاکتور</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>تاریخ فاکتور</th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("customerName")}
                   >
                     مشتری{sortMark("customerName")}
                   </th>
-                  <th className="p-2 border border-teal-800">تلفن</th>
-                  <th className="p-2 border border-teal-800">آدرس نصب</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>تلفن</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>آدرس نصب</th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("region")}
                   >
                     منطقه{sortMark("region")}
                   </th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("installationDate")}
                   >
                     تاریخ نصب{sortMark("installationDate")}
                   </th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("isReadyForInstall")}
                   >
                     آماده / در حال تولید{sortMark("isReadyForInstall")}
                   </th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("salesRep")}
                   >
                     کارشناس{sortMark("salesRep")}
                   </th>
                   <th
-                    className="p-2 border border-teal-800 cursor-pointer"
+                    className="p-2 border border-teal-800 cursor-pointer" style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("status")}
                   >
                     وضعیت{sortMark("status")}
                   </th>
-                  <th className="p-2 border border-teal-800">توضیحات نصاب</th>
-                  <th className="p-2 border border-teal-800">برگه خروج</th>
-                  <th className="p-2 border border-teal-800">نقشه</th>
-                  <th className="p-2 border border-teal-800">عملیات</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>توضیحات نصاب</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>برگه خروج</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>نقشه</th>
+                  <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -1215,15 +1215,15 @@ export default function InstallationPage() {
                   <table className="w-full min-w-[900px] text-sm border-collapse">
                     <thead>
                       <tr className="bg-teal-700 text-white">
-                        <th className="p-2 border border-teal-800">ردیف</th>
-                        <th className="p-2 border border-teal-800">نام کالا</th>
-                        <th className="p-2 border border-teal-800">طول</th>
-                        <th className="p-2 border border-teal-800">عرض</th>
-                        <th className="p-2 border border-teal-800">تعداد</th>
-                        <th className="p-2 border border-teal-800">متراژ</th>
-                        <th className="p-2 border border-teal-800">کد نصب</th>
-                        <th className="p-2 border border-teal-800">خدمات</th>
-                        <th className="p-2 border border-teal-800">توضیحات</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>ردیف</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>نام کالا</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>طول</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>عرض</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>تعداد</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>متراژ</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>کد نصب</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>خدمات</th>
+                        <th className="p-2 border border-teal-800" style={{ whiteSpace: "normal", wordBreak: "break-word" }}>توضیحات</th>
                       </tr>
                     </thead>
                     <tbody>
