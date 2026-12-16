@@ -27,11 +27,16 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/favicon") ||
     pathname.match(/\.(.*)$/)
   ) {
-    return NextResponse.next()
+    const res = NextResponse.next()
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate")
+    res.headers.set("Pragma", "no-cache")
+    return res
   }
 
   if (pathname === SYNC_PATH && hasValidSyncToken(req)) {
-    return NextResponse.next()
+    const r = NextResponse.next()
+    r.headers.set("Cache-Control","no-store")
+    return r
   }
 
   const token = req.cookies.get(COOKIE_NAME)?.value
@@ -39,7 +44,9 @@ export async function middleware(req: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
-    return NextResponse.redirect(new URL("/login", req.url))
+    const r = NextResponse.redirect(new URL("/login", req.url))
+    r.headers.set("Cache-Control","no-store")
+    return r
   }
 
   try {
@@ -88,15 +95,18 @@ export async function middleware(req: NextRequest) {
             (p) => pathname === p || (p !== "/" && pathname.startsWith(p + "/"))
           )
           if (isDenied) {
-            return NextResponse.redirect(
-              new URL(pathname === "/" ? "/profile" : "/", req.url)
-            )
+            const r2 = NextResponse.redirect(new URL(pathname === "/" ? "/profile" : "/", req.url))
+            r2.headers.set("Cache-Control","no-store")
+            return r2
           }
         }
       } catch {}
     }
 
-    return NextResponse.next()
+    const res = NextResponse.next()
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate")
+    res.headers.set("Pragma", "no-cache")
+    return res
   } catch {
     const res = NextResponse.redirect(new URL("/login", req.url))
     res.cookies.set(COOKIE_NAME, "", { path: "/", maxAge: 0 })
