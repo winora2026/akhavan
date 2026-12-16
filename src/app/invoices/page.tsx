@@ -257,7 +257,7 @@ export default function InvoicesPage() {
   const [toDate, setToDate] = useState<any>(null)
   const [selectedMonth, setSelectedMonth] = useState("همه")
   const [selectedExpert, setSelectedExpert] = useState("همه کارشناسان")
-  const [sortKey, setSortKey] = useState<SortKey>("orderNumber")
+  const [sortKey, setSortKey] = useState<SortKey>("invoiceDate")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
   const [revertItem, setRevertItem] = useState<OrderFromApi | null>(null)
   const [reverting, setReverting] = useState(false)
@@ -290,13 +290,8 @@ export default function InvoicesPage() {
           if (typeof f.selectedMonth === "string") setSelectedMonth(f.selectedMonth)
           if (typeof f.selectedExpert === "string") setSelectedExpert(f.selectedExpert)
           if (f.dayFilter === "today" || f.dayFilter === "all") setDayFilter(f.dayFilter)
-          if (typeof f.sortKey === "string" && f.sortKey !== "invoiceDate") {
-            setSortKey(f.sortKey as SortKey)
-            if (f.sortDir === "asc" || f.sortDir === "desc") setSortDir(f.sortDir)
-          } else {
-            setSortKey("orderNumber")
-            setSortDir("desc")
-          }
+          if (typeof f.sortKey === "string") setSortKey(f.sortKey as SortKey)
+          if (f.sortDir === "asc" || f.sortDir === "desc") setSortDir(f.sortDir)
         }
       }
     } catch (e) {
