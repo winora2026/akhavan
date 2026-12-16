@@ -262,6 +262,17 @@ body [class~="hover:bg-yellow-100"]:hover,
 body [class~="focus:bg-yellow-100"]:focus {
   background-color: rgba(250, 204, 21, 0.16) !important;
 }
+/* هاورهای روشن روی لیست‌های مشتری/جدول‌ها هم تیره می‌شوند تا متن سفید خوانا بماند */
+body [class~="hover:bg-teal-50"]:hover,
+body [class~="focus:bg-teal-50"]:focus,
+body [class~="hover:bg-teal-100"]:hover {
+  background-color: rgba(45, 212, 191, 0.18) !important;
+}
+body [class~="hover:bg-amber-50"]:hover,
+body [class~="hover:bg-amber-100"]:hover,
+body [class~="hover:bg-orange-50"]:hover {
+  background-color: rgba(251, 191, 36, 0.16) !important;
+}
 body [class~="bg-green-100"],
 body [class~="bg-emerald-100"] {
   background-color: rgba(52, 211, 153, 0.16) !important;
