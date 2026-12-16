@@ -1077,8 +1077,7 @@ export default function InvoicesPage() {
                     ش سفارش{sortIndicator("orderNumber")}
                   </th>
                   <th
-                    className={`${thClass} w-[52px]`}
-                    style={{ whiteSpace: "normal", wordBreak: "break-word" }}
+                    className={`${thClass} w-[70px] whitespace-nowrap`}
                     onClick={() => toggleSort("customerOrderNumber")}
                   >
                     ش سفارش مشتری{sortIndicator("customerOrderNumber")}
