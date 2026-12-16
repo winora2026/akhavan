@@ -4,6 +4,7 @@ import { safeDate, tehranDateString, tehranDayStart, tehranYmd } from "@/lib/dat
 import { fetchZkPunches } from "./zk"
 import { applyThursdayRule, computeWorkedMinutes, isTehranThursday, resolveShift } from "./shift"
 import { computeMetricsWithRules } from "./employee-rules"
+import { readAttendanceSettings } from "@/lib/attendance-settings"
 
 /**
  * خواندن تردد از دیتابیس دستگاه ساعت‌زنی (TPS / SQL Server)
@@ -474,12 +475,26 @@ export async function syncTpsAttendance(options: {
   }
 
   const preview: NonNullable<TpsSyncResult["preview"]> = []
+  const attSettings = await readAttendanceSettings()
 
   for (const group of groups.values()) {
-    const valid = group.times
+    const sorted = group.times
       .filter((t) => t.raw && t.minutes != null)
       .sort((a, b) => (a.minutes as number) - (b.minutes as number))
-    if (valid.length === 0) continue
+    if (sorted.length === 0) continue
+
+    // حذف تردد تکراری: اگر کسی دوبار پشت سر هم انگشت بزند، فقط تردد اول می‌ماند
+    let valid = sorted
+    if (attSettings.dedupeEnabled && attSettings.dedupeGapMinutes > 0) {
+      const gap = attSettings.dedupeGapMinutes
+      const kept: typeof sorted = []
+      for (const t of sorted) {
+        const last = kept[kept.length - 1]
+        if (last && (t.minutes as number) - (last.minutes as number) < gap) continue
+        kept.push(t)
+      }
+      valid = kept
+    }
 
     const fmt = (mins: number) =>
       `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`

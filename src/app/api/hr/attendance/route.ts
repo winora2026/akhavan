@@ -148,6 +148,91 @@ export async function GET(req: NextRequest) {
   }
 }
 
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = await getSession()
+    if (!session || !["admin", "finance"].includes(session.role)) {
+      return NextResponse.json({ error: "دسترسی ندارید" }, { status: 403 })
+    }
+
+    const body = await req.json().catch(() => ({}))
+    const id = String(body.id || "").trim()
+    const field = String(body.field || "").trim().toUpperCase()
+    if (!id || !["IN", "OUT"].includes(field)) {
+      return NextResponse.json({ error: "ورودی نامعتبر" }, { status: 400 })
+    }
+
+    const rec = await prisma.attendanceLog.findUnique({ where: { id } })
+    if (!rec) {
+      return NextResponse.json({ error: "رکورد یافت نشد" }, { status: 404 })
+    }
+
+    const checkIn = field === "IN" ? null : rec.checkIn
+    const checkOut = field === "OUT" ? null : rec.checkOut
+    const checkInManual = field === "IN" ? false : rec.checkInManual
+    const checkOutManual = field === "OUT" ? false : rec.checkOutManual
+
+    // اگر بعد از حذف نه ورود ماند نه خروج و نه مرخصی، کل رکورد حذف می‌شود
+    if (!checkIn && !checkOut && !rec.leaveType) {
+      await prisma.attendanceLog.delete({ where: { id } })
+      return NextResponse.json({ success: true, deleted: true })
+    }
+
+    const employee = await prisma.employee.findUnique({
+      where: { id: rec.employeeId },
+      include: { rules: true },
+    })
+    const shiftList = await prisma.shift
+      .findMany({ where: { isActive: true } })
+      .catch(() => [])
+    const baseShift = resolveShift(shiftList, employee?.shiftName || rec.shiftName)
+    const shift =
+      baseShift && isTehranThursday(rec.date)
+        ? applyThursdayRule(baseShift)
+        : baseShift
+
+    const rawWork = minutesBetween(checkIn, checkOut)
+    const workMinutes =
+      rawWork == null
+        ? null
+        : shift
+          ? computeWorkedMinutes(shift, checkIn, checkOut)
+          : rawWork
+    const metrics = shift
+      ? computeMetricsWithRules(shift, employee?.rules ?? null, checkIn, checkOut)
+      : null
+
+    const updated = await prisma.attendanceLog.update({
+      where: { id },
+      data: {
+        checkIn,
+        checkOut,
+        checkInManual,
+        checkOutManual,
+        workMinutes,
+        delayMinutes: metrics?.delayMinutes ?? null,
+        earlyMinutes: metrics?.earlyMinutes ?? null,
+        overtimeMin: metrics?.overtimeMin ?? null,
+      },
+    })
+
+    return NextResponse.json({
+      success: true,
+      item: {
+        id: updated.id,
+        checkIn: updated.checkIn,
+        checkOut: updated.checkOut,
+      },
+    })
+  } catch (e: any) {
+    console.error(e)
+    return NextResponse.json(
+      { error: e?.message || "خطا در حذف تردد" },
+      { status: 500 }
+    )
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession()

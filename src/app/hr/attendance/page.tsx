@@ -299,6 +299,24 @@ export default function AttendancePage() {
     }
   }
 
+  const removePunch = async (id: string, field: "IN" | "OUT") => {
+    const label = field === "IN" ? "ورود" : "خروج"
+    if (!confirm(`ساعت ${label} این ردیف حذف شود؟`)) return
+    try {
+      const res = await fetch("/api/hr/attendance", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, field }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || "خطا در حذف")
+      setTimeline(null)
+      load()
+    } catch (e: any) {
+      alert(e.message)
+    }
+  }
+
   /** دریافت تردد از دیتابیس دستگاه ساعت‌زنی */
   const syncFromDevice = async () => {
     if (!from?.toDate || !to?.toDate) return alert("بازه تاریخ را انتخاب کنید")
@@ -527,27 +545,33 @@ export default function AttendancePage() {
         </div>
 
         {summary && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <div className="rounded-xl bg-white/[0.06] border border-white/10 p-3 text-center">
-              <p className="text-xs text-sky-200/80">تعداد رکورد</p>
-              <p className="text-xl font-black text-sky-200/85">{summary.count}</p>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+            <div className="rounded-xl bg-[#0d2c40] border border-sky-300/35 p-3 text-center shadow-lg">
+              <p className="text-sm font-bold text-white/85">تعداد رکورد</p>
+              <p className="text-2xl font-black text-white">{summary.count}</p>
             </div>
-            <div className="rounded-xl bg-white/[0.06] border border-white/10 p-3 text-center">
-              <p className="text-xs text-sky-200/80">جمع کارکرد</p>
-              <p className="text-xl font-black text-sky-200/85">
+            <div className="rounded-xl bg-[#0d2c40] border border-sky-300/35 p-3 text-center shadow-lg">
+              <p className="text-sm font-bold text-white/85">جمع کارکرد</p>
+              <p className="text-2xl font-black text-cyan-300">
                 {fmtMinShort(summary.totalWorkMinutes)}
               </p>
             </div>
-            <div className="rounded-xl bg-white/[0.06] border border-white/10 p-3 text-center">
-              <p className="text-xs text-sky-200/80">جمع تأخیر</p>
-              <p className="text-xl font-black text-orange-300/90">
+            <div className="rounded-xl bg-[#0d2c40] border border-sky-300/35 p-3 text-center shadow-lg">
+              <p className="text-sm font-bold text-white/85">جمع تأخیر</p>
+              <p className="text-2xl font-black text-orange-300">
                 {fmtMinShort(summary.totalDelayMinutes)}
               </p>
             </div>
-            <div className="rounded-xl bg-white/[0.06] border border-white/10 p-3 text-center">
-              <p className="text-xs text-sky-200/80">جمع تعجیل</p>
-              <p className="text-xl font-black text-amber-300/90">
+            <div className="rounded-xl bg-[#0d2c40] border border-sky-300/35 p-3 text-center shadow-lg">
+              <p className="text-sm font-bold text-white/85">جمع تعجیل</p>
+              <p className="text-2xl font-black text-amber-300">
                 {fmtMinShort(summary.totalEarlyMinutes ?? 0)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#0d2c40] border border-sky-300/35 p-3 text-center shadow-lg">
+              <p className="text-sm font-bold text-white/85">جمع اضافه‌کار</p>
+              <p className="text-2xl font-black text-sky-300">
+                {fmtMinShort(summary.totalOvertimeMinutes ?? 0)}
               </p>
             </div>
           </div>
@@ -600,17 +624,45 @@ export default function AttendancePage() {
                       className={`p-2 text-center font-bold ${
                         isManualIn(r) ? "text-red-600 font-black" : ""
                       }`}
-                      dir="ltr"
                     >
-                      {r.checkIn || "—"}
+                      <div className="inline-flex items-center gap-1.5" dir="ltr">
+                        <span>{r.checkIn || "—"}</span>
+                        {r.checkIn && (
+                          <button
+                            type="button"
+                            title="حذف ساعت ورود"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removePunch(r.id, "IN")
+                            }}
+                            className="rounded-md border border-rose-300/30 bg-rose-500/20 px-1.5 py-0.5 text-xs font-black text-rose-200 hover:bg-rose-500/40"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td
                       className={`p-2 text-center font-bold ${
                         isManualOut(r) ? "text-red-600 font-black" : ""
                       }`}
-                      dir="ltr"
                     >
-                      {r.checkOut || "—"}
+                      <div className="inline-flex items-center gap-1.5" dir="ltr">
+                        <span>{r.checkOut || "—"}</span>
+                        {r.checkOut && (
+                          <button
+                            type="button"
+                            title="حذف ساعت خروج"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removePunch(r.id, "OUT")
+                            }}
+                            className="rounded-md border border-rose-300/30 bg-rose-500/20 px-1.5 py-0.5 text-xs font-black text-rose-200 hover:bg-rose-500/40"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="p-2 text-center">
                       {fmtMinShort(r.workMinutes)}
@@ -697,25 +749,49 @@ export default function AttendancePage() {
 
             <div className="space-y-4">
               {timeline.checkIn && (
-                <TimelineItem
-                  time={timeline.checkIn}
-                  label={isManualIn(timeline) ? "ورود (دستی)" : "ورود"}
-                  tone={isManualIn(timeline) ? "red" : "green"}
-                />
+                <div className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <TimelineItem
+                      time={timeline.checkIn}
+                      label={isManualIn(timeline) ? "ورود (دستی)" : "ورود"}
+                      tone={isManualIn(timeline) ? "red" : "green"}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    title="حذف ساعت ورود"
+                    onClick={() => removePunch(timeline.id, "IN")}
+                    className="rounded-lg border border-rose-300/30 bg-rose-500/20 px-2 py-1 text-xs font-bold text-rose-200 hover:bg-rose-500/40"
+                  >
+                    حذف ورود
+                  </button>
+                </div>
               )}
               {/* استراحت نمایشی — تا وقتی لاگ جداگانه استراحت نداریم */}
               {timeline.checkIn && timeline.checkOut && (
                 <>
-                  <TimelineItem time="12:00" label="شروع استراحت" tone="blue" />
-                  <TimelineItem time="12:30" label="پایان استراحت" tone="blue" />
+                  <TimelineItem time="13:00" label="شروع استراحت" tone="blue" />
+                  <TimelineItem time="14:00" label="پایان استراحت" tone="blue" />
                 </>
               )}
               {timeline.checkOut && (
-                <TimelineItem
-                  time={timeline.checkOut}
-                  label={isManualOut(timeline) ? "خروج (دستی)" : "خروج"}
-                  tone={isManualOut(timeline) ? "red" : "green"}
-                />
+                <div className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <TimelineItem
+                      time={timeline.checkOut}
+                      label={isManualOut(timeline) ? "خروج (دستی)" : "خروج"}
+                      tone={isManualOut(timeline) ? "red" : "green"}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    title="حذف ساعت خروج"
+                    onClick={() => removePunch(timeline.id, "OUT")}
+                    className="rounded-lg border border-rose-300/30 bg-rose-500/20 px-2 py-1 text-xs font-bold text-rose-200 hover:bg-rose-500/40"
+                  >
+                    حذف خروج
+                  </button>
+                </div>
               )}
               {!timeline.checkIn && !timeline.checkOut && (
                 <p className="text-center text-white/45 font-bold py-4">

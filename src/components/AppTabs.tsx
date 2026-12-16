@@ -42,6 +42,7 @@ const TITLE_MAP: Record<string, string> = {
   "/hr/leave": "درخواست مرخصی",
   "/hr/approvals": "کارتابل مرخصی",
   "/settings/access": "دسترسی کاربران",
+  "/settings/attendance": "تنظیمات تردد",
   "/profile": "پروفایل کاربری",
 }
 
