@@ -29,6 +29,8 @@ type OrderFromApi = {
   salesRep?: string | null
   convertedBy?: string | null
   invoicedAt?: string | null
+  mapImageUrl?: string | null
+  mapImages?: string | null
   cancelledAt?: string | null
   cancelledBy?: string | null
   cancelReason?: string | null
@@ -65,6 +67,32 @@ type SortKey =
   | "status"
 
 type StatusFilter = "pre" | "invoice" | "all"
+
+function parseOrderMapFiles(order: OrderFromApi): { url: string; name: string; type: string }[] {
+  let files: { url: string; name: string; type: string }[] = []
+  if (order.mapImages) {
+    try {
+      const parsed = JSON.parse(order.mapImages)
+      if (Array.isArray(parsed)) {
+        files = parsed
+          .map((m: any) =>
+            typeof m === "string"
+              ? { url: m, name: "نقشه", type: "image" }
+              : {
+                  url: String(m?.url || ""),
+                  name: String(m?.name || "نقشه"),
+                  type: String(m?.type || "image"),
+                }
+          )
+          .filter((m) => m.url)
+      }
+    } catch {}
+  }
+  if (!files.length && order.mapImageUrl) {
+    files = [{ url: order.mapImageUrl, name: "نقشه", type: "image" }]
+  }
+  return files
+}
 
 const DEFAULT_EXPERTS = [
   "خانم حسینی",
@@ -268,6 +296,7 @@ export default function PreInvoicesPage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
   const [currentUserName, setCurrentUserName] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const [mapItem, setMapItem] = useState<OrderFromApi | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [cancelItem, setCancelItem] = useState<OrderFromApi | null>(null)
   const [cancelReason, setCancelReason] = useState("")
@@ -1034,6 +1063,7 @@ export default function PreInvoicesPage() {
                   <th className={thClass} onClick={() => toggleSort("salesRep")}>
                     کارشناس{sortIndicator("salesRep")}
                   </th>
+                  <th className="p-1 font-bold text-center">نقشه</th>
                   <th className="p-1 font-bold text-center">ویرایش</th>
                   <th className="p-1 font-bold text-center">عملیات</th>
                 </tr>
@@ -1110,6 +1140,22 @@ export default function PreInvoicesPage() {
                         {isInv
                           ? item.convertedBy || item.salesRep || "—"
                           : item.salesRep || "—"}
+                      </td>
+                      <td
+                        className="p-1 text-center"
+                        onDoubleClick={(e) => e.stopPropagation()}
+                      >
+                        {parseOrderMapFiles(item).length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setMapItem(item)}
+                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-2 py-1 text-[10px] font-bold text-white shadow transition"
+                          >
+                            نمایش نقشه
+                          </button>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td
                         className="p-1 text-center"
@@ -1233,6 +1279,45 @@ export default function PreInvoicesPage() {
           >
             باز کردن برای ویرایش
           </Link>
+        </div>
+      )}
+
+      {mapItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white/95 backdrop-blur-xl p-5 shadow-2xl border border-teal-500/30 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-lg font-bold text-blue-950">
+                نقشه — سفارش {mapItem.orderNumber}
+              </h3>
+              <button
+                onClick={() => setMapItem(null)}
+                className="rounded-lg bg-gray-200 hover:bg-gray-300 px-3 py-1 text-sm font-bold text-blue-900"
+              >
+                بستن
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {parseOrderMapFiles(mapItem).map((f, i) => (
+                <a
+                  key={i}
+                  href={f.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-teal-300 bg-teal-50/40 p-2 hover:bg-teal-100/60"
+                >
+                  {f.type === "image" || /\.(png|jpg|jpeg|webp|gif)$/i.test(f.url) ? (
+                    <img
+                      src={f.url}
+                      alt={f.name}
+                      className="w-full h-40 object-cover rounded-lg"
+                    />
+                  ) : (
+                    <span className="text-sm font-bold text-blue-900">{f.name}</span>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

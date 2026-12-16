@@ -33,6 +33,8 @@ type OrderFromApi = {
   invoicedAt?: string | null
   sepidarSyncStatus?: string | null
   sepidarInvoiceId?: string | null
+  mapImageUrl?: string | null
+  mapImages?: string | null
   sepidarSyncedAt?: string | null
   sepidarSyncError?: string | null
   smsStatus?: string | null
@@ -217,6 +219,32 @@ function getInvoiceDate(order: OrderFromApi): string | null {
   return order.updatedAt || null
 }
 
+function parseOrderMapFiles(order: OrderFromApi): { url: string; name: string; type: string }[] {
+  let files: { url: string; name: string; type: string }[] = []
+  if (order.mapImages) {
+    try {
+      const parsed = JSON.parse(order.mapImages)
+      if (Array.isArray(parsed)) {
+        files = parsed
+          .map((m: any) =>
+            typeof m === "string"
+              ? { url: m, name: "نقشه", type: "image" }
+              : {
+                  url: String(m?.url || ""),
+                  name: String(m?.name || "نقشه"),
+                  type: String(m?.type || "image"),
+                }
+          )
+          .filter((m) => m.url)
+      }
+    } catch {}
+  }
+  if (!files.length && order.mapImageUrl) {
+    files = [{ url: order.mapImageUrl, name: "نقشه", type: "image" }]
+  }
+  return files
+}
+
 function isAlreadySynced(o: OrderFromApi) {
   return o.sepidarSyncStatus === "SUCCESS" && !!o.sepidarInvoiceId
 }
@@ -234,6 +262,7 @@ export default function InvoicesPage() {
   const [revertItem, setRevertItem] = useState<OrderFromApi | null>(null)
   const [reverting, setReverting] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const [mapItem, setMapItem] = useState<OrderFromApi | null>(null)
   const [syncingId, setSyncingId] = useState<string | null>(null)
   const [bulkSyncing, setBulkSyncing] = useState(false)
   const [smsSendingId, setSmsSendingId] = useState<string | null>(null)
@@ -1121,6 +1150,7 @@ export default function InvoicesPage() {
                   </th>
                   <th className="px-0.5 py-1 font-bold text-center">سپیدار</th>
                   <th className="px-0.5 py-1 font-bold text-center">پیامک</th>
+                  <th className="px-0.5 py-1 font-bold text-center">نقشه</th>
                   <th className="px-0.5 py-1 font-bold text-center">عملیات</th>
                 </tr>
               </thead>
@@ -1288,6 +1318,25 @@ export default function InvoicesPage() {
                         className="px-0.5 py-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
+                        {parseOrderMapFiles(item).length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setMapItem(item)
+                            }}
+                            className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-2 py-1 text-[10px] font-bold text-white transition focus:ring-2 focus:ring-indigo-400"
+                          >
+                            نمایش نقشه
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-500">—</span>
+                        )}
+                      </td>
+                      <td
+                        className="px-0.5 py-1 text-center"
+                        onDoubleClick={(e) => e.stopPropagation()}
+                      >
                         <div className="flex flex-col gap-1 items-center">
                           <Link
                             href={`/order/new?edit=${item.id}`}
@@ -1405,6 +1454,45 @@ export default function InvoicesPage() {
           >
             باز کردن برای ویرایش
           </Link>
+        </div>
+      )}
+
+      {mapItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white/95 backdrop-blur-xl p-5 shadow-2xl border border-teal-500/30 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-lg font-bold text-blue-950">
+                نقشه — سفارش {mapItem.orderNumber}
+              </h3>
+              <button
+                onClick={() => setMapItem(null)}
+                className="rounded-lg bg-gray-200 hover:bg-gray-300 px-3 py-1 text-sm font-bold text-blue-900"
+              >
+                بستن
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {parseOrderMapFiles(mapItem).map((f, i) => (
+                <a
+                  key={i}
+                  href={f.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-teal-300 bg-teal-50/40 p-2 hover:bg-teal-100/60"
+                >
+                  {f.type === "image" || /\.(png|jpg|jpeg|webp|gif)$/i.test(f.url) ? (
+                    <img
+                      src={f.url}
+                      alt={f.name}
+                      className="w-full h-40 object-cover rounded-lg"
+                    />
+                  ) : (
+                    <span className="text-sm font-bold text-blue-900">{f.name}</span>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
