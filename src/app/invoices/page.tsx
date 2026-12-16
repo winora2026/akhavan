@@ -1,4 +1,5 @@
 "use client"
+import { ResizableTh, ColumnResizeProvider } from "@/components/columnResize"
 // REV-2026-10-15 invoices: Sepidar single+bulk + role gate (finance/admin)
 
 import { useState, useEffect, useMemo } from "react"
@@ -1046,11 +1047,12 @@ export default function InvoicesPage() {
               در حال بارگذاری...
             </p>
           ) : (
-            <table className="w-full text-[10px] text-blue-900 border-collapse">
+            <ColumnResizeProvider storageKey="akhavan-invoice-cols">
+<table className="w-full text-[10px] text-blue-900 border-collapse">
               <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(20,184,166,0.35)]">
                 <tr className="border-b border-teal-500/30 bg-teal-100 text-right">
                   {canSyncSepidar && (
-                    <th className="px-0.5 py-1 font-bold text-center w-10">
+                    <ResizableTh colKey="c0" className="px-0.5 py-1 font-bold text-center w-10">
                       <input
                         type="checkbox"
                         checked={allSelectableChecked}
@@ -1058,100 +1060,101 @@ export default function InvoicesPage() {
                         title="انتخاب همه قابل‌ارسال در لیست فیلترشده"
                         className="w-4 h-4 cursor-pointer"
                       />
-                    </th>
+                    </ResizableTh>
                   )}
-                  <th className="px-0.5 py-1 font-bold text-center">ردیف</th>
-                  <th
+                  <ResizableTh colKey="c1" className="px-0.5 py-1 font-bold text-center">ردیف</ResizableTh>
+                  <ResizableTh colKey="c2"
                     className={thClass}
                     onClick={() => toggleSort("customerCode")}
                   >
                     کد مشتری{sortIndicator("customerCode")}
-                  </th>
-                  <th className={thClass} onClick={() => toggleSort("customer")}>
+                  </ResizableTh>
+                  <ResizableTh colKey="c3" className={thClass} onClick={() => toggleSort("customer")}>
                     نام مشتری{sortIndicator("customer")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c4"
                     className={thClass}
                     onClick={() => toggleSort("orderNumber")}
                   >
                     ش سفارش{sortIndicator("orderNumber")}
-                  </th>
-                  <th
-                    className={`${thClass} w-[70px] whitespace-nowrap`}
+                  </ResizableTh>
+                  <ResizableTh colKey="c5"
+                    className={`${thClass} w-[52px]`}
+                    style={{ whiteSpace: "normal", wordBreak: "break-word" }}
                     onClick={() => toggleSort("customerOrderNumber")}
                   >
                     ش سفارش مشتری{sortIndicator("customerOrderNumber")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c6"
                     className={thClass}
                     onClick={() => toggleSort("orderDate")}
                   >
                     ت. پیش‌فاکتور{sortIndicator("orderDate")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c7"
                     className={thClass}
                     onClick={() => toggleSort("invoiceDate")}
                   >
                     ت. فاکتور{sortIndicator("invoiceDate")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c8"
                     className={thClass}
                     onClick={() => toggleSort("deliveryDate")}
                   >
                     ت. تحویل{sortIndicator("deliveryDate")}
-                  </th>
-                  <th className={thClass} onClick={() => toggleSort("priority")}>
+                  </ResizableTh>
+                  <ResizableTh colKey="c9" className={thClass} onClick={() => toggleSort("priority")}>
                     اولویت{sortIndicator("priority")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c10"
                     className={thClass}
                     onClick={() => toggleSort("totalMeterage")}
                   >
                     متراژ کل{sortIndicator("totalMeterage")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c11"
                     className={thClass}
                     onClick={() => toggleSort("totalQuantity")}
                   >
                     تعداد کل{sortIndicator("totalQuantity")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c12"
                     className={thClass}
                     onClick={() => toggleSort("totalPrice")}
                   >
                     قیمت کل{sortIndicator("totalPrice")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c13"
                     className={thClass}
                     onClick={() => toggleSort("discountAmount")}
                   >
                     تخفیف{sortIndicator("discountAmount")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c14"
                     className={thClass}
                     onClick={() => toggleSort("vatAmount")}
                   >
                     ارزش افزوده{sortIndicator("vatAmount")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c15"
                     className={thClass}
                     onClick={() => toggleSort("installationDate")}
                   >
                     ت. نصب{sortIndicator("installationDate")}
-                  </th>
-                  <th
+                  </ResizableTh>
+                  <ResizableTh colKey="c16"
                     className={thClass}
                     onClick={() => toggleSort("registrar")}
                   >
                     کارشناس ثبت{sortIndicator("registrar")}
-                  </th>
-                  <th className={thClass} onClick={() => toggleSort("salesRep")}>
+                  </ResizableTh>
+                  <ResizableTh colKey="c17" className={thClass} onClick={() => toggleSort("salesRep")}>
                     منتقل‌کننده{sortIndicator("salesRep")}
-                  </th>
-                  <th className="px-0.5 py-1 font-bold text-center">سپیدار</th>
-                  <th className="px-0.5 py-1 font-bold text-center">پیامک</th>
-                  <th className="px-0.5 py-1 font-bold text-center">نقشه</th>
-                  <th className="px-0.5 py-1 font-bold text-center">عملیات</th>
+                  </ResizableTh>
+                  <ResizableTh colKey="c18" className="px-0.5 py-1 font-bold text-center">سپیدار</ResizableTh>
+                  <ResizableTh colKey="c19" className="px-0.5 py-1 font-bold text-center">پیامک</ResizableTh>
+                  <ResizableTh colKey="c20" className="px-0.5 py-1 font-bold text-center">نقشه</ResizableTh>
+                  <ResizableTh colKey="c21" className="px-0.5 py-1 font-bold text-center">عملیات</ResizableTh>
                 </tr>
               </thead>
               <tbody>
@@ -1392,6 +1395,7 @@ export default function InvoicesPage() {
                 })}
               </tbody>
             </table>
+</ColumnResizeProvider>
           )}
 
           {!loading && filtered.length === 0 && (
