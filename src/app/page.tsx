@@ -1097,6 +1097,12 @@ export default function HomePage() {
     },
   ]
 
+  // غیر از مدیر، بقیه فقط «تغییر رمز عبور» خودشان را می‌بینند
+  const visibleSettingsItems =
+    currentUser?.role === "admin"
+      ? settingsItems
+      : settingsItems.filter((s) => s.href === "/profile")
+
   const reportsItems: SubItem[] = [
     {
       title: "گزارش تولید",
@@ -1680,8 +1686,6 @@ export default function HomePage() {
                   }
 
                   if ((item as any).isSettings) {
-                    // منوی تنظیمات فقط برای حساب مدیریت نمایش داده می‌شود
-                    if (currentUser?.role !== "admin") return null
                     return (
                       <div
                         key={item.title}
@@ -1706,7 +1710,7 @@ export default function HomePage() {
                           {iconSvg}
                           {titleSpan}
                         </button>
-                        {renderSubMenu(showSettingsMenu, settingsItems, () =>
+                        {renderSubMenu(showSettingsMenu, visibleSettingsItems, () =>
                           setShowSettingsMenu(false)
                         )}
                       </div>
