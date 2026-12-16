@@ -103,7 +103,7 @@ const PERSIAN_DATE_REGEX = /^\d{3,4}\/\d{1,2}\/\d{1,2}$/
 
 // فیلترهای انتخاب‌شده در مرورگر ذخیره می‌شوند تا با رفتن به صفحه‌ی دیگر و برگشتن، دوباره از اول نباشد.
 // فیلترهایی که قدیمی‌تر از این مدت باشند نادیده گرفته می‌شوند (تا فردا با فیلترِ دیروز باز نشود).
-const FILTERS_KEY = "invoicesPageFilters_v2"
+const FILTERS_KEY = "invoicesPageFilters_v3"
 const FILTERS_TTL_MS = 12 * 60 * 60 * 1000
 
 const parseOrderDate = (dateStr: string | null | undefined): Date | null => {
