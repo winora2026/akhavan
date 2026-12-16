@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getSession } from "@/lib/auth"
+import { getSession, hashPassword, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
 export const runtime = "nodejs"
@@ -8,6 +8,8 @@ export const dynamic = "force-dynamic"
 type PatchBody = {
   displayName?: string
   avatarUrl?: string | null
+  currentPassword?: string
+  newPassword?: string
 }
 
 export async function PATCH(req: NextRequest) {
@@ -24,7 +26,30 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = (await req.json().catch(() => ({}))) as PatchBody
-  const data: { displayName?: string; avatarUrl?: string | null } = {}
+  const data: {
+    displayName?: string
+    avatarUrl?: string | null
+    passwordHash?: string
+  } = {}
+
+  if (body.newPassword !== undefined) {
+    const currentPassword = String(body.currentPassword || "")
+    const newPassword = String(body.newPassword || "")
+    if (newPassword.length < 4) {
+      return NextResponse.json(
+        { error: "رمز جدید باید حداقل ۴ نویسه باشد" },
+        { status: 400 }
+      )
+    }
+    const ok = await verifyPassword(currentPassword, user.passwordHash)
+    if (!ok) {
+      return NextResponse.json(
+        { error: "رمز فعلی اشتباه است" },
+        { status: 400 }
+      )
+    }
+    data.passwordHash = await hashPassword(newPassword)
+  }
 
   if (typeof body.displayName === "string") {
     const name = body.displayName.trim()
@@ -49,6 +74,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "تغییری ارسال نشد" }, { status: 400 })
   }
 
+  const passwordChanged = !!data.passwordHash
+
   const updated = await prisma.user.update({
     where: { id: user.id },
     data,
@@ -56,6 +83,7 @@ export async function PATCH(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
+    passwordChanged,
     user: {
       id: updated.id,
       username: updated.username,

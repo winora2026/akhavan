@@ -381,6 +381,7 @@ export default function HomePage() {
   const [showFinanceMenu, setShowFinanceMenu] = useState(false)
   const [showHrMenu, setShowHrMenu] = useState(false)
   const [showReportsMenu, setShowReportsMenu] = useState(false)
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [fiscalYear, setFiscalYear] = useState("1405")
   const [editingFiscal, setEditingFiscal] = useState(false)
@@ -641,6 +642,7 @@ export default function HomePage() {
   const financeRef = useRef<HTMLDivElement>(null)
   const hrRef = useRef<HTMLDivElement>(null)
   const reportsRef = useRef<HTMLDivElement>(null)
+  const settingsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const saved = localStorage.getItem(FISCAL_KEY)
@@ -740,6 +742,9 @@ export default function HomePage() {
       if (reportsRef.current && !reportsRef.current.contains(e.target as Node)) {
         setShowReportsMenu(false)
       }
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setShowSettingsMenu(false)
+      }
     }
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
@@ -806,6 +811,7 @@ export default function HomePage() {
       title: "تنظیمات",
       href: "#",
       icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z",
+      isSettings: true,
       lockedForProduction: true,
     },
   ]
@@ -967,6 +973,19 @@ export default function HomePage() {
     },
   ]
 
+  const settingsItems: SubItem[] = [
+    {
+      title: "دسترسی کاربران",
+      href: "/settings/access",
+      icon: "M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z",
+    },
+    {
+      title: "تغییر رمز عبور",
+      href: "/profile",
+      icon: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z",
+    },
+  ]
+
   const reportsItems: SubItem[] = [
     {
       title: "گزارش تولید",
@@ -1007,6 +1026,7 @@ export default function HomePage() {
     setShowFinanceMenu(false)
     setShowHrMenu(false)
     setShowReportsMenu(false)
+    setShowSettingsMenu(false)
   }
 
   const renderSubMenu = (
@@ -1584,6 +1604,40 @@ export default function HomePage() {
                           renderSubMenu(showReportsMenu, reportsItems, () =>
                             setShowReportsMenu(false)
                           )}
+                      </div>
+                    )
+                  }
+
+                  if ((item as any).isSettings) {
+                    // منوی تنظیمات فقط برای حساب مدیریت نمایش داده می‌شود
+                    if (currentUser?.role !== "admin") return null
+                    return (
+                      <div
+                        key={item.title}
+                        ref={settingsRef}
+                        className="relative"
+                        onMouseEnter={() => {
+                          closeAllMenus()
+                          setShowSettingsMenu(true)
+                        }}
+                      >
+                        <button
+                          type="button"
+                          aria-haspopup="menu"
+                          aria-expanded={showSettingsMenu}
+                          onClick={() => {
+                            const next = !showSettingsMenu
+                            closeAllMenus()
+                            setShowSettingsMenu(next)
+                          }}
+                          className={menuBtnClass}
+                        >
+                          {iconSvg}
+                          {titleSpan}
+                        </button>
+                        {renderSubMenu(showSettingsMenu, settingsItems, () =>
+                          setShowSettingsMenu(false)
+                        )}
                       </div>
                     )
                   }

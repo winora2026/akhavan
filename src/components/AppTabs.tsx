@@ -41,6 +41,8 @@ const TITLE_MAP: Record<string, string> = {
   "/hr/shifts": "شیفت‌های کاری",
   "/hr/leave": "درخواست مرخصی",
   "/hr/approvals": "کارتابل مرخصی",
+  "/settings/access": "دسترسی کاربران",
+  "/profile": "پروفایل کاربری",
 }
 
 const STORAGE_KEY = "akhavan_open_tabs"

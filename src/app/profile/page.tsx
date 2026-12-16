@@ -35,6 +35,11 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [pwBusy, setPwBusy] = useState(false)
+  const [pwMessage, setPwMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -148,6 +153,43 @@ export default function ProfilePage() {
       setMessage({ ok: false, text: "خطا در آپلود عکس" })
     } finally {
       setBusy(false)
+    }
+  }
+
+  const changePassword = async () => {
+    setPwMessage(null)
+    if (!currentPassword || !newPassword) {
+      setPwMessage({ ok: false, text: "رمز فعلی و رمز جدید را وارد کنید" })
+      return
+    }
+    if (newPassword.length < 4) {
+      setPwMessage({ ok: false, text: "رمز جدید باید حداقل ۴ نویسه باشد" })
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPwMessage({ ok: false, text: "تکرار رمز جدید مطابقت ندارد" })
+      return
+    }
+    setPwBusy(true)
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPwMessage({ ok: false, text: data.error || "رمز عوض نشد" })
+        return
+      }
+      setCurrentPassword("")
+      setNewPassword("")
+      setConfirmPassword("")
+      setPwMessage({ ok: true, text: "رمز عبور تغییر کرد" })
+    } catch {
+      setPwMessage({ ok: false, text: "خطا در ارتباط با سرور" })
+    } finally {
+      setPwBusy(false)
     }
   }
 
@@ -278,6 +320,77 @@ export default function ProfilePage() {
               >
                 ذخیره تغییرات
               </button>
+            </div>
+          </div>
+
+          <div className="mt-6 border-t border-white/10 pt-6">
+            <h2 className="mb-4 text-base font-black text-white/95">
+              تغییر رمز عبور
+            </h2>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1.5 block text-sm font-bold text-white/70">
+                  رمز فعلی
+                </label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  dir="rtl"
+                  autoComplete="current-password"
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-base font-bold text-white outline-none transition placeholder:text-white/35 focus:border-sky-300/50 focus:ring-2 focus:ring-sky-400/30"
+                  placeholder="رمز فعلی را وارد کنید"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-white/70">
+                    رمز جدید
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    dir="rtl"
+                    autoComplete="new-password"
+                    className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-base font-bold text-white outline-none transition placeholder:text-white/35 focus:border-sky-300/50 focus:ring-2 focus:ring-sky-400/30"
+                    placeholder="حداقل ۴ نویسه"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-white/70">
+                    تکرار رمز جدید
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    dir="rtl"
+                    autoComplete="new-password"
+                    className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-base font-bold text-white outline-none transition placeholder:text-white/35 focus:border-sky-300/50 focus:ring-2 focus:ring-sky-400/30"
+                    placeholder="رمز جدید را دوباره وارد کنید"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                {pwMessage && (
+                  <p
+                    className={`text-sm font-bold ${
+                      pwMessage.ok ? "text-emerald-300" : "text-rose-300"
+                    }`}
+                  >
+                    {pwMessage.text}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={pwBusy}
+                  onClick={changePassword}
+                  className="mr-auto rounded-xl bg-gradient-to-br from-teal-400 to-cyan-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-900/30 transition hover:brightness-110 disabled:opacity-50"
+                >
+                  {pwBusy ? "در حال ذخیره..." : "تغییر رمز عبور"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

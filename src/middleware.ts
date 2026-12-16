@@ -69,6 +69,33 @@ export async function middleware(req: NextRequest) {
       }
     }
 
+    // محدودیت صفحه‌هایی که مدیر در «تنظیمات → دسترسی کاربران» بسته است
+    if (
+      String(payload.role || "") !== "admin" &&
+      !pathname.startsWith("/api/") &&
+      pathname !== "/profile"
+    ) {
+      try {
+        const checkUrl = new URL("/api/access/check", req.url)
+        const r = await fetch(checkUrl, {
+          headers: { cookie: req.headers.get("cookie") || "" },
+          cache: "no-store",
+        })
+        if (r.ok) {
+          const data = await r.json()
+          const denied: string[] = Array.isArray(data.denied) ? data.denied : []
+          const isDenied = denied.some(
+            (p) => pathname === p || (p !== "/" && pathname.startsWith(p + "/"))
+          )
+          if (isDenied) {
+            return NextResponse.redirect(
+              new URL(pathname === "/" ? "/profile" : "/", req.url)
+            )
+          }
+        }
+      } catch {}
+    }
+
     return NextResponse.next()
   } catch {
     const res = NextResponse.redirect(new URL("/login", req.url))
