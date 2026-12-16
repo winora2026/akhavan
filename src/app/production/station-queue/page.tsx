@@ -2511,6 +2511,16 @@ export default function StationQueuePage() {
                   </button>
                 </>
               )}
+              {isLoadingStation && (
+                <button
+                  type="button"
+                  onClick={openHistory}
+                  className="rounded-lg border border-amber-500 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-900 hover:bg-amber-100"
+                  title="بارگیری‌های رد شده + برگشت به انبار آماده تحویل"
+                >
+                  تاریخچه بارگیری‌ها
+                </button>
+              )}
               <Link
                 href="/production/cutting"
                 className="rounded-lg border border-teal-500/40 bg-white px-3 py-1.5 text-sm shadow-sm font-bold text-blue-900"

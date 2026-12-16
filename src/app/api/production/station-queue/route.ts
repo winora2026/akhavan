@@ -401,9 +401,7 @@ export async function GET(req: Request) {
         quantityIn: row.quantityIn,
         quantityOut: row.quantityOut ?? 0,
         completedAt: row.completedAt ? row.completedAt.toISOString() : null,
-        canUndo:
-          !isLoading(station.name) &&
-          !findPassedLaterStation(row.productionItem.stations, row),
+        canUndo: !findPassedLaterStation(row.productionItem.stations, row),
         station: { id: row.station.id, name: row.station.name },
         productionItem: {
           id: item.id,

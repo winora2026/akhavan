@@ -246,11 +246,82 @@ export async function POST(req: Request) {
         )
       }
 
+      // برگشت از ایستگاه بارگیری: قلم دوباره به انبار آماده تحویل برمی‌گردد
       if (isLoading(stationRow.station.name)) {
-        return NextResponse.json(
-          { error: "رد ایستگاه بارگیری از اینجا قابل برگشت نیست" },
-          { status: 400 }
+        const exited = await prisma.exitSlipItem.findFirst({
+          where: {
+            productionItemId: item.id,
+            exitSlip: { status: { not: "ابطال" } },
+          },
+          select: { id: true },
+        })
+        if (exited) {
+          return NextResponse.json(
+            { error: "برگه خروج برای این قلم صادر شده و از بارگیری قابل برگشت نیست" },
+            { status: 400 }
+          )
+        }
+
+        const allStations = await prisma.productionStation.findMany()
+        const readyIds = allStations
+          .filter((s) => isReadyWh(s.name))
+          .map((s) => s.id)
+        const readyRow = item.stations.find((s: any) =>
+          readyIds.includes(s.stationId)
         )
+        if (!readyRow) {
+          return NextResponse.json(
+            { error: "مسیر انبار آماده تحویل برای این قلم پیدا نشد" },
+            { status: 400 }
+          )
+        }
+
+        const now = new Date()
+        await prisma.productionItemStation.update({
+          where: { id: stationRow.id },
+          data: {
+            status: "در انتظار",
+            startedAt: null,
+            completedAt: null,
+            quantityOut: null,
+            operatorId: null,
+          },
+        })
+        await prisma.productionItemStation.update({
+          where: { id: readyRow.id },
+          data: {
+            status: "در حال انجام",
+            startedAt: readyRow.startedAt || now,
+            completedAt: null,
+            quantityOut: null,
+          },
+        })
+        await prisma.productionItem.update({
+          where: { id: item.id },
+          data: {
+            status: "در حال تولید",
+            currentStationId: readyRow.stationId,
+          },
+        })
+        await prisma.productionHistory.create({
+          data: {
+            productionOrderId: item.productionOrderId,
+            productionItemId: item.id,
+            productionItemStationId: stationRow.id,
+            stationId: stationRow.stationId,
+            action: "برگشت از بارگیری به انبار آماده تحویل",
+            description: `برگشت از «${stationRow.station.name}» به انبار آماده تحویل | بارکد ${raw}`,
+            oldStatus: stationRow.status,
+            newStatus: "در انتظار",
+            quantity: stationRow.quantityIn ?? item.quantity ?? 1,
+            operatorName: operatorName || null,
+          },
+        })
+
+        return NextResponse.json({
+          success: true,
+          message: `برگشت انجام شد: ${item.productName} — از بارگیری به انبار آماده تحویل`,
+        })
       }
 
       const passedLater = findPassedLaterStation(item.stations, stationRow)
