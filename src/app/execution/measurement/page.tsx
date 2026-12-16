@@ -1086,7 +1086,7 @@ export default function MeasurementPage() {
                       </td>
                       <td className="p-2 border border-teal-100 text-xs min-w-[200px] max-w-[340px] break-words whitespace-pre-line">
                         {row.resultNotes ? (
-                          <div className="inline-block rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 font-bold text-teal-900 leading-6">
+                          <div className="inline-block rounded-lg border border-[#67e8f9] bg-[#ecfeff] px-2 py-1 font-bold text-[#0e7490] leading-6">
                             {row.resultNotes}
                           </div>
                         ) : (
@@ -1491,7 +1491,7 @@ export default function MeasurementPage() {
 
             <label className="text-xs font-bold text-blue-950">توضیحات نصاب / نتیجه</label>
             <textarea
-              className="w-full rounded-xl border border-teal-300 bg-white px-3 py-2 mb-2 font-bold text-blue-950 disabled:bg-gray-50 disabled:text-blue-950 disabled:opacity-100"
+              className="w-full rounded-xl border border-[#67e8f9] bg-[#f8fafc] px-3 py-2 mb-2 font-bold text-[#0b2545] disabled:bg-[#f1f5f9] disabled:text-[#0b2545] disabled:opacity-100"
               rows={3}
               value={resultNotes}
               onChange={(e) => setResultNotes(e.target.value)}
