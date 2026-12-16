@@ -1041,11 +1041,11 @@ export default function HomePage() {
   ) =>
     open ? (
       <div
-        className="z-50 w-full min-w-[240px] mt-1 static lg:fixed lg:top-1/2 lg:-translate-y-1/2 lg:right-[404px] lg:mt-0 lg:w-auto"
+        className="z-50 w-full min-w-[240px] mt-1 static lg:absolute lg:top-0 lg:right-full lg:mt-0 lg:w-auto"
         role="menu"
         onMouseLeave={onClose}
       >
-        <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 max-h-[min(70vh,520px)] lg:max-h-[82vh] overflow-y-auto">
+        <div className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 max-h-[min(70vh,520px)] lg:max-h-[82vh] overflow-y-auto">
           <div className="flex flex-col gap-1">
             {items.map((sub) => (
               <Link
@@ -1053,13 +1053,13 @@ export default function HomePage() {
                 href={sub.href}
                 role="menuitem"
                 onClick={onClose}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
-                  sub.indent ? "mr-4 border-r-2 border-sky-300/25" : ""
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 focus:bg-sky-400/25 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
+                  sub.indent ? "mr-4 border-r-2 border-sky-300/40" : ""
                 }`}
               >
-                <div className="w-10 h-10 rounded-lg bg-sky-300/10 flex items-center justify-center border border-sky-200/15 shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
                   <svg
-                    className="w-5 h-5 text-sky-200/85"
+                    className="w-5 h-5 text-white"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -1067,12 +1067,12 @@ export default function HomePage() {
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      strokeWidth={2.2}
+                      strokeWidth={2.4}
                       d={sub.icon}
                     />
                   </svg>
                 </div>
-                <span className="text-base font-bold text-white/90 group-hover:text-white">
+                <span className="text-base font-black text-white">
                   {sub.title}
                 </span>
               </Link>
@@ -1085,7 +1085,7 @@ export default function HomePage() {
   const renderSalesCascadingMenu = (open: boolean, onClose: () => void) =>
     open ? (
       <div
-        className="z-50 w-full mt-1 static lg:absolute lg:top-0 lg:right-full lg:mr-2 lg:mt-0 lg:w-auto"
+        className="z-50 w-full mt-1 static lg:absolute lg:top-0 lg:right-full lg:mt-0 lg:w-auto"
         role="menu"
         onMouseLeave={() => {
           setSalesFlyout(null)
@@ -1093,7 +1093,7 @@ export default function HomePage() {
         }}
       >
         <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-1">
-          <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 min-w-[200px] max-h-[min(70vh,520px)] overflow-y-auto">
+          <div className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 min-w-[200px] max-h-[min(70vh,520px)] overflow-y-auto">
             {salesRoot.map((item) => {
               const hasChildren = !!item.children?.length
               const active = salesFlyout === item.key
@@ -1107,11 +1107,11 @@ export default function HomePage() {
                       setSalesFlyout(null)
                       onClose()
                     }}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition"
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 transition"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-sky-300/10 flex items-center justify-center border border-sky-200/15 shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
                       <svg
-                        className="w-5 h-5 text-sky-200/85"
+                        className="w-5 h-5 text-white"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -1119,12 +1119,12 @@ export default function HomePage() {
                         <path
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          strokeWidth={2.2}
+                          strokeWidth={2.4}
                           d={item.icon}
                         />
                       </svg>
                     </div>
-                    <span className="text-base font-bold text-white/90">
+                    <span className="text-base font-black text-white">
                       {item.title}
                     </span>
                   </Link>
@@ -1142,7 +1142,7 @@ export default function HomePage() {
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition font-bold text-base ${
                     active
                       ? "bg-teal-600 text-white"
-                      : "text-white/90 hover:bg-white/10"
+                      : "bg-white/[0.04] text-white hover:bg-sky-400/25"
                   }`}
                 >
                   <span className="flex items-center gap-2">
@@ -1156,8 +1156,8 @@ export default function HomePage() {
 
           {salesFlyout &&
             salesRoot.find((x) => x.key === salesFlyout)?.children && (
-              <div className="rounded-2xl bg-[#0a2233]/95 backdrop-blur-2xl border border-sky-300/20 shadow-2xl p-2 min-w-[250px]">
-                <div className="px-2 py-1 mb-1 text-xs font-black text-sky-200/85">
+              <div className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 min-w-[250px]">
+                <div className="px-2 py-1 mb-1 text-xs font-black text-white/90">
                   {salesRoot.find((x) => x.key === salesFlyout)?.title}
                 </div>
                 {salesRoot
@@ -1170,13 +1170,13 @@ export default function HomePage() {
                         setSalesFlyout(null)
                         onClose()
                       }}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/10 transition group ${
-                        sub.indent ? "mr-3 border-r-2 border-sky-300/30" : ""
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 transition group ${
+                        sub.indent ? "mr-3 border-r-2 border-sky-300/40" : ""
                       }`}
                     >
-                      <div className="w-9 h-9 rounded-lg bg-sky-300/10 flex items-center justify-center border border-sky-200/15 shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
                         <svg
-                          className="w-5 h-5 text-sky-200/85"
+                          className="w-5 h-5 text-white"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -1184,12 +1184,12 @@ export default function HomePage() {
                           <path
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            strokeWidth={2.2}
+                            strokeWidth={2.4}
                             d={sub.icon}
                           />
                         </svg>
                       </div>
-                      <span className="text-sm font-bold text-white/90 group-hover:text-white">
+                      <span className="text-sm font-black text-white">
                         {sub.title}
                       </span>
                     </Link>
