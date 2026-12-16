@@ -3384,17 +3384,20 @@ export default function StationQueuePage() {
                     </button>
                   )}
                 </div>
-                {!lockedCustomer &&
-                  filteredCustomers.map((c) => (
-                    <button
-                      key={c.name}
-                      type="button"
-                      onClick={() => lockCustomer(c.name)}
-                      className="block w-full text-right px-3 py-2 border-b font-bold hover:bg-teal-50"
-                    >
-                      {c.name}
-                    </button>
-                  ))}
+                {!lockedCustomer && filteredCustomers.length > 0 && (
+                  <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-teal-200 bg-white text-blue-950">
+                    {filteredCustomers.map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => lockCustomer(c.name)}
+                        className="block w-full text-right px-3 py-2 border-b border-teal-100 bg-white text-blue-950 font-bold hover:bg-teal-50"
+                      >
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

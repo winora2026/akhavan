@@ -216,7 +216,15 @@ export async function POST(req: Request) {
       const loadingRow = pi?.stations?.find((s: any) =>
         (s.station?.name || "").includes("بارگیری")
       )
-      return !(loadingRow && loadingRow.status === "در حال انجام")
+      const readyRow = pi?.stations?.find((s: any) => {
+        const n = (s.station?.name || "").replace(/[\u200c\u200f\u200e]/g, "")
+        return n.includes("آماده تحویل") || n.includes("انبار محصول دو")
+      })
+      const readyOpen = !!readyRow && readyRow.status !== "تکمیل شده"
+      return !(
+        (loadingRow && loadingRow.status === "در حال انجام") ||
+        readyOpen
+      )
     })
     if (blockingExited.length > 0) {
       const names = blockingExited

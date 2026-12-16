@@ -247,21 +247,8 @@ export async function POST(req: Request) {
       }
 
       // برگشت از ایستگاه بارگیری: قلم دوباره به انبار آماده تحویل برمی‌گردد
+      // (حتی اگر برگه خروج هم برایش صادر شده باشد)
       if (isLoading(stationRow.station.name)) {
-        const exited = await prisma.exitSlipItem.findFirst({
-          where: {
-            productionItemId: item.id,
-            exitSlip: { status: { not: "ابطال" } },
-          },
-          select: { id: true },
-        })
-        if (exited) {
-          return NextResponse.json(
-            { error: "برگه خروج برای این قلم صادر شده و از بارگیری قابل برگشت نیست" },
-            { status: 400 }
-          )
-        }
-
         const allStations = await prisma.productionStation.findMany()
         const readyIds = allStations
           .filter((s) => isReadyWh(s.name))

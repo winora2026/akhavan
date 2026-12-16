@@ -36,7 +36,13 @@ export async function GET() {
       const loadRow = it.stations.find((s) =>
         (s.station?.name || "").includes("بارگیری")
       )
-      if (loadRow && loadRow.status === "در حال انجام") reworked.add(it.id)
+      const readyRow = it.stations.find((s) => {
+        const n = (s.station?.name || "").replace(/[\u200c\u200f\u200e]/g, "")
+        return n.includes("آماده تحویل") || n.includes("انبار محصول دو")
+      })
+      const readyOpen = !!readyRow && readyRow.status !== "تکمیل شده"
+      if ((loadRow && loadRow.status === "در حال انجام") || readyOpen)
+        reworked.add(it.id)
     }
 
     const exitedItemIds = ids.filter((id) => !reworked.has(id))

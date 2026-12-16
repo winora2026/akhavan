@@ -64,16 +64,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "اقلام انتخاب‌شده پیدا نشد" }, { status: 404 })
     }
 
-    // قلمی که برگه‌ی خروج فعال دارد، عملاً از انبار خارج شده و برگشت نمی‌خواهد
-    const exited = await prisma.exitSlipItem.findMany({
-      where: {
-        productionItemId: { in: ids },
-        exitSlip: { status: { not: "ابطال" } },
-      },
-      select: { productionItemId: true },
-    })
-    const exitedIds = new Set(exited.map((e) => e.productionItemId))
-
     const now = new Date()
     let returned = 0
     let skipped = 0
@@ -81,11 +71,6 @@ export async function POST(req: Request) {
 
     for (const item of items) {
       const label = item.barcode || item.productName
-
-      if (exitedIds.has(item.id)) {
-        failed.push(`${label} (برگه خروج صادر شده)`)
-        continue
-      }
 
       const loadRow = item.stations.find((s) => loadingIds.includes(s.stationId))
       if (!loadRow) {
