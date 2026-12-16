@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect, useMemo } from "react"
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react"
 import { computeOrderTotals } from "@/lib/orderTotals"
 import Link from "next/link"
 import TasksCard from "@/components/TasksCard"
@@ -371,6 +371,99 @@ type SalesRootItem = {
   icon: string
   href?: string
   children?: SubItem[]
+}
+
+/** زیرمنوی کنار منو: چسبیده به آیتم و همیشه داخل صفحه (در پایین صفحه بریده نمی‌شود) */
+function SubMenu({
+  items,
+  onClose,
+}: {
+  items: SubItem[]
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{
+    right: number
+    top: number
+    maxHeight: number
+  } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    const anchor = el?.parentElement
+    if (!el || !anchor) return
+    const update = () => {
+      if (window.innerWidth < 1024) {
+        setPos(null)
+        return
+      }
+      const r = anchor.getBoundingClientRect()
+      const maxHeight = Math.max(
+        160,
+        Math.min(window.innerHeight - 16, (window.innerHeight * 82) / 100)
+      )
+      const h = Math.min(el.scrollHeight || 320, maxHeight)
+      let top = r.top
+      if (top + h > window.innerHeight - 8) top = window.innerHeight - 8 - h
+      if (top < 8) top = 8
+      setPos({ right: window.innerWidth - r.left, top, maxHeight })
+    }
+    update()
+    window.addEventListener("resize", update)
+    return () => window.removeEventListener("resize", update)
+  }, [items])
+
+  return (
+    <div
+      ref={ref}
+      className="z-50 w-full min-w-[240px] mt-1 static lg:fixed lg:mt-0 lg:w-auto"
+      style={
+        pos
+          ? { right: pos.right, top: pos.top, maxHeight: pos.maxHeight }
+          : undefined
+      }
+      role="menu"
+      onMouseLeave={onClose}
+    >
+      <div
+        className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 overflow-y-auto"
+        style={pos ? { maxHeight: pos.maxHeight } : undefined}
+      >
+        <div className="flex flex-col gap-1">
+          {items.map((sub) => (
+            <Link
+              key={sub.href + sub.title}
+              href={sub.href}
+              role="menuitem"
+              onClick={onClose}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 focus:bg-sky-400/25 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
+                sub.indent ? "mr-4 border-r-2 border-sky-300/40" : ""
+              }`}
+            >
+              <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
+                <svg
+                  className="w-5 h-5 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2.4}
+                    d={sub.icon}
+                  />
+                </svg>
+              </div>
+              <span className="text-base font-black text-white">
+                {sub.title}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function HomePage() {
@@ -1038,49 +1131,7 @@ export default function HomePage() {
     open: boolean,
     items: SubItem[],
     onClose: () => void
-  ) =>
-    open ? (
-      <div
-        className="z-50 w-full min-w-[240px] mt-1 static lg:absolute lg:top-0 lg:right-full lg:mt-0 lg:w-auto"
-        role="menu"
-        onMouseLeave={onClose}
-      >
-        <div className="rounded-2xl bg-[#061925] border border-sky-300/40 shadow-[0_20px_55px_rgba(0,0,0,0.75)] p-2 max-h-[min(70vh,520px)] lg:max-h-[82vh] overflow-y-auto">
-          <div className="flex flex-col gap-1">
-            {items.map((sub) => (
-              <Link
-                key={sub.href + sub.title}
-                href={sub.href}
-                role="menuitem"
-                onClick={onClose}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.04] hover:bg-sky-400/25 focus:bg-sky-400/25 focus:outline-none focus:ring-2 focus:ring-teal-500 transition group ${
-                  sub.indent ? "mr-4 border-r-2 border-sky-300/40" : ""
-                }`}
-              >
-                <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center border border-white/30 shrink-0">
-                  <svg
-                    className="w-5 h-5 text-white"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2.4}
-                      d={sub.icon}
-                    />
-                  </svg>
-                </div>
-                <span className="text-base font-black text-white">
-                  {sub.title}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    ) : null
+  ) => (open ? <SubMenu items={items} onClose={onClose} /> : null)
 
   const renderSalesCascadingMenu = (open: boolean, onClose: () => void) =>
     open ? (
