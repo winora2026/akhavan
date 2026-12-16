@@ -763,7 +763,7 @@ export default function InstallationPage() {
                       <td className="p-2 border border-teal-100 text-center font-semibold whitespace-nowrap">
                         {formatFa(row.invoiceDate)}
                       </td>
-                      <td className="p-2 border border-teal-100 font-bold customer-name">
+                      <td className="p-2 border border-teal-100 font-bold customer-name" style={{ whiteSpace: "nowrap" }}>
                         {row.customerName}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">

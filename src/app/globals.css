@@ -605,6 +605,17 @@ html body table tbody th {
   white-space: normal;
 }
 
+/* جدول نصب: سرستون‌ها چندخطی، نام مشتری یک‌خطی */
+html body .install-table thead th {
+  white-space: normal !important;
+  word-break: break-word !important;
+  line-height: 1.15 !important;
+  vertical-align: middle !important;
+}
+html body .install-table tbody td.customer-name {
+  white-space: nowrap !important;
+}
+
 /* اعداد داخل جدول درشت و بلد */
 html body table tbody td,
 html body table tbody th {
