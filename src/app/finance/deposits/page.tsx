@@ -201,6 +201,9 @@ export default function CustomerDepositsPage() {
   })
   latestRef.current = { fromDate, toDate, statusFilter, dayMode }
   const dayKeyRef = useRef(new Date().toDateString())
+  // همیشه آخرین مقدار جستجو را نگه می‌دارد تا loadWith (که ممکن است از closure کهنه فراخوانی شود) آن را ببیند
+  const searchRef = useRef(search)
+  searchRef.current = search
 
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -345,15 +348,19 @@ export default function CustomerDepositsPage() {
   const loadWith = async (f: any, t: any, st: string, silent = false) => {
     if (!silent) setLoading(true)
     try {
+      const q = (searchRef.current || "").trim()
+      const searching = q.length > 0
       // بازه‌ی دقیقِ روزِ محلی (ایران): از ابتدای روز «از» تا انتهای روز «تا»
-      const localFrom = f?.toDate ? startOfLocalDay(f.toDate()) : null
-      const localTo = t?.toDate ? endOfLocalDay(t.toDate()) : null
+      // در حالت جستجو، فیلتر تاریخ نادیده گرفته می‌شود تا همهٔ واریزی‌های مرتبط نمایش داده شوند.
+      const localFrom = searching ? null : (f?.toDate ? startOfLocalDay(f.toDate()) : null)
+      const localTo = searching ? null : (t?.toDate ? endOfLocalDay(t.toDate()) : null)
       // سرور (که مرز روز را احتمالاً با ساعت UTC حساب می‌کند) یک روز عقب و جلوتر را هم بفرستد تا هیچ واریزی جا نیفتد؛
       // فیلتر دقیقِ روز بعد از دریافت، همین‌جا در مرورگر انجام می‌شود (تا واریزی‌های روز قبل/بعد قاطی نشوند)
       const params = new URLSearchParams()
       if (localFrom) params.set("from", new Date(localFrom.getTime() - DAY_MS).toISOString())
       if (localTo) params.set("to", new Date(localTo.getTime() + DAY_MS).toISOString())
       if (st !== "همه") params.set("status", st)
+      if (searching) params.set("q", q)
       const res = await fetch(`/api/finance/deposits?${params}`)
       const data = await res.json()
       if (silent && !res.ok) return
@@ -361,10 +368,12 @@ export default function CustomerDepositsPage() {
       setRows(
         list.filter((r) => {
           // فیلتر روی «تاریخ ثبت» است (روزی که واریزی در سیستم ثبت شده)
-          const d = new Date(r.createdAt || r.depositDate)
-          if (!isNaN(d.getTime())) {
-            if (localFrom && d < localFrom) return false
-            if (localTo && d > localTo) return false
+          if (!searching) {
+            const d = new Date(r.createdAt || r.depositDate)
+            if (!isNaN(d.getTime())) {
+              if (localFrom && d < localFrom) return false
+              if (localTo && d > localTo) return false
+            }
           }
           if (st !== "همه" && r.status !== st) return false
           return true
@@ -417,6 +426,16 @@ export default function CustomerDepositsPage() {
     loadWith(f, t, st)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // وقتی کاربر جستجو می‌کند، اگر واریزی‌ها در بازهٔ تاریخ فعلی نباشند، از سرور همهٔ واریزی‌های مرتبط را می‌آوریم
+  useEffect(() => {
+    if (!filtersReady) return
+    const handle = setTimeout(() => {
+      loadWith(fromDate, toDate, statusFilter)
+    }, 400)
+    return () => clearTimeout(handle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
 
   // به‌روزرسانی خودکار: هر ۶۰ ثانیه (و وقتی دوباره به تب برمی‌گردید) لیست بدون رفرش و بدون چشمک‌زدن
   // دوباره خوانده می‌شود. در حالت «امروز»، با رد شدن از نیمه‌شب تاریخ‌ها خودکار روی روز جدید می‌روند؛

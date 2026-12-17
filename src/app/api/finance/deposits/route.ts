@@ -34,8 +34,10 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status") || "همه"
 
     const where: any = {}
-    // فیلتر بر اساس «تاریخ ثبت» (روزی که واریزی در سیستم ثبت شده) است، نه تاریخ واریز
-    if (from || to) {
+    // فیلتر بر اساس «تاریخ ثبت» (روزی که واریزی در سیستم ثبت شده) است، نه تاریخ واریز.
+    // اگر جستجوی متنی (q) داده شده باشد، فیلتر تاریخ نادیده گرفته می‌شود تا همهٔ واریزی‌های
+    // مرتبط با مشتری/کد پیدا شوند (بدون محدودیت روز).
+    if (!q && (from || to)) {
       where.createdAt = {}
       if (from) where.createdAt.gte = startOfDay(new Date(from))
       if (to) where.createdAt.lte = endOfDay(new Date(to))
