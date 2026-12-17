@@ -670,6 +670,7 @@ export default function ExitSlipPage() {
                         type="button"
                         className="text-teal-700 font-bold underline"
                         onClick={() => {
+                          alert("clicked " + h.exitNumber)
                           setCurrentSlip(h)
                           setShowPrint(true)
                         }}
