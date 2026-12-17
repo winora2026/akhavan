@@ -93,6 +93,7 @@ export default function ExitSlipPage() {
   const [saving, setSaving] = useState(false)
   const [currentSlip, setCurrentSlip] = useState<ExitSlip | null>(null)
   const [showPrint, setShowPrint] = useState(false)
+  const [debugMsg, setDebugMsg] = useState("")
   const [history, setHistory] = useState<ExitSlip[]>([])
   const [sendingSmsId, setSendingSmsId] = useState<string | null>(null)
 
@@ -409,6 +410,7 @@ export default function ExitSlipPage() {
       <div className="pointer-events-none fixed inset-0 bg-white/50 print:hidden" />
 
       <div className="relative z-10 max-w-6xl mx-auto print:hidden">
+        {debugMsg && <div className="mb-2 rounded bg-red-600 px-3 py-2 text-white font-bold">{debugMsg}</div>}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-teal-500/15 backdrop-blur p-5 border border-teal-500/30">
           <div>
             <h1 className="text-2xl font-black text-blue-950">
@@ -670,7 +672,7 @@ export default function ExitSlipPage() {
                         type="button"
                         className="text-teal-700 font-bold underline"
                         onClick={() => {
-                          alert("clicked " + h.exitNumber)
+                          setDebugMsg("clicked " + h.exitNumber + " at " + new Date().toLocaleTimeString())
                           setCurrentSlip(h)
                           setShowPrint(true)
                         }}
