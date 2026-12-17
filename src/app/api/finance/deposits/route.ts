@@ -34,15 +34,16 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status") || "همه"
 
     const where: any = {}
+    const unknownCustomer = status === "UNKNOWN"
     // فیلتر بر اساس «تاریخ ثبت» (روزی که واریزی در سیستم ثبت شده) است، نه تاریخ واریز.
-    // اگر جستجوی متنی (q) داده شده باشد، فیلتر تاریخ نادیده گرفته می‌شود تا همهٔ واریزی‌های
-    // مرتبط با مشتری/کد پیدا شوند (بدون محدودیت روز).
-    if (!q && (from || to)) {
+    // اگر جستجوی متنی (q) داده شده باشد یا فیلتر «نامعلوم» (مشتری نامعلوم) انتخاب شده باشد،
+    // فیلتر تاریخ نادیده گرفته می‌شود تا همهٔ واریزی‌های مرتبط پیدا شوند (بدون محدودیت روز).
+    if (!unknownCustomer && !q && (from || to)) {
       where.createdAt = {}
       if (from) where.createdAt.gte = startOfDay(new Date(from))
       if (to) where.createdAt.lte = endOfDay(new Date(to))
     }
-    if (["PENDING", "CONFIRMED", "UNKNOWN"].includes(status)) {
+    if (!unknownCustomer && ["PENDING", "CONFIRMED"].includes(status)) {
       where.status = status
     }
 
@@ -60,6 +61,11 @@ export async function GET(req: NextRequest) {
         const notes = norm(r.notes || "")
         return name.includes(nq) || code.includes(nq) || notes.includes(nq)
       })
+    }
+
+    // فیلتر «نامعلوم»: واریزی‌های مشتریِ «نامعلوم» (نه وضعیت UNKNOWN) — همهٔ تاریخ‌ها
+    if (unknownCustomer) {
+      rows = rows.filter((r) => norm(r.customerName).includes("نامعلوم"))
     }
 
     return NextResponse.json(rows)

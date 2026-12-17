@@ -350,10 +350,11 @@ export default function CustomerDepositsPage() {
     try {
       const q = (searchRef.current || "").trim()
       const searching = q.length > 0
+      const unknownCustomer = st === "UNKNOWN"
       // بازه‌ی دقیقِ روزِ محلی (ایران): از ابتدای روز «از» تا انتهای روز «تا»
-      // در حالت جستجو، فیلتر تاریخ نادیده گرفته می‌شود تا همهٔ واریزی‌های مرتبط نمایش داده شوند.
-      const localFrom = searching ? null : (f?.toDate ? startOfLocalDay(f.toDate()) : null)
-      const localTo = searching ? null : (t?.toDate ? endOfLocalDay(t.toDate()) : null)
+      // در حالت جستجو یا فیلتر «نامعلوم» (مشتری نامعلوم)، فیلتر تاریخ نادیده گرفته می‌شود.
+      const localFrom = (searching || unknownCustomer) ? null : (f?.toDate ? startOfLocalDay(f.toDate()) : null)
+      const localTo = (searching || unknownCustomer) ? null : (t?.toDate ? endOfLocalDay(t.toDate()) : null)
       // سرور (که مرز روز را احتمالاً با ساعت UTC حساب می‌کند) یک روز عقب و جلوتر را هم بفرستد تا هیچ واریزی جا نیفتد؛
       // فیلتر دقیقِ روز بعد از دریافت، همین‌جا در مرورگر انجام می‌شود (تا واریزی‌های روز قبل/بعد قاطی نشوند)
       const params = new URLSearchParams()
@@ -368,12 +369,15 @@ export default function CustomerDepositsPage() {
       setRows(
         list.filter((r) => {
           // فیلتر روی «تاریخ ثبت» است (روزی که واریزی در سیستم ثبت شده)
-          if (!searching) {
+          if (!searching && !unknownCustomer) {
             const d = new Date(r.createdAt || r.depositDate)
             if (!isNaN(d.getTime())) {
               if (localFrom && d < localFrom) return false
               if (localTo && d > localTo) return false
             }
+          }
+          if (unknownCustomer) {
+            return normalizeText(r.customerName).includes(normalizeText("نامعلوم"))
           }
           if (st !== "همه" && r.status !== st) return false
           return true
