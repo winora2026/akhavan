@@ -134,6 +134,28 @@ export async function POST(req: Request) {
         },
       })
 
+      // برگشت از بارگیری: قلم را از برگهٔ خروج (در صورت وجود) حذف کن؛
+      // اگر برگه خالی شد، آن را «ابطال» کن تا در سابقهٔ خروج نماند.
+      const slipItems = await prisma.exitSlipItem.findMany({
+        where: {
+          productionItemId: item.id,
+          exitSlip: { status: { not: "ابطال" } },
+        },
+        select: { id: true, exitSlipId: true },
+      })
+      for (const si of slipItems) {
+        await prisma.exitSlipItem.delete({ where: { id: si.id } })
+        const remaining = await prisma.exitSlipItem.count({
+          where: { exitSlipId: si.exitSlipId },
+        })
+        if (remaining === 0) {
+          await prisma.exitSlip.update({
+            where: { id: si.exitSlipId },
+            data: { status: "ابطال" },
+          })
+        }
+      }
+
       returned++
     }
 
