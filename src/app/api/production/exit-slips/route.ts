@@ -156,6 +156,7 @@ export async function GET(req: Request) {
     }
 
     const slips = await prisma.exitSlip.findMany({
+      where: { status: { not: "ابطال" } },
       orderBy: { createdAt: "desc" },
       take: 100,
       include: { items: true },
