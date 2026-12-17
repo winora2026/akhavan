@@ -794,6 +794,7 @@ export default function ExitSlipPage() {
                   خروج کالا
                 </h1>
               </div>
+              <p className="mb-2 text-xs font-bold text-gray-500">تعداد اقلام: {currentSlip.items?.length ?? 0} (نمایش: {printItems.length})</p>
               <div className="mb-3 flex justify-between gap-4 rounded-xl border border-gray-300 p-3 text-sm leading-7">
                 <div>
                   {currentSlip.customerCode && (
