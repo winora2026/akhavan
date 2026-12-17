@@ -201,6 +201,26 @@ export async function POST(req: Request) {
       )
     }
 
+    // اطلاعات اقلام تولید
+    const productionItems = await prisma.productionItem.findMany({
+      where: { id: { in: productionItemIds } },
+      include: {
+        stations: { include: { station: true } },
+        productionOrder: {
+          include: {
+            order: { include: { customer: true, items: true } },
+          },
+        },
+      },
+    })
+
+    if (productionItems.length === 0) {
+      return NextResponse.json(
+        { error: "اقلام انتخاب‌شده پیدا نشد" },
+        { status: 404 }
+      )
+    }
+
     // اقلامی که قبلاً در برگه‌ی فعال (غیر ابطال) ثبت شده‌اند
     const alreadyExited = await prisma.exitSlipItem.findMany({
       where: {
@@ -234,26 +254,6 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: `این اقلام قبلاً در برگه خروج ثبت شده‌اند: ${names}` },
         { status: 409 }
-      )
-    }
-
-    // اطلاعات اقلام تولید
-    const productionItems = await prisma.productionItem.findMany({
-      where: { id: { in: productionItemIds } },
-      include: {
-        stations: { include: { station: true } },
-        productionOrder: {
-          include: {
-            order: { include: { customer: true, items: true } },
-          },
-        },
-      },
-    })
-
-    if (productionItems.length === 0) {
-      return NextResponse.json(
-        { error: "اقلام انتخاب‌شده پیدا نشد" },
-        { status: 404 }
       )
     }
 
