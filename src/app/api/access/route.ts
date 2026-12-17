@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { readAccess, writeAccess } from "@/lib/access"
 import { ALL_PAGES } from "@/lib/pages"
+import bcrypt from "bcryptjs"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -19,10 +20,19 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "فقط مدیر دسترسی دارد" }, { status: 403 })
   }
-  const users = await prisma.user.findMany({
+  const rawUsers = await prisma.user.findMany({
     orderBy: { username: "asc" },
     select: { id: true, username: true, displayName: true, role: true, isActive: true, passwordHash: true },
   })
+  const users = await Promise.all(
+    rawUsers.map(async (u) => {
+      const isDefault = await bcrypt.compare("123456", u.passwordHash)
+      return {
+        ...u,
+        passwordDisplay: isDefault ? "123456" : "•••••• (تغییر یافته)",
+      }
+    })
+  )
   const access = await readAccess()
   return NextResponse.json({ users, access })
 }
