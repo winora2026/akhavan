@@ -844,7 +844,11 @@ export default function CustomerDepositsPage() {
             <select
               className="w-full h-[42px] rounded-xl border px-3 text-base bg-white"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value
+                setStatusFilter(v)
+                loadWith(fromDate, toDate, v)
+              }}
             >
               <option value="همه">همه</option>
               <option value="PENDING">در انتظار تأیید</option>
@@ -1199,19 +1203,25 @@ export default function CustomerDepositsPage() {
                   )}
                 </div>
 
-                <div>
-                  <label className="text-sm font-bold">وضعیت</label>
-                  <select
-                    className="w-full rounded-xl border px-3 py-2.5"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="PENDING">در انتظار تأیید</option>
-                    <option value="UNKNOWN">نامعلوم</option>
-                    <option value="CONFIRMED">تأیید شده</option>
-                  </select>
-                </div>
-
+                {editingId && (
+                  <div>
+                    <label className="text-sm font-bold">وضعیت</label>
+                    <select
+                      className="w-full rounded-xl border px-3 py-2.5"
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value)}
+                    >
+                      <option value="PENDING">در انتظار تأیید</option>
+                      <option value="UNKNOWN">نامعلوم</option>
+                      <option value="CONFIRMED">تأیید شده</option>
+                    </select>
+                  </div>
+                )}
+                {!editingId && (
+                  <p className="text-sm text-gray-600">
+                    وضعیت پیش‌فرض: <b>در انتظار تأیید</b>
+                  </p>
+                )}
                 <div>
                   <label className="text-sm font-bold">توضیحات</label>
                   <textarea
