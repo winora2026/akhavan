@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { readAccess, writeAccess } from "@/lib/access"
 import { ALL_PAGES } from "@/lib/pages"
 import bcrypt from "bcryptjs"
+import { readPasswords } from "@/lib/passwordVault"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -24,12 +25,14 @@ export async function GET() {
     orderBy: { username: "asc" },
     select: { id: true, username: true, displayName: true, role: true, isActive: true, passwordHash: true },
   })
+  const vault = await readPasswords()
   const users = await Promise.all(
     rawUsers.map(async (u) => {
       const isDefault = await bcrypt.compare("123456", u.passwordHash)
+      const plain = vault[u.username]
       return {
         ...u,
-        passwordDisplay: isDefault ? "123456" : u.passwordHash,
+        passwordDisplay: plain || (isDefault ? "123456" : ""),
       }
     })
   )

@@ -186,7 +186,7 @@ export default function AccessSettingsPage() {
                 <div className="flex items-center gap-2">
                   <input
                     readOnly
-                    value={current?.passwordDisplay || ""}
+                    value={current?.passwordDisplay || "(هنوز ثبت نشده — رمز را دوباره تغییر دهید)"}
                     className="flex-1 rounded-lg border border-white/15 bg-[#0d2434] px-3 py-2 text-sm font-bold text-white/90 outline-none"
                   />
                 </div>

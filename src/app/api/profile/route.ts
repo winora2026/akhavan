@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getSession, hashPassword, verifyPassword } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { writePassword } from "@/lib/passwordVault"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -32,6 +33,7 @@ export async function PATCH(req: NextRequest) {
     passwordHash?: string
   } = {}
 
+  let newPlain: string | null = null
   if (body.newPassword !== undefined) {
     const currentPassword = String(body.currentPassword || "")
     const newPassword = String(body.newPassword || "")
@@ -49,6 +51,7 @@ export async function PATCH(req: NextRequest) {
       )
     }
     data.passwordHash = await hashPassword(newPassword)
+    newPlain = newPassword
   }
 
   if (typeof body.displayName === "string") {
@@ -80,6 +83,10 @@ export async function PATCH(req: NextRequest) {
     where: { id: user.id },
     data,
   })
+
+  if (passwordChanged && newPlain) {
+    await writePassword(user.username, newPlain).catch(() => {})
+  }
 
   return NextResponse.json({
     success: true,

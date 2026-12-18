@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { hashPassword } from "@/lib/auth"
+import { writePassword } from "@/lib/passwordVault"
 
 const USERS: {
   username: string
@@ -77,6 +78,7 @@ export async function GET() {
           passwordHash,
         },
       })
+      await writePassword(user.username, "123456").catch(() => {})
       created.push({
         username: user.username,
         displayName: user.displayName,
