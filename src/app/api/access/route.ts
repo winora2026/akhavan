@@ -29,7 +29,7 @@ export async function GET() {
       const isDefault = await bcrypt.compare("123456", u.passwordHash)
       return {
         ...u,
-        passwordDisplay: isDefault ? "123456" : "•••••• (تغییر یافته)",
+        passwordDisplay: isDefault ? "123456" : u.passwordHash,
       }
     })
   )
