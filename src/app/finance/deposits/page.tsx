@@ -178,6 +178,8 @@ const isTodayDate = (d: any) => {
 
 export default function CustomerDepositsPage() {
   const [rows, setRows] = useState<Deposit[]>([])
+  // ردیف‌های فیلترشده بر اساس «تاریخ واریز» (برای جمع دوم)
+  const [depositDateRows, setDepositDateRows] = useState<Deposit[]>([])
   const [accounts, setAccounts] = useState<BankAccount[]>([])
   const [dbCustomers, setDbCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
@@ -347,14 +349,14 @@ export default function CustomerDepositsPage() {
   // silent=true (به‌روزرسانی خودکار): بدون نمایش «در حال بارگذاری» و بدون خالی‌شدن لیست در صورت خطا
   const loadWith = async (f: any, t: any, st: string, silent = false) => {
     if (!silent) setLoading(true)
+    const q = (searchRef.current || "").trim()
+    const searching = q.length > 0
+    const unknownCustomer = st === "UNKNOWN"
+    // بازه‌ی دقیقِ روزِ محلی (ایران): از ابتدای روز «از» تا انتهای روز «تا»
+    // در حالت جستجو یا فیلتر «نامعلوم» (مشتری نامعلوم)، فیلتر تاریخ نادیده گرفته می‌شود.
+    const localFrom = (searching || unknownCustomer) ? null : (f?.toDate ? startOfLocalDay(f.toDate()) : null)
+    const localTo = (searching || unknownCustomer) ? null : (t?.toDate ? endOfLocalDay(t.toDate()) : null)
     try {
-      const q = (searchRef.current || "").trim()
-      const searching = q.length > 0
-      const unknownCustomer = st === "UNKNOWN"
-      // بازه‌ی دقیقِ روزِ محلی (ایران): از ابتدای روز «از» تا انتهای روز «تا»
-      // در حالت جستجو یا فیلتر «نامعلوم» (مشتری نامعلوم)، فیلتر تاریخ نادیده گرفته می‌شود.
-      const localFrom = (searching || unknownCustomer) ? null : (f?.toDate ? startOfLocalDay(f.toDate()) : null)
-      const localTo = (searching || unknownCustomer) ? null : (t?.toDate ? endOfLocalDay(t.toDate()) : null)
       // سرور (که مرز روز را احتمالاً با ساعت UTC حساب می‌کند) یک روز عقب و جلوتر را هم بفرستد تا هیچ واریزی جا نیفتد؛
       // فیلتر دقیقِ روز بعد از دریافت، همین‌جا در مرورگر انجام می‌شود (تا واریزی‌های روز قبل/بعد قاطی نشوند)
       const params = new URLSearchParams()
@@ -385,6 +387,41 @@ export default function CustomerDepositsPage() {
       )
     } catch {
       if (!silent) setRows([])
+    }
+    // جمع دوم: همان بازه، ولی روی «تاریخ واریز»
+    try {
+      const q2 = (searchRef.current || "").trim()
+      const searching2 = q2.length > 0
+      const unknownCustomer2 = st === "UNKNOWN"
+      const p2 = new URLSearchParams()
+      if (localFrom) p2.set("from", new Date(localFrom.getTime() - DAY_MS).toISOString())
+      if (localTo) p2.set("to", new Date(localTo.getTime() + DAY_MS).toISOString())
+      p2.set("dateField", "depositDate")
+      if (st !== "همه") p2.set("status", st)
+      if (searching2) p2.set("q", q2)
+      const res2 = await fetch(`/api/finance/deposits?${p2}`)
+      const data2 = await res2.json()
+      if (res2.ok) {
+        const list2: Deposit[] = Array.isArray(data2) ? data2 : []
+        setDepositDateRows(
+          list2.filter((r) => {
+            if (!searching2 && !unknownCustomer2) {
+              const d = new Date(r.depositDate)
+              if (!isNaN(d.getTime())) {
+                if (localFrom && d < localFrom) return false
+                if (localTo && d > localTo) return false
+              }
+            }
+            if (unknownCustomer2) {
+              return normalizeText(r.customerName).includes(normalizeText("نامعلوم"))
+            }
+            if (st !== "همه" && r.status !== st) return false
+            return true
+          })
+        )
+      }
+    } catch {
+      if (!silent) setDepositDateRows([])
     } finally {
       if (!silent) setLoading(false)
     }
@@ -500,6 +537,20 @@ export default function CustomerDepositsPage() {
   }, [rows, search])
 
   const totalAmount = visibleRows.reduce((s, r) => s + (r.amount || 0), 0)
+  // جمع مبلغ بر اساس «تاریخ واریز» (با همان فیلتر جستجوی صفحه)
+  const depositDateTotal = useMemo(() => {
+    const tokens = normalizeText(search).split(" ").filter(Boolean)
+    const list = tokens.length
+      ? depositDateRows.filter((r) => {
+          const code = resolveCustomerCode(r.customerName, r.customerCode || r.customer?.customerCode)
+          const haystack = normalizeText(
+            [r.customerName, code, r.createdByName, r.bankAccount?.name, r.notes].filter(Boolean).join(" ")
+          )
+          return tokens.every((t) => haystack.includes(t))
+        })
+      : depositDateRows
+    return list.reduce((s, r) => s + (r.amount || 0), 0)
+  }, [depositDateRows, search])
   const pendingCount = visibleRows.filter((r) => r.status === "PENDING").length
 
   const resetForm = () => {
@@ -905,7 +956,7 @@ export default function CustomerDepositsPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           <div className="rounded-xl bg-teal-50/90 border p-4 text-center">
             <p className="text-sm font-bold">تعداد</p>
             <p className="text-2xl font-black">{visibleRows.length}</p>
@@ -915,9 +966,15 @@ export default function CustomerDepositsPage() {
             <p className="text-2xl font-black text-amber-700">{pendingCount}</p>
           </div>
           <div className="rounded-xl bg-green-50/90 border p-4 text-center">
-            <p className="text-sm font-bold">جمع مبلغ (ریال)</p>
+            <p className="text-sm font-bold">جمع مبلغ بر اساس تاریخ ثبت (ریال)</p>
             <p className="text-2xl font-black text-green-700" dir="ltr">
               {formatRial(totalAmount)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-sky-50/90 border p-4 text-center">
+            <p className="text-sm font-bold">جمع مبلغ بر اساس تاریخ واریز (ریال)</p>
+            <p className="text-2xl font-black text-sky-700" dir="ltr">
+              {formatRial(depositDateTotal)}
             </p>
           </div>
         </div>

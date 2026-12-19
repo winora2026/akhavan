@@ -32,16 +32,19 @@ export async function GET(req: NextRequest) {
     const to = searchParams.get("to")
     const q = (searchParams.get("q") || "").trim()
     const status = searchParams.get("status") || "همه"
+    // dateField=depositDate یعنی فیلتر بازه روی «تاریخ واریز» باشد (برای جمع مبلغ تاریخ واریز)
+    const byDepositDate = searchParams.get("dateField") === "depositDate"
 
     const where: any = {}
     const unknownCustomer = status === "UNKNOWN"
-    // فیلتر بر اساس «تاریخ ثبت» (روزی که واریزی در سیستم ثبت شده) است، نه تاریخ واریز.
+    // پیش‌فرض: فیلتر بر اساس «تاریخ ثبت» (روزی که واریزی در سیستم ثبت شده) است، نه تاریخ واریز.
     // اگر جستجوی متنی (q) داده شده باشد یا فیلتر «نامعلوم» (مشتری نامعلوم) انتخاب شده باشد،
     // فیلتر تاریخ نادیده گرفته می‌شود تا همهٔ واریزی‌های مرتبط پیدا شوند (بدون محدودیت روز).
     if (!unknownCustomer && !q && (from || to)) {
-      where.createdAt = {}
-      if (from) where.createdAt.gte = startOfDay(new Date(from))
-      if (to) where.createdAt.lte = endOfDay(new Date(to))
+      where[byDepositDate ? "depositDate" : "createdAt"] = {}
+      const range = where[byDepositDate ? "depositDate" : "createdAt"]
+      if (from) range.gte = startOfDay(new Date(from))
+      if (to) range.lte = endOfDay(new Date(to))
     }
     if (!unknownCustomer && ["PENDING", "CONFIRMED"].includes(status)) {
       where.status = status
