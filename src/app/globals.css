@@ -168,21 +168,34 @@ html {
     radial-gradient(2px 2px at 24px 40px, rgba(255, 255, 255, 0.95), transparent 60%),
     radial-gradient(2.5px 2.5px at 96px 140px, rgba(255, 255, 255, 0.8), transparent 60%),
     radial-gradient(1.8px 1.8px at 180px 90px, rgba(255, 255, 255, 0.9), transparent 60%),
-    radial-gradient(3px 3px at 230px 200px, rgba(255, 255, 255, 0.7), transparent 60%);
+    radial-gradient(3px 3px at 230px 200px, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(2px 2px at 60px 180px, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(2.5px 2.5px at 150px 30px, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(1.8px 1.8px at 110px 210px, rgba(255, 255, 255, 0.9), transparent 60%),
+    radial-gradient(3px 3px at 200px 60px, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(2px 2px at 40px 120px, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(2.5px 2.5px at 245px 150px, rgba(255, 255, 255, 0.8), transparent 60%),
+    radial-gradient(1.8px 1.8px at 130px 160px, rgba(255, 255, 255, 0.9), transparent 60%);
   background-size: 260px 240px;
-  animation: snow-fall 26s linear infinite;
-  opacity: 0.75;
+  animation: snow-fall 18s linear infinite;
+  opacity: 0.95;
 }
 
 .snow-overlay::after {
   background-image:
     radial-gradient(3.5px 3.5px at 60px 70px, rgba(255, 255, 255, 0.75), transparent 65%),
     radial-gradient(2.5px 2.5px at 200px 160px, rgba(255, 255, 255, 0.65), transparent 65%),
-    radial-gradient(4px 4px at 130px 210px, rgba(255, 255, 255, 0.6), transparent 65%);
+    radial-gradient(4px 4px at 130px 210px, rgba(255, 255, 255, 0.6), transparent 65%),
+    radial-gradient(3px 3px at 20px 160px, rgba(255, 255, 255, 0.7), transparent 65%),
+    radial-gradient(3.5px 3.5px at 170px 40px, rgba(255, 255, 255, 0.65), transparent 65%),
+    radial-gradient(2.5px 2.5px at 90px 120px, rgba(255, 255, 255, 0.7), transparent 65%),
+    radial-gradient(4px 4px at 250px 190px, rgba(255, 255, 255, 0.6), transparent 65%),
+    radial-gradient(3px 3px at 300px 90px, rgba(255, 255, 255, 0.7), transparent 65%),
+    radial-gradient(2.5px 2.5px at 220px 30px, rgba(255, 255, 255, 0.65), transparent 65%);
   background-size: 380px 240px;
-  animation: snow-fall 42s linear infinite;
+  animation: snow-fall 30s linear infinite;
   animation-delay: -12s;
-  opacity: 0.5;
+  opacity: 0.8;
 }
 
 @keyframes snow-fall {
