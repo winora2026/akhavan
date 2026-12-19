@@ -506,25 +506,55 @@ export default function FinanceConvertPage() {
               )}
             </div>
           </div>
-          <div>
+          <div className="relative">
             <label className={labelClass}>از شماره فاکتور</label>
-            <input
-              className={fieldClass}
-              value={fromNo}
-              onChange={(e) => setFromNo(e.target.value)}
-              dir="ltr"
-              placeholder="مثلاً 1000"
-            />
+            <div className="relative">
+              <input
+                className={fieldClass + " pl-10"}
+                value={fromNo}
+                onChange={(e) => setFromNo(e.target.value)}
+                dir="ltr"
+                placeholder="مثلاً 1000"
+              />
+              {fromNo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromNo("")
+                    loadWith(fromDate, toDate, "", toNo, syncStatus)
+                  }}
+                  title="پاک کردن از شماره"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 z-20"
+                >
+                  🗑
+                </button>
+              )}
+            </div>
           </div>
-          <div>
+          <div className="relative">
             <label className={labelClass}>تا شماره فاکتور</label>
-            <input
-              className={fieldClass}
-              value={toNo}
-              onChange={(e) => setToNo(e.target.value)}
-              dir="ltr"
-              placeholder="مثلاً 1100"
-            />
+            <div className="relative">
+              <input
+                className={fieldClass + " pl-10"}
+                value={toNo}
+                onChange={(e) => setToNo(e.target.value)}
+                dir="ltr"
+                placeholder="مثلاً 1100"
+              />
+              {toNo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToNo("")
+                    loadWith(fromDate, toDate, fromNo, "", syncStatus)
+                  }}
+                  title="پاک کردن تا شماره"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 z-20"
+                >
+                  🗑
+                </button>
+              )}
+            </div>
           </div>
           <div>
             <label className={labelClass}>وضعیت کانورت</label>
