@@ -450,31 +450,61 @@ export default function FinanceConvertPage() {
         >
           <div className="relative z-30">
             <label className={labelClass}>از تاریخ</label>
-            <DatePicker
-              value={fromDate}
-              onChange={(d) => setFromDate(toDateObject(d))}
-              calendar={persian}
-              locale={persian_fa}
-              inputClass={fieldClass}
-              containerClassName="w-full"
-              portal
-              zIndex={1000}
-              format="YYYY/MM/DD"
-            />
+            <div className="relative">
+              <DatePicker
+                value={fromDate}
+                onChange={(d) => setFromDate(toDateObject(d))}
+                calendar={persian}
+                locale={persian_fa}
+                inputClass={fieldClass + " pl-10"}
+                containerClassName="w-full"
+                portal
+                zIndex={1000}
+                format="YYYY/MM/DD"
+              />
+              {fromDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate(null)
+                    loadWith(null, toDate, fromNo, toNo, syncStatus)
+                  }}
+                  title="پاک کردن تاریخ از"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 z-20"
+                >
+                  🗑
+                </button>
+              )}
+            </div>
           </div>
           <div className="relative z-30">
             <label className={labelClass}>تا تاریخ</label>
-            <DatePicker
-              value={toDate}
-              onChange={(d) => setToDate(toDateObject(d))}
-              calendar={persian}
-              locale={persian_fa}
-              inputClass={fieldClass}
-              containerClassName="w-full"
-              portal
-              zIndex={1000}
-              format="YYYY/MM/DD"
-            />
+            <div className="relative">
+              <DatePicker
+                value={toDate}
+                onChange={(d) => setToDate(toDateObject(d))}
+                calendar={persian}
+                locale={persian_fa}
+                inputClass={fieldClass + " pl-10"}
+                containerClassName="w-full"
+                portal
+                zIndex={1000}
+                format="YYYY/MM/DD"
+              />
+              {toDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToDate(null)
+                    loadWith(fromDate, null, fromNo, toNo, syncStatus)
+                  }}
+                  title="پاک کردن تاریخ تا"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 z-20"
+                >
+                  🗑
+                </button>
+              )}
+            </div>
           </div>
           <div>
             <label className={labelClass}>از شماره فاکتور</label>
