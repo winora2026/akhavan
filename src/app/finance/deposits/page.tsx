@@ -879,39 +879,71 @@ export default function CustomerDepositsPage() {
               title="فقط بین واریزی‌های بازه‌ی تاریخ انتخاب‌شده جستجو می‌شود"
             />
           </div>
-          <div className="w-[150px]">
+          <div className="w-[175px]">
             <label className="mb-1 block text-sm font-bold">از تاریخ</label>
-            <DatePicker
-              value={fromDate}
-              onChange={(v) => {
-                setFromDate(v)
-                setDayMode(isTodayDate(v) && isTodayDate(toDate) ? "today" : "range")
-              }}
-              calendar={persian}
-              locale={persian_fa}
-              calendarPosition="bottom-right"
-              containerClassName="w-full"
-              inputClass="w-full h-[42px] rounded-xl border px-3 text-base"
-              portal
-              zIndex={1000}
-            />
+            <div className="relative">
+              <DatePicker
+                value={fromDate}
+                onChange={(v) => {
+                  setFromDate(v)
+                  setDayMode(isTodayDate(v) && isTodayDate(toDate) ? "today" : "range")
+                }}
+                calendar={persian}
+                locale={persian_fa}
+                calendarPosition="bottom-right"
+                containerClassName="w-full"
+                inputClass="w-full h-[42px] rounded-xl border pr-3 pl-9 text-base"
+                portal
+                zIndex={1000}
+              />
+              {fromDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate(null)
+                    setDayMode("range")
+                    loadWith(null, toDate, statusFilter)
+                  }}
+                  title="پاک کردن تاریخ از"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 z-20"
+                >
+                  🗑
+                </button>
+              )}
+            </div>
           </div>
-          <div className="w-[150px]">
+          <div className="w-[175px]">
             <label className="mb-1 block text-sm font-bold">تا تاریخ</label>
-            <DatePicker
-              value={toDate}
-              onChange={(v) => {
-                setToDate(v)
-                setDayMode(isTodayDate(fromDate) && isTodayDate(v) ? "today" : "range")
-              }}
-              calendar={persian}
-              locale={persian_fa}
-              calendarPosition="bottom-right"
-              containerClassName="w-full"
-              inputClass="w-full h-[42px] rounded-xl border px-3 text-base"
-              portal
-              zIndex={1000}
-            />
+            <div className="relative">
+              <DatePicker
+                value={toDate}
+                onChange={(v) => {
+                  setToDate(v)
+                  setDayMode(isTodayDate(fromDate) && isTodayDate(v) ? "today" : "range")
+                }}
+                calendar={persian}
+                locale={persian_fa}
+                calendarPosition="bottom-right"
+                containerClassName="w-full"
+                inputClass="w-full h-[42px] rounded-xl border pr-3 pl-9 text-base"
+                portal
+                zIndex={1000}
+              />
+              {toDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToDate(null)
+                    setDayMode("range")
+                    loadWith(fromDate, null, statusFilter)
+                  }}
+                  title="پاک کردن تاریخ تا"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 z-20"
+                >
+                  🗑
+                </button>
+              )}
+            </div>
           </div>
           <div className="w-[170px]">
             <label className="mb-1 block text-sm font-bold">وضعیت</label>
