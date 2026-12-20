@@ -262,6 +262,10 @@ export async function reconcileSepidarInvoices(opts: {
   const detailCache: Map<string, { at: number; data: any }> = ((globalThis as any)
     .__sepidarInvoiceDetailCache ??= new Map())
   const detailMap = new Map<string, any>()
+  const codeCheckPromise = customerCodeMismatches().catch((e) => {
+    console.error("reconcile party codes:", e)
+    return null
+  })
   const toFetch: string[] = []
   for (const id of uniqueNeeded) {
     const cached = detailCache.get(id)
@@ -560,11 +564,7 @@ export async function reconcileSepidarInvoices(opts: {
     sentCount > 0 &&
     missingInSepidar.length / sentCount > 0.5
 
-  console.log("reconcile: customerCodeMismatches start")
-  const codeCheck = await customerCodeMismatches().catch((e) => {
-    console.error("reconcile party codes:", e)
-    return null
-  })
+  const codeCheck = await codeCheckPromise
 
   let applied = false
   let refused: string | null = null
