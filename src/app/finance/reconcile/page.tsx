@@ -146,7 +146,7 @@ export default function FinanceReconcilePage() {
   useEffect(() => {
     ;(async () => {
       try {
-        const r = await fetch("/api/auth/me")
+        const r = await fetch("/api/auth/me", { cache: "no-store" })
         if (r.ok) {
           const d = await r.json()
           if (d.user) setMe({ role: d.user.role })
@@ -178,7 +178,7 @@ export default function FinanceReconcilePage() {
     setLoading(true)
     setError("")
     try {
-      const res = await fetch(`/api/finance/reconcile?${rangeQuery()}`)
+      const res = await fetch(`/api/finance/reconcile?${rangeQuery()}`, { cache: "no-store" })
       const text = await res.text()
       let data: any = {}
       try {
@@ -208,7 +208,8 @@ export default function FinanceReconcilePage() {
     try {
       const res = await fetch("/api/finance/reconcile", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+        cache: "no-store",
         body: JSON.stringify({
           days: daysBetween(fromDate, toDate),
           from: toYmd(fromDate),
@@ -249,7 +250,8 @@ export default function FinanceReconcilePage() {
     try {
       const res = await fetch("/api/finance/reconcile", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+        cache: "no-store",
         body: JSON.stringify({ alignCodes: true, apply: true }),
       })
       const text = await res.text()

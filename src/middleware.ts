@@ -42,7 +42,9 @@ export async function middleware(req: NextRequest) {
   const token = req.cookies.get(COOKIE_NAME)?.value
   if (!token) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      const r = NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      r.headers.set("Cache-Control", "no-store")
+      return r
     }
     const r = NextResponse.redirect(new URL("/login", req.url))
     r.headers.set("Cache-Control","no-store")
@@ -111,6 +113,7 @@ export async function middleware(req: NextRequest) {
     const res = pathname.startsWith("/api/")
       ? NextResponse.json({ error: "نشست منقضی شده است" }, { status: 401 })
       : NextResponse.redirect(new URL("/login", req.url))
+    res.headers.set("Cache-Control", "no-store")
     res.cookies.set(COOKIE_NAME, "", { path: "/", maxAge: 0 })
     return res
   }
