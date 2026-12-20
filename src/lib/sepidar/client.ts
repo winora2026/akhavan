@@ -97,10 +97,19 @@ export async function sepidarFetch(
     res = await doFetch(true)
   }
   // محدودیت نرخ درگاه (429): با فاصله دوباره تلاش می‌کنیم (حداکثر یک بار، تا hang نشود)
-  for (let i = 0; i < 1 && res.status === 429; i++) {
-    const ra = Number(res.headers.get("retry-after"))
-    await new Promise((r) => setTimeout(r, ra > 0 ? ra * 1000 : 2000 * (i + 1)))
-    res = await doFetch(false)
+  // اگر خطای quota_exceeded باشد، فوراً خارج می‌شویم (بدون retry و بدون hang)
+  if (res.status === 429) {
+    let isQuota = false
+    try {
+      const clone = res.clone()
+      const txt = await clone.text()
+      isQuota = /quota_exceeded/i.test(txt)
+    } catch {}
+    if (!isQuota) {
+      const ra = Number(res.headers.get("retry-after"))
+      await new Promise((r) => setTimeout(r, ra > 0 ? ra * 1000 : 2000))
+      res = await doFetch(false)
+    }
   }
   return res
 }
