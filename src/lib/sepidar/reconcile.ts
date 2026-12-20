@@ -266,41 +266,45 @@ export async function reconcileSepidarInvoices(opts: {
     console.error("reconcile party codes:", e)
     return null
   })
-  const toFetch: string[] = []
-  for (const id of uniqueNeeded) {
-    const cached = detailCache.get(id)
-    if (cached && Date.now() - cached.at < 5 * 60_000) {
-      detailMap.set(id, cached.data)
-    } else {
-      toFetch.push(id)
-    }
-  }
-  console.log("reconcile: prefetch needed", uniqueNeeded.length, "toFetch", toFetch.length)
-  const concurrency = 8
-  let cursor = 0
-  const workers = Array.from(
-    { length: Math.min(concurrency, toFetch.length) },
-    async () => {
-      while (cursor < toFetch.length) {
-        const idx = cursor++
-        const id = toFetch[idx]
-        try {
-          const single = await sepidarGet(
-            "/api/sepidar/v1/Sales/GetInvoice",
-            { InvoiceId: id },
-            { skipThrottle: true }
-          )
-          detailMap.set(id, single)
-          detailCache.set(id, { at: Date.now(), data: single })
-        } catch (e) {
-          console.error("reconcile GetInvoice:", e)
-          detailMap.set(id, null)
-        }
+  // در حالت apply (اصلاح وضعیت) مقایسهٔ اقلام (GetInvoice) لازم نیست و فقط کوتا را مصرف می‌کند
+  const skipItemFetch = Boolean(opts.apply)
+  if (!skipItemFetch) {
+    const toFetch: string[] = []
+    for (const id of uniqueNeeded) {
+      const cached = detailCache.get(id)
+      if (cached && Date.now() - cached.at < 5 * 60_000) {
+        detailMap.set(id, cached.data)
+      } else {
+        toFetch.push(id)
       }
     }
-  )
-  await Promise.all(workers)
-  console.log("reconcile: prefetch done")
+    console.log("reconcile: prefetch needed", uniqueNeeded.length, "toFetch", toFetch.length)
+    const concurrency = 8
+    let cursor = 0
+    const workers = Array.from(
+      { length: Math.min(concurrency, toFetch.length) },
+      async () => {
+        while (cursor < toFetch.length) {
+          const idx = cursor++
+          const id = toFetch[idx]
+          try {
+            const single = await sepidarGet(
+              "/api/sepidar/v1/Sales/GetInvoice",
+              { InvoiceId: id },
+              { skipThrottle: true }
+            )
+            detailMap.set(id, single)
+            detailCache.set(id, { at: Date.now(), data: single })
+          } catch (e) {
+            console.error("reconcile GetInvoice:", e)
+            detailMap.set(id, null)
+          }
+        }
+      }
+    )
+    await Promise.all(workers)
+    console.log("reconcile: prefetch done")
+  }
 
   for (const o of orders as any[]) {
     const num = invoiceNumberOf(o.orderNumber)
