@@ -146,10 +146,13 @@ export default function FinanceReconcilePage() {
   useEffect(() => {
     ;(async () => {
       try {
-        const r = await fetch("/api/auth/me", { cache: "no-store" })
+        const r = await fetch(`/api/auth/me?_ts=${Date.now()}`, { cache: "no-store" })
         if (r.ok) {
-          const d = await r.json()
-          if (d.user) setMe({ role: d.user.role })
+          const t = await r.text()
+          try {
+            const d = t ? JSON.parse(t) : {}
+            if (d.user) setMe({ role: d.user.role })
+          } catch {}
         }
       } catch {}
     })()
@@ -178,13 +181,17 @@ export default function FinanceReconcilePage() {
     setLoading(true)
     setError("")
     try {
-      const res = await fetch(`/api/finance/reconcile?${rangeQuery()}`, { cache: "no-store" })
+      const res = await fetch(`/api/finance/reconcile?${rangeQuery()}&_ts=${Date.now()}`, { cache: "no-store" })
+      const ct = res.headers.get("content-type") || ""
       const text = await res.text()
       let data: any = {}
       try {
         data = text ? JSON.parse(text) : {}
       } catch {
-        throw new Error("پاسخ سرور قابل خواندن نیست (HTML). لطفاً دوباره وارد شوید یا صفحه را تازه کنید.")
+        throw new Error(
+          "پاسخ سرور قابل خواندن نیست (HTML). لطفاً صفحه را با Ctrl+F5 تازه کنید. " +
+            (text ? `پاسخ: ${text.slice(0, 120)}` : "")
+        )
       }
       if (!res.ok) throw new Error(data.error || "خطا")
       setReport(data)
@@ -206,7 +213,7 @@ export default function FinanceReconcilePage() {
     setApplying(true)
     setError("")
     try {
-      const res = await fetch("/api/finance/reconcile", {
+      const res = await fetch(`/api/finance/reconcile?_ts=${Date.now()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
         cache: "no-store",
@@ -223,7 +230,10 @@ export default function FinanceReconcilePage() {
       try {
         data = text ? JSON.parse(text) : {}
       } catch {
-        throw new Error("پاسخ سرور قابل خواندن نیست (HTML). لطفاً دوباره وارد شوید یا صفحه را تازه کنید.")
+        throw new Error(
+          "پاسخ سرور قابل خواندن نیست (HTML). لطفاً صفحه را با Ctrl+F5 تازه کنید. " +
+            (text ? `پاسخ: ${text.slice(0, 120)}` : "")
+        )
       }
       if (!res.ok) throw new Error(data.error || "خطا")
       setReport(data)
@@ -248,7 +258,7 @@ export default function FinanceReconcilePage() {
     setAligning(true)
     setError("")
     try {
-      const res = await fetch("/api/finance/reconcile", {
+      const res = await fetch(`/api/finance/reconcile?_ts=${Date.now()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
         cache: "no-store",
@@ -259,7 +269,10 @@ export default function FinanceReconcilePage() {
       try {
         data = text ? JSON.parse(text) : {}
       } catch {
-        throw new Error("پاسخ سرور قابل خواندن نیست (HTML). لطفاً دوباره وارد شوید یا صفحه را تازه کنید.")
+        throw new Error(
+          "پاسخ سرور قابل خواندن نیست (HTML). لطفاً صفحه را با Ctrl+F5 تازه کنید. " +
+            (text ? `پاسخ: ${text.slice(0, 120)}` : "")
+        )
       }
       if (!res.ok) throw new Error(data.error || "خطا")
       const conflicts = data.conflicts?.length || 0
