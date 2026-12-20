@@ -276,7 +276,7 @@ export async function reconcileSepidarInvoices(opts: {
     }
   }
   console.log("reconcile: prefetch needed", uniqueNeeded.length, "toFetch", toFetch.length)
-  const concurrency = 4
+  const concurrency = 8
   let cursor = 0
   const workers = Array.from(
     { length: Math.min(concurrency, toFetch.length) },
