@@ -271,7 +271,8 @@ export async function reconcileSepidarInvoices(opts: {
       toFetch.push(id)
     }
   }
-  const concurrency = 2
+  console.log("reconcile: prefetch needed", uniqueNeeded.length, "toFetch", toFetch.length)
+  const concurrency = 1
   let cursor = 0
   const workers = Array.from(
     { length: Math.min(concurrency, toFetch.length) },
@@ -294,6 +295,7 @@ export async function reconcileSepidarInvoices(opts: {
     }
   )
   await Promise.all(workers)
+  console.log("reconcile: prefetch done")
 
   for (const o of orders as any[]) {
     const num = invoiceNumberOf(o.orderNumber)
