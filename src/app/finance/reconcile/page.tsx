@@ -662,8 +662,8 @@ export default function FinanceReconcilePage() {
 
             <p className="text-sm text-blue-950/80 mt-3 font-semibold">
               حداکثر ۲۰۰ ردیف در هر دسته. تب «تکراری سپیدار» همان مشکل دوبار
-              کانورت را نشان می‌دهد. تب کالا فقط وقتی پر می‌شود که GetAllInvoices
-              اقلام را برگرداند.
+              کانورت را نشان می‌دهد. تب کالا اقلام را از GetInvoice به‌ازای هر
+              فاکتور می‌خواند (شامل خدمات).
             </p>
           </>
         )}

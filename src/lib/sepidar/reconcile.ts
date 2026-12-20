@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { computeOrderTotals } from "@/lib/orderTotals"
-import { getAll } from "./client"
+import { getAll, sepidarGet } from "./client"
 import { customerCodeMismatches } from "./party"
 import { nameKey as mapNameKey, serviceCodeByName } from "./mapOrder"
 
@@ -317,8 +317,21 @@ export async function reconcileSepidarInvoices(opts: {
         })
       }
 
-      // کالا (فقط اگر سپیدار اقلام را برگرداند)
-      const sItems = sepidarItems(inv)
+      // کالا: GetAllInvoices اقلام را برنمی‌گرداند، پس در صورت خالی بودن از GetInvoice (با InvoiceId) می‌خوانیم
+      let sItems = sepidarItems(inv)
+      if (sItems.length === 0) {
+        const invId = idOf(inv)
+        if (invId != null) {
+          try {
+            const single = await sepidarGet("/api/sepidar/v1/Sales/GetInvoice", {
+              InvoiceId: invId,
+            })
+            sItems = sepidarItems(single)
+          } catch (e) {
+            console.error("reconcile GetInvoice:", e)
+          }
+        }
+      }
       if (sItems.length > 0) {
         const sepKeys = sItems.map((line) => ({
           ref: itemRefOf(line),
