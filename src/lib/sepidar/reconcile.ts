@@ -187,9 +187,8 @@ export async function reconcileSepidarInvoices(opts: {
     (o: any) => o.sepidarSyncStatus === "SUCCESS"
   ).length
 
-  console.log("reconcile: getAll invoices start")
   const sepidarRows = await getAll(INVOICES_PATH, { StartDate, EndDate }, 20)
-  console.log("reconcile: getAll invoices done", sepidarRows.length)
+
 
   if (sepidarRows.length === 0 && sentCount > 0) {
     throw new Error(
@@ -278,8 +277,7 @@ export async function reconcileSepidarInvoices(opts: {
         toFetch.push(id)
       }
     }
-    console.log("reconcile: prefetch needed", uniqueNeeded.length, "toFetch", toFetch.length)
-    const concurrency = 8
+      const concurrency = 4
     let cursor = 0
     const workers = Array.from(
       { length: Math.min(concurrency, toFetch.length) },
@@ -303,8 +301,7 @@ export async function reconcileSepidarInvoices(opts: {
       }
     )
     await Promise.all(workers)
-    console.log("reconcile: prefetch done")
-  }
+    }
 
   for (const o of orders as any[]) {
     const num = invoiceNumberOf(o.orderNumber)
