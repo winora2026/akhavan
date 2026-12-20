@@ -5,6 +5,8 @@ import { mapServiceToStation } from "@/lib/createProductionOrder"
 function norm(s: string) {
   return (s || "")
     .replace(/[\u200c\u200f\u200e]/g, "")
+    .replace(/ك/g, "ک")
+    .replace(/[يى]/g, "ی")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
@@ -429,7 +431,7 @@ export async function GET(req: Request) {
               const blob = `${item.productName || ""} ${item.notes || ""} ${buildServicesText(
                 (salesItem as any)?.servicesData ?? null
               )}`
-              if (blob.includes("سکوریت") || blob.includes("تمپر")) return "سکوریت"
+              if (norm(blob).includes("سکوریت") || norm(blob).includes("تمپر")) return "سکوریت"
             }
             return joined
           })(),

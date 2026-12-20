@@ -4,6 +4,9 @@ import { isRentalOrderNumber, hasCuttingWage } from "@/lib/rentalOrder"
 function norm(s: string) {
   return (s || "")
     .replace(/[\u200c\u200f\u200e]/g, "")
+    // نرمال‌سازی حروف عربی/فارسی (ك→ک ، ي/ى→ی) تا «سکوریت» با هر دو نوشتار شناسایی شود
+    .replace(/ك/g, "ک")
+    .replace(/[يى]/g, "ی")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
