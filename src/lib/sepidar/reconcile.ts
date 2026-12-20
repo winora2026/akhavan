@@ -346,16 +346,38 @@ export async function reconcileSepidarInvoices(opts: {
           qty: itemQtyOf(line),
           used: false,
         }))
-        const appKeys: any[] = []
+        const round5 = (n: number) => Math.round(n * 100000) / 100000
+        // گروه‌بندی مثل buildCreateInvoicePayload: کالاهای هم‌نام/کد/واحد/قیمت یک ردیف، و خدمات هر گروه هم یک ردیف
+        type SGroup = { title: string; unit: string; fee: number; note: string; amount: number }
+        type PGroup = { name: string; code: string | null; unit: string; fee: number; quantity: number; services: Map<string, SGroup> }
+        const groups: PGroup[] = []
+        const groupMap = new Map<string, PGroup>()
         for (const it of o.items || []) {
-          appKeys.push({
-            ref: it.sepidarItemRef != null ? Number(it.sepidarItemRef) : null,
-            code: String(it.sepidarItemCode || it.productCode || it.code || it.itemCode || "").trim() ||
-              String(it.productName || "").trim(),
-            name: it.productName,
-            qty: Number(it.quantity) || 0,
-          })
-          // خدمات هر قلم (به‌عنوان ردیف‌های جداگانه در فاکتور سپیدار)
+          const productCode =
+            String(
+              (it as any).productCode ||
+                (it as any).code ||
+                (it as any).itemCode ||
+                ""
+            ).trim() || null
+          const fee = Number((it as any).unitPrice) || 0
+          const unit = String((it as any).unit || "")
+          const key = [mapNameKey(String((it as any).productName || "")), productCode || "", unit, fee].join("|")
+          let g = groupMap.get(key)
+          if (!g) {
+            g = {
+              name: String((it as any).productName || ""),
+              code: productCode,
+              unit,
+              fee,
+              quantity: 0,
+              services: new Map<string, SGroup>(),
+            }
+            groupMap.set(key, g)
+            groups.push(g)
+          }
+          const meterage = Number((it as any).meterage) || 0
+          g.quantity += meterage > 0 ? meterage : Number((it as any).quantity) || 1
           for (const s of parseServices((it as any).servicesData)) {
             const title = String(s?.title || "").trim()
             if (!title) continue
@@ -365,12 +387,39 @@ export async function reconcileSepidarInvoices(opts: {
                 ? 1
                 : parseFloat(s.unitQuantity) || 0
             const amount = cnt * unitQty
-            const code = serviceCodeByName.get(mapNameKey(title))
+            const sFee = parseFloat(String(s?.unitPrice ?? "").replace(/,/g, "")) || 0
+            const note = String(s?.note || "").trim()
+            const sKey = [mapNameKey(title), String(s?.unit || ""), sFee, note].join("|")
+            const existing = g.services.get(sKey)
+            if (existing) {
+              existing.amount += amount
+            } else {
+              g.services.set(sKey, {
+                title,
+                unit: String(s?.unit || ""),
+                fee: sFee,
+                note,
+                amount,
+              })
+            }
+          }
+        }
+        const appKeys: any[] = []
+        for (const g of groups) {
+          appKeys.push({
+            ref: null,
+            code: (g.code && String(g.code).trim()) ||
+              String(g.name || "").trim(),
+            name: g.name,
+            qty: round5(g.quantity),
+          })
+          for (const sg of g.services.values()) {
+            const code = serviceCodeByName.get(mapNameKey(sg.title))
             appKeys.push({
               ref: null,
-              code: (code && String(code).trim()) || title,
-              name: title,
-              qty: amount > 0 ? amount : cnt,
+              code: (code && String(code).trim()) || sg.title,
+              name: sg.title,
+              qty: sg.amount > 0 ? round5(sg.amount) : 1,
             })
           }
         }
