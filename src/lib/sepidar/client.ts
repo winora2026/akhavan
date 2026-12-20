@@ -96,8 +96,8 @@ export async function sepidarFetch(
     cachedToken = null
     res = await doFetch(true)
   }
-  // محدودیت نرخ درگاه (429): با فاصله دوباره تلاش می‌کنیم
-  for (let i = 0; i < 3 && res.status === 429; i++) {
+  // محدودیت نرخ درگاه (429): با فاصله دوباره تلاش می‌کنیم (حداکثر یک بار، تا hang نشود)
+  for (let i = 0; i < 1 && res.status === 429; i++) {
     const ra = Number(res.headers.get("retry-after"))
     await new Promise((r) => setTimeout(r, ra > 0 ? ra * 1000 : 2000 * (i + 1)))
     res = await doFetch(false)

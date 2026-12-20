@@ -269,7 +269,7 @@ export async function reconcileSepidarInvoices(opts: {
       toFetch.push(id)
     }
   }
-  const concurrency = 4
+  const concurrency = 2
   let cursor = 0
   const workers = Array.from(
     { length: Math.min(concurrency, toFetch.length) },
@@ -280,8 +280,7 @@ export async function reconcileSepidarInvoices(opts: {
         try {
           const single = await sepidarGet(
             "/api/sepidar/v1/Sales/GetInvoice",
-            { InvoiceId: id },
-            { skipThrottle: true }
+            { InvoiceId: id }
           )
           detailMap.set(id, single)
           detailCache.set(id, { at: Date.now(), data: single })
