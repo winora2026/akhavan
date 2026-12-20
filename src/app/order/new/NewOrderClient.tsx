@@ -141,8 +141,9 @@ const resolveUnitQty = (unit: string, calculated: string, manual: string) => {
 const calcServiceUnitQty = (item: OrderItem, s: ServiceItem): string => {
   const l = parseFloat(item.length) || 0
   const w = parseFloat(item.width) || 0
+  const doro = isDoroService(s.title)
   if (s.unit === "مترمربع") return fmt3((l * w) / 10000)
-  if (s.unit === "محیط") return fmt3((2 * (l + w)) / 100)
+  if (s.unit === "محیط") return fmt3(((2 * (l + w)) / 100) * (doro ? 2 : 1))
   if (s.unit === "چند طول چند عرض") {
     // فقط داده‌های قدیمی که این فیلد را ندارند پیش‌فرض ۱ هستند؛ مقدار خالی یا صفر یعنی «بدون طول/عرض»
     const lc = s.lengthCount === undefined ? 1 : parseFloat(s.lengthCount) || 0
@@ -211,6 +212,12 @@ const parseCountToken = (token: string) => {
   if (!t) return null
   if (/^\d+$/.test(t)) return parseInt(t, 10)
   return PERSIAN_NUMBER_WORDS[t] ?? null
+}
+
+// خدمات «تراش دورو/دو رو» دو برابر محیط (دو سمت) حساب می‌شوند
+const isDoroService = (name: string) => {
+  const n = normalizeText(name || "")
+  return n.includes("دورو") || n.includes("دو رو")
 }
 
 // از نام خدمت، تعداد طول/عرض را درمی‌آورد. مثال:
@@ -1615,8 +1622,9 @@ export default function NewOrderClient() {
     }
 
     if (svcUnit === "محیط") {
-      // محیط یک قطعه
-      return fmt3((2 * (l + w)) / 100)
+      // محیط یک قطعه؛ برای «تراش دورو/دو رو» دو برابر (دو سمت)
+      const base = (2 * (l + w)) / 100
+      return fmt3(base * (isDoroService(svcTitle) ? 2 : 1))
     }
 
     if (svcUnit === "چند طول چند عرض") {
@@ -1631,7 +1639,7 @@ export default function NewOrderClient() {
     }
 
     return ""
-  }, [svcUnit, svcLengthCount, svcWidthCount, svcDiameter, currentItemId, items])
+  }, [svcUnit, svcLengthCount, svcWidthCount, svcDiameter, svcTitle, currentItemId, items])
 
   const serviceTotalPreview = useMemo(() => {
     const count = parseFloat(svcCount) || 0
