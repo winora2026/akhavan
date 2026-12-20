@@ -272,7 +272,7 @@ export async function reconcileSepidarInvoices(opts: {
     }
   }
   console.log("reconcile: prefetch needed", uniqueNeeded.length, "toFetch", toFetch.length)
-  const concurrency = 1
+  const concurrency = 4
   let cursor = 0
   const workers = Array.from(
     { length: Math.min(concurrency, toFetch.length) },
@@ -283,7 +283,8 @@ export async function reconcileSepidarInvoices(opts: {
         try {
           const single = await sepidarGet(
             "/api/sepidar/v1/Sales/GetInvoice",
-            { InvoiceId: id }
+            { InvoiceId: id },
+            { skipThrottle: true }
           )
           detailMap.set(id, single)
           detailCache.set(id, { at: Date.now(), data: single })
