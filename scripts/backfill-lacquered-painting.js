@@ -41,22 +41,21 @@ async function main() {
       continue
     }
 
-    // insert before wash/warehouse/loading if present
-    const rows = [...it.stations].sort((a, b) => a.sequence - b.sequence)
+    // جدا کردن ردیف‌های آرشیوشده (sequence >= 9000) تا دست نخورند
+    const allRows = [...it.stations].sort((a, b) => a.sequence - b.sequence)
+    const archived = allRows.filter((r) => (r.sequence || 0) >= 9000)
+    const active = allRows.filter((r) => (r.sequence || 0) < 9000)
+
     const insertBeforeNames = ["شست و شو", "انبار کالای نیمه‌ساخته", "انبار آماده تحویل", "بارگیری"]
-    let pos = rows.findIndex((r) =>
+    let pos = active.findIndex((r) =>
       insertBeforeNames.includes(r.station?.name)
     )
-    if (pos === -1) pos = rows.length
+    if (pos === -1) pos = active.length
 
-    const ordered = [...rows]
-    ordered.splice(pos, 0, {
-      _new: true,
-      stationId: paintStation.id,
-      quantityIn: it.quantity,
-    })
+    const ordered = [...active]
+    ordered.splice(pos, 0, { _new: true })
 
-    // renumber
+    // renumber only active rows
     for (let i = 0; i < ordered.length; i++) {
       const r = ordered[i]
       if (r._new) {
@@ -78,10 +77,10 @@ async function main() {
     }
 
     updated++
-    console.log(`updated: ${it.productName} (${it.barcode || "—"})`)
+    console.log("updated: " + it.productName + " (" + (it.barcode || "—") + ")")
   }
 
-  console.log(`done. updated=${updated}, skipped=${skipped}, total=${lacquered.length}`)
+  console.log("done. updated=" + updated + ", skipped=" + skipped + ", total=" + lacquered.length)
 }
 
 main()
