@@ -1,26 +1,6 @@
-import { registerOTel, OTLPHttpProtoTraceExporter } from "@vercel/otel"
 // گرم کردن کش سپیدار هنگام بالا آمدن سرور، تا اولین فاکتورِ بعد از ری‌استارت منتظر خواندن کل لیست‌ها نماند.
 // مسیر فایل: src/instrumentation.ts (کنار پوشه‌ی app)
-function registerSuperlogTracing() {
-  const key = process.env.SUPERLOG_INGEST_KEY
-  const stage = process.env.VERCEL_ENV ?? process.env.SUPERLOG_DEPLOY_ENV
-  if (stage !== "production" || !key?.startsWith("sl_ingest_")) return
-
-  try {
-    registerOTel({
-      serviceName: "akhavan",
-      attributes: { "deployment.environment.name": "production" },
-      traceExporter: new OTLPHttpProtoTraceExporter({
-        url: "https://superlog.sh/api/ingest/v1/traces",
-        headers: { "x-api-key": key },
-      }),
-    })
-  } catch {
-    // Swallow setup errors so no key or config value can be exposed.
-  }
-}
 export async function register() {
-  registerSuperlogTracing()
   if (process.env.NEXT_RUNTIME !== "nodejs") return
   if (process.env.NEXT_PHASE === "phase-production-build") return
 
