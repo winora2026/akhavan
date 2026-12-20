@@ -187,7 +187,9 @@ export async function reconcileSepidarInvoices(opts: {
     (o: any) => o.sepidarSyncStatus === "SUCCESS"
   ).length
 
-  const sepidarRows = await getAll(INVOICES_PATH, { StartDate, EndDate }, 200)
+  console.log("reconcile: getAll invoices start")
+  const sepidarRows = await getAll(INVOICES_PATH, { StartDate, EndDate }, 20)
+  console.log("reconcile: getAll invoices done", sepidarRows.length)
 
   if (sepidarRows.length === 0 && sentCount > 0) {
     throw new Error(
@@ -555,6 +557,7 @@ export async function reconcileSepidarInvoices(opts: {
     sentCount > 0 &&
     missingInSepidar.length / sentCount > 0.5
 
+  console.log("reconcile: customerCodeMismatches start")
   const codeCheck = await customerCodeMismatches().catch((e) => {
     console.error("reconcile party codes:", e)
     return null
