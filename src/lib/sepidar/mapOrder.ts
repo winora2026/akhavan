@@ -63,7 +63,7 @@ function buildCodeByName(list: any[]) {
   return m
 }
 const productCodeByName = buildCodeByName(productsSeedRaw as unknown as any[])
-const serviceCodeByName = buildCodeByName(servicesSeedRaw as unknown as any[])
+export const serviceCodeByName = buildCodeByName(servicesSeedRaw as unknown as any[])
 
 // ───────────── فهرست آیتم‌های سپیدار (کش ۳۰ دقیقه‌ای) ─────────────
 type ItemIndex = {

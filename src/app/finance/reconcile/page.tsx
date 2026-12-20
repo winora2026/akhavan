@@ -259,7 +259,9 @@ export default function FinanceReconcilePage() {
     duplicate: report?.duplicateInSepidar?.count || 0,
     number: report?.numberMismatch?.count || 0,
     party: report?.wrongParty?.count || 0,
-    code: report?.partyCodeMismatch?.count || 0,
+    code:
+      (report?.partyCodeMismatch?.rows || []).filter((r: any) => !!r.akhavanCode)
+        .length || 0,
     price: report?.priceDiff?.count || 0,
     date: report?.dateDiff?.count || 0,
     item: report?.itemDiff?.count || 0,
@@ -275,7 +277,7 @@ export default function FinanceReconcilePage() {
         : tab === "party"
           ? report?.wrongParty?.rows || []
           : tab === "code"
-            ? report?.partyCodeMismatch?.rows || []
+            ? (report?.partyCodeMismatch?.rows || []).filter((r: any) => !!r.akhavanCode)
             : tab === "price"
             ? report?.priceDiff?.rows || []
             : tab === "date"
@@ -525,7 +527,7 @@ export default function FinanceReconcilePage() {
                     )}
                     {tab === "item" && (
                       <>
-                        <th className="p-3">شرح مغایرت کالا</th>
+                        <th className="p-3">شرح مغایرت کالا و خدمات</th>
                         <th className="p-3">تعداد اقلام</th>
                       </>
                     )}

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { computeOrderTotals } from "@/lib/orderTotals"
 import { getAll } from "./client"
 import { customerCodeMismatches } from "./party"
+import { nameKey as mapNameKey, serviceCodeByName } from "./mapOrder"
 
 const INVOICES_PATH = "/api/sepidar/v1/Sales/GetAllInvoices"
 
@@ -100,6 +101,16 @@ function itemCodeOf(line: any): string {
 
 function itemQtyOf(line: any): number {
   return Number(line?.Quantity ?? line?.quantity ?? 0) || 0
+}
+
+function parseServices(raw: unknown): any[] {
+  if (!raw) return []
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
 }
 
 /**
@@ -312,14 +323,44 @@ export async function reconcileSepidarInvoices(opts: {
         const sepKeys = sItems.map((line) => ({
           ref: itemRefOf(line),
           code: itemCodeOf(line),
+          title: String(
+            line?.ItemTitle ??
+              line?.itemTitle ??
+              line?.Title ??
+              line?.title ??
+              ""
+          ).trim(),
           qty: itemQtyOf(line),
+          used: false,
         }))
-        const appKeys = (o.items || []).map((it: any) => ({
-          ref: it.sepidarItemRef != null ? Number(it.sepidarItemRef) : null,
-          code: String(it.sepidarItemCode || it.productName || "").trim(),
-          name: it.productName,
-          qty: Number(it.quantity) || 0,
-        }))
+        const appKeys: any[] = []
+        for (const it of o.items || []) {
+          appKeys.push({
+            ref: it.sepidarItemRef != null ? Number(it.sepidarItemRef) : null,
+            code: String(it.sepidarItemCode || it.productCode || it.code || it.itemCode || "").trim() ||
+              String(it.productName || "").trim(),
+            name: it.productName,
+            qty: Number(it.quantity) || 0,
+          })
+          // خدمات هر قلم (به‌عنوان ردیف‌های جداگانه در فاکتور سپیدار)
+          for (const s of parseServices((it as any).servicesData)) {
+            const title = String(s?.title || "").trim()
+            if (!title) continue
+            const cnt = parseFloat(s.count) || 1
+            const unitQty =
+              s.unit === "عددی" && !String(s.unitQuantity ?? "").trim()
+                ? 1
+                : parseFloat(s.unitQuantity) || 0
+            const amount = cnt * unitQty
+            const code = serviceCodeByName.get(mapNameKey(title))
+            appKeys.push({
+              ref: null,
+              code: (code && String(code).trim()) || title,
+              name: title,
+              qty: amount > 0 ? amount : cnt,
+            })
+          }
+        }
 
         const problems: string[] = []
         // تعداد خطوط
@@ -328,13 +369,29 @@ export async function reconcileSepidarInvoices(opts: {
             `تعداد اقلام: اخوان ${appKeys.length} / سپیدار ${sepKeys.length}`
           )
         }
-        // هر قلم اخوان با ref
+        // هر قلم اخوان
         for (const a of appKeys) {
+          let hit: any = null
           if (a.ref != null && Number.isFinite(a.ref)) {
-            const hit = sepKeys.find((s) => s.ref === a.ref)
-            if (!hit) {
-              problems.push(`کالای اخوان «${a.name}» با کد/رف ${a.ref} در سپیدار نیست`)
-            } else if (Math.abs(hit.qty - a.qty) > 0.0001) {
+            hit = sepKeys.find((s) => !s.used && s.ref === a.ref) || null
+          }
+          if (!hit && a.code) {
+            hit = sepKeys.find((s) => !s.used && s.code && s.code === a.code) || null
+          }
+          if (!hit && a.name) {
+            const aKey = mapNameKey(String(a.name))
+            hit =
+              sepKeys.find(
+                (s) => !s.used && s.title && mapNameKey(s.title) === aKey
+              ) || null
+          }
+          if (!hit) {
+            problems.push(
+              `کالای اخوان «${a.name}» با کد/رف ${a.ref ?? a.code} در سپیدار نیست`
+            )
+          } else {
+            hit.used = true
+            if (Math.abs(hit.qty - a.qty) > 0.0001) {
               problems.push(
                 `تعداد «${a.name}»: اخوان ${a.qty} / سپیدار ${hit.qty}`
               )
