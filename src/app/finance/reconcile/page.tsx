@@ -179,7 +179,13 @@ export default function FinanceReconcilePage() {
     setError("")
     try {
       const res = await fetch(`/api/finance/reconcile?${rangeQuery()}`)
-      const data = await res.json()
+      const text = await res.text()
+      let data: any = {}
+      try {
+        data = text ? JSON.parse(text) : {}
+      } catch {
+        throw new Error("پاسخ سرور قابل خواندن نیست (HTML). لطفاً دوباره وارد شوید یا صفحه را تازه کنید.")
+      }
       if (!res.ok) throw new Error(data.error || "خطا")
       setReport(data)
     } catch (e: any) {
@@ -211,7 +217,13 @@ export default function FinanceReconcilePage() {
           force,
         }),
       })
-      const data = await res.json()
+      const text = await res.text()
+      let data: any = {}
+      try {
+        data = text ? JSON.parse(text) : {}
+      } catch {
+        throw new Error("پاسخ سرور قابل خواندن نیست (HTML). لطفاً دوباره وارد شوید یا صفحه را تازه کنید.")
+      }
       if (!res.ok) throw new Error(data.error || "خطا")
       setReport(data)
       if (data.refused) alert(data.refused)
@@ -240,7 +252,13 @@ export default function FinanceReconcilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ alignCodes: true, apply: true }),
       })
-      const data = await res.json()
+      const text = await res.text()
+      let data: any = {}
+      try {
+        data = text ? JSON.parse(text) : {}
+      } catch {
+        throw new Error("پاسخ سرور قابل خواندن نیست (HTML). لطفاً دوباره وارد شوید یا صفحه را تازه کنید.")
+      }
       if (!res.ok) throw new Error(data.error || "خطا")
       const conflicts = data.conflicts?.length || 0
       alert(

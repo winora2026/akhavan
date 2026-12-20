@@ -108,7 +108,9 @@ export async function middleware(req: NextRequest) {
     res.headers.set("Pragma", "no-cache")
     return res
   } catch {
-    const res = NextResponse.redirect(new URL("/login", req.url))
+    const res = pathname.startsWith("/api/")
+      ? NextResponse.json({ error: "نشست منقضی شده است" }, { status: 401 })
+      : NextResponse.redirect(new URL("/login", req.url))
     res.cookies.set(COOKIE_NAME, "", { path: "/", maxAge: 0 })
     return res
   }
