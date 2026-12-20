@@ -418,7 +418,21 @@ export async function GET(req: Request) {
           // مقدار هر خدمت به تفکیک (تراش ۱، تراش ۱/۵، ...)
           serviceMeasures: calc.serviceMeasures,
           // فقط خدماتی که مربوط به همین ایستگاه است؛ خالی = همه‌ی خدمات نمایش داده شود
-          stationServicesText: calc.stationServices.join("\n"),
+          stationServicesText: (() => {
+            const joined = calc.stationServices.join("\n")
+            // ایستگاه سکوریت: کالاهایی که «اجرت سکوریت» ندارند اما نام/توضیحاتشان
+            // حاوی کلمهٔ «سکوریت»/«تمپر» است، هم باید نمایش داده شوند.
+            if (
+              !joined &&
+              norm(station.name).includes("سکوریت")
+            ) {
+              const blob = `${item.productName || ""} ${item.notes || ""} ${buildServicesText(
+                (salesItem as any)?.servicesData ?? null
+              )}`
+              if (blob.includes("سکوریت") || blob.includes("تمپر")) return "سکوریت"
+            }
+            return joined
+          })(),
           // روند کاری قطعه: همه‌ی ایستگاه‌های مسیر به‌ترتیب (برای دیدن در کارتابل انبارها)
           // ایستگاهی که خدمتش از فاکتور حذف شده (سابقه با شماره‌ترتیب ۹۰۰۰+) جزو مسیر نیست
           route: (item.stations || [])
