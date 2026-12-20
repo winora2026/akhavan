@@ -127,6 +127,8 @@ export function mapServiceToStation(serviceName: string): string | null {
 
   if (name.includes("چاپ") || name.includes("رنگ")) return "چاپ (رنگ‌کاری)"
 
+  if (name.includes("لاکو") || name.includes("لاكو")) return "چاپ (رنگ‌کاری)"
+
   if (name.includes("قاب")) return "قاب"
   if (name.includes("خم")) return "خم‌کاری"
 
