@@ -187,7 +187,18 @@ export async function reconcileSepidarInvoices(opts: {
     (o: any) => o.sepidarSyncStatus === "SUCCESS"
   ).length
 
-  const sepidarRows = await getAll(INVOICES_PATH, { StartDate, EndDate }, 20)
+  let sepidarRows: any[] = []
+  try {
+    sepidarRows = await getAll(INVOICES_PATH, { StartDate, EndDate }, 20)
+  } catch (e: any) {
+    const msg = String(e?.message || e)
+    if (/quota_exceeded/i.test(msg)) {
+      throw new Error(
+        "سهمیهٔ Sepidar تمام شده است (quota_exceeded). تا زمان ریست سهمیه گزارش مغایرت‌گیری کار نمی‌کند. لطفاً بعداً دوباره امتحان کنید یا با پشتیبانی Sepidar تماس بگیرید."
+      )
+    }
+    throw e
+  }
 
 
   if (sepidarRows.length === 0 && sentCount > 0) {
