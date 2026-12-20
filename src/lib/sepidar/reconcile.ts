@@ -142,6 +142,7 @@ export async function reconcileSepidarInvoices(opts: {
     )
   }
   g.__reconcileRunning = true
+  const __lockTimer = setTimeout(() => { g.__reconcileRunning = false }, 55_000)
   try {
   // کش کوتاه‌مدت گزارش (۶۰ ثانیه) برای بارگذاری سریع‌تر اجرای مجدد
   const reportCache: Map<string, { at: number; data: any }> = ((globalThis as any)
@@ -699,6 +700,7 @@ export async function reconcileSepidarInvoices(opts: {
   if (!opts.apply && !opts.force) reportCache.set(cacheKey, { at: Date.now(), data: __result })
   return __result
   } finally {
+    clearTimeout(__lockTimer)
     g.__reconcileRunning = false
   }
 }
