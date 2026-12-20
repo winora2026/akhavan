@@ -107,7 +107,8 @@ export async function sepidarFetch(
     } catch {}
     if (!isQuota) {
       const ra = Number(res.headers.get("retry-after"))
-      await new Promise((r) => setTimeout(r, ra > 0 ? ra * 1000 : 2000))
+      const wait = ra > 0 ? Math.min(ra * 1000, 3000) : 2000
+      await new Promise((r) => setTimeout(r, wait))
       res = await doFetch(false)
     }
   }

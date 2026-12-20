@@ -347,6 +347,10 @@ export async function warmParties() {
   await loadParties()
 }
 
+export function partiesCached(): boolean {
+  return store.list !== null
+}
+
 // فقط‌خواندنی برای تشخیص: همان طرف‌حساب را همین الان از سپیدار می‌خواند
 export async function peekSepidarParty(id: number | string) {
   return fetchPartyById(id)

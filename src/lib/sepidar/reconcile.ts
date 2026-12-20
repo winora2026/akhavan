@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { computeOrderTotals } from "@/lib/orderTotals"
 import { getAll, sepidarGet } from "./client"
-import { customerCodeMismatches } from "./party"
+import { customerCodeMismatches, partiesCached } from "./party"
 import { nameKey as mapNameKey, serviceCodeByName } from "./mapOrder"
 
 const INVOICES_PATH = "/api/sepidar/v1/Sales/GetAllInvoices"
@@ -123,6 +123,26 @@ export async function reconcileSepidarInvoices(opts: {
   from?: string | null
   to?: string | null
 }) {
+  const g = globalThis as any
+  // جلوگیری از اجرای هم‌زمان دو مغایرت‌گیری (کاربر + تایمر خودکار) که باعث agent_busy و 504 می‌شود
+  if (g.__reconcileRunning) {
+    const reportCache: Map<string, { at: number; data: any }> =
+      (g.__reconcileReportCache ??= new Map())
+    const cacheKey = JSON.stringify({
+      apply: opts.apply,
+      force: opts.force,
+      from: opts.from,
+      to: opts.to,
+      days: opts.days,
+    })
+    const cached = reportCache.get(cacheKey)
+    if (cached) return cached.data
+    throw new Error(
+      "مغایرت‌گیری در حال اجراست؛ چند ثانیه دیگر دوباره امتحان کنید."
+    )
+  }
+  g.__reconcileRunning = true
+  try {
   // کش کوتاه‌مدت گزارش (۶۰ ثانیه) برای بارگذاری سریع‌تر اجرای مجدد
   const reportCache: Map<string, { at: number; data: any }> = ((globalThis as any)
     .__reconcileReportCache ??= new Map())
@@ -272,10 +292,22 @@ export async function reconcileSepidarInvoices(opts: {
   const detailCache: Map<string, { at: number; data: any }> = ((globalThis as any)
     .__sepidarInvoiceDetailCache ??= new Map())
   const detailMap = new Map<string, any>()
-  const codeCheckPromise = customerCodeMismatches().catch((e) => {
-    console.error("reconcile party codes:", e)
-    return null
-  })
+  const codeCheckPromise = (async () => {
+    if (!partiesCached()) {
+      // کش طرف‌حساب‌ها هنوز آماده نیست؛ برای جلوگیری از 504 صبر نمی‌کنیم و گرم شدن را در پس‌زمینه شروع می‌کنیم
+      try {
+        const { warmParties } = await import("./party")
+        warmParties().catch(() => {})
+      } catch {}
+      return { linkedCustomers: 0, partyNotFound: 0, mismatches: [], __cold: true }
+    }
+    try {
+      return await customerCodeMismatches()
+    } catch (e) {
+      console.error("reconcile party codes:", e)
+      return null
+    }
+  })()
   // در حالت apply (اصلاح وضعیت) مقایسهٔ اقلام (GetInvoice) لازم نیست و فقط کوتا را مصرف می‌کند
   const skipItemFetch = Boolean(opts.apply)
   if (!skipItemFetch) {
@@ -288,7 +320,7 @@ export async function reconcileSepidarInvoices(opts: {
         toFetch.push(id)
       }
     }
-      const concurrency = 4
+      const concurrency = 2
     let cursor = 0
     const workers = Array.from(
       { length: Math.min(concurrency, toFetch.length) },
@@ -300,7 +332,7 @@ export async function reconcileSepidarInvoices(opts: {
             const single = await sepidarGet(
               "/api/sepidar/v1/Sales/GetInvoice",
               { InvoiceId: id },
-              { skipThrottle: true }
+              {}
             )
             detailMap.set(id, single)
             detailCache.set(id, { at: Date.now(), data: single })
@@ -657,9 +689,16 @@ export async function reconcileSepidarInvoices(opts: {
     partyCodeMismatch: {
       count: codeCheck?.mismatches.length ?? 0,
       rows: (codeCheck?.mismatches ?? []).slice(0, 200),
-      error: codeCheck ? null : "خواندن کدهای طرف‌حساب سپیدار ممکن نشد",
+      error: codeCheck
+        ? (codeCheck as any).__cold
+          ? "کش طرف‌حساب‌ها در حال آماده‌سازی است؛ گزارش کد را چند لحظه دیگر دوباره اجرا کنید"
+          : null
+        : "خواندن کدهای طرف‌حساب سپیدار ممکن نشد",
     },
   }
   if (!opts.apply && !opts.force) reportCache.set(cacheKey, { at: Date.now(), data: __result })
   return __result
+  } finally {
+    g.__reconcileRunning = false
+  }
 }

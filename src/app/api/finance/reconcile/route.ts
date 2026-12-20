@@ -26,13 +26,21 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const report = await reconcileSepidarInvoices({
-      apply: false,
-      days,
-      force: false,
-      from,
-      to,
-    })
+    const report = await Promise.race([
+      reconcileSepidarInvoices({
+        apply: false,
+        days,
+        force: false,
+        from,
+        to,
+      }),
+      new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error("زمان مغایرت‌گیری بیش از ۵۰ ثانیه شد؛ دوباره امتحان کنید.")),
+          50_000
+        )
+      ),
+    ])
 
     return NextResponse.json(report)
   } catch (e: any) {
@@ -57,7 +65,15 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}))
 
     if (body.alignCodes) {
-      const result = await alignCustomerCodes(Boolean(body.apply))
+      const result = await Promise.race([
+        alignCustomerCodes(Boolean(body.apply)),
+        new Promise((_, reject) =>
+          setTimeout(
+            () => reject(new Error("زمان هم‌تراز کردن کدها بیش از ۵۰ ثانیه شد.")),
+            50_000
+          )
+        ),
+      ])
       return NextResponse.json(result)
     }
 
@@ -67,13 +83,21 @@ export async function POST(req: NextRequest) {
     const apply = Boolean(body.apply)
     const force = Boolean(body.force)
 
-    const report = await reconcileSepidarInvoices({
-      apply,
-      days,
-      force,
-      from,
-      to,
-    })
+    const report = await Promise.race([
+      reconcileSepidarInvoices({
+        apply,
+        days,
+        force,
+        from,
+        to,
+      }),
+      new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error("زمان مغایرت‌گیری بیش از ۵۰ ثانیه شد؛ دوباره امتحان کنید.")),
+          50_000
+        )
+      ),
+    ])
 
     return NextResponse.json(report)
   } catch (e: any) {
