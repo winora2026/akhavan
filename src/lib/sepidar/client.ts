@@ -68,7 +68,8 @@ async function throttle() {
 
 export async function sepidarFetch(
   path: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  opts: { skipThrottle?: boolean } = {}
 ): Promise<Response> {
   const url = path.startsWith("http") ? path : `${baseUrl()}${path}`
 
@@ -82,7 +83,7 @@ export async function sepidarFetch(
     if (init.body && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json"
     }
-    await throttle()
+    if (!opts.skipThrottle) await throttle()
     return fetch(url, {
       ...init,
       headers,
@@ -113,13 +114,17 @@ async function parse(res: Response) {
   }
 }
 
-export async function sepidarGet(path: string, params: Record<string, any> = {}) {
+export async function sepidarGet(
+  path: string,
+  params: Record<string, any> = {},
+  opts: { skipThrottle?: boolean } = {}
+) {
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "") qs.set(k, String(v))
   }
   const q = qs.toString()
-  const res = await sepidarFetch(q ? `${path}?${q}` : path)
+  const res = await sepidarFetch(q ? `${path}?${q}` : path, {}, opts)
   const data = await parse(res)
   if (!res.ok) {
     throw new Error(`GET ${path} failed (${res.status}): ${JSON.stringify(data)}`)

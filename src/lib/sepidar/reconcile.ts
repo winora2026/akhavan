@@ -123,6 +123,22 @@ export async function reconcileSepidarInvoices(opts: {
   from?: string | null
   to?: string | null
 }) {
+  // کش کوتاه‌مدت گزارش (۶۰ ثانیه) برای بارگذاری سریع‌تر اجرای مجدد
+  const reportCache: Map<string, { at: number; data: any }> = ((globalThis as any)
+    .__reconcileReportCache ??= new Map())
+  const cacheKey = JSON.stringify({
+    apply: opts.apply,
+    force: opts.force,
+    from: opts.from,
+    to: opts.to,
+    days: opts.days,
+  })
+  if (!opts.apply && !opts.force) {
+    const cached = reportCache.get(cacheKey)
+    if (cached && Date.now() - cached.at < 60_000) return cached.data
+  }
+  if (opts.apply) reportCache.clear()
+
   const now = new Date()
   let startDate = parseBoundary(opts.from, false)
   let endDate = parseBoundary(opts.to, true)
@@ -223,6 +239,61 @@ export async function reconcileSepidarInvoices(opts: {
   const toMark: { id: string; invoiceId: unknown }[] = []
   let matchedOk = 0
 
+  // پیش‌خوانی موازی اقلام فاکتورهای سپیدار (GetInvoice) برای سرعت: به‌جای خواندن یکی‌یکی در حین حلقه، همهٔ فاکتورهای SUCCESS که اقلامشان خالی است را با هم‌زمانی ۴ تا می‌خوانیم.
+  const neededInvIds: string[] = []
+  for (const o of orders as any[]) {
+    const num = invoiceNumberOf(o.orderNumber)
+    if (!num) continue
+    if (o.sepidarSyncStatus !== "SUCCESS") continue
+    const list = byNumber.get(num) ?? []
+    const myParty: number | null = o.customer?.sepidarPartyRef ?? null
+    const inv =
+      (myParty && list.find((i: any) => partyOf(i) === myParty)) ||
+      (list.length === 1 ? list[0] : null) ||
+      null
+    if (!inv) continue
+    if (sepidarItems(inv).length > 0) continue
+    const invId = idOf(inv)
+    if (invId != null) neededInvIds.push(String(invId))
+  }
+  const uniqueNeeded = Array.from(new Set(neededInvIds))
+  const detailCache: Map<string, { at: number; data: any }> = ((globalThis as any)
+    .__sepidarInvoiceDetailCache ??= new Map())
+  const detailMap = new Map<string, any>()
+  const toFetch: string[] = []
+  for (const id of uniqueNeeded) {
+    const cached = detailCache.get(id)
+    if (cached && Date.now() - cached.at < 5 * 60_000) {
+      detailMap.set(id, cached.data)
+    } else {
+      toFetch.push(id)
+    }
+  }
+  const concurrency = 4
+  let cursor = 0
+  const workers = Array.from(
+    { length: Math.min(concurrency, toFetch.length) },
+    async () => {
+      while (cursor < toFetch.length) {
+        const idx = cursor++
+        const id = toFetch[idx]
+        try {
+          const single = await sepidarGet(
+            "/api/sepidar/v1/Sales/GetInvoice",
+            { InvoiceId: id },
+            { skipThrottle: true }
+          )
+          detailMap.set(id, single)
+          detailCache.set(id, { at: Date.now(), data: single })
+        } catch (e) {
+          console.error("reconcile GetInvoice:", e)
+          detailMap.set(id, null)
+        }
+      }
+    }
+  )
+  await Promise.all(workers)
+
   for (const o of orders as any[]) {
     const num = invoiceNumberOf(o.orderNumber)
     if (!num) continue
@@ -317,19 +388,13 @@ export async function reconcileSepidarInvoices(opts: {
         })
       }
 
-      // کالا: GetAllInvoices اقلام را برنمی‌گرداند، پس در صورت خالی بودن از GetInvoice (با InvoiceId) می‌خوانیم
+      // کالا: GetAllInvoices اقلام را برنمی‌گرداند، پس از نتیجهٔ پیش‌خوانی موازی (GetInvoice) استفاده می‌کنیم
       let sItems = sepidarItems(inv)
       if (sItems.length === 0) {
         const invId = idOf(inv)
         if (invId != null) {
-          try {
-            const single = await sepidarGet("/api/sepidar/v1/Sales/GetInvoice", {
-              InvoiceId: invId,
-            })
-            sItems = sepidarItems(single)
-          } catch (e) {
-            console.error("reconcile GetInvoice:", e)
-          }
+          const single = detailMap.get(String(invId))
+          if (single) sItems = sepidarItems(single)
         }
       }
       if (sItems.length > 0) {
@@ -532,7 +597,7 @@ export async function reconcileSepidarInvoices(opts: {
     }
   }
 
-  return {
+  const __result = {
     range: { StartDate, EndDate, days: spanDays },
     sepidarInvoicesRead: sepidarRows.length,
     akhavanInvoicesChecked: orders.length,
@@ -578,4 +643,6 @@ export async function reconcileSepidarInvoices(opts: {
       error: codeCheck ? null : "خواندن کدهای طرف‌حساب سپیدار ممکن نشد",
     },
   }
+  if (!opts.apply && !opts.force) reportCache.set(cacheKey, { at: Date.now(), data: __result })
+  return __result
 }
