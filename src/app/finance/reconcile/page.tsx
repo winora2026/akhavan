@@ -21,7 +21,7 @@ type Report = {
   wrongParty?: Bucket
   priceDiff?: Bucket
   dateDiff?: Bucket
-  itemDiff?: Bucket
+  itemDiff?: Bucket & { pending?: number }
   numberMismatch?: Bucket
   duplicateInSepidar?: Bucket
   partyCodeMismatch?: Bucket & { error?: string | null }
@@ -696,7 +696,10 @@ export default function FinanceReconcilePage() {
             <p className="text-sm text-blue-950/80 mt-3 font-semibold">
               حداکثر ۲۰۰ ردیف در هر دسته. تب «تکراری سپیدار» همان مشکل دوبار
               کانورت را نشان می‌دهد. تب کالا اقلام را از GetInvoice به‌ازای هر
-              فاکتور می‌خواند (شامل خدمات).
+              فاکتور می‌خواند (شامل خدمات).{" "}
+              {report?.itemDiff?.pending
+                ? `${report.itemDiff.pending} فاکتور هنوز در صف بررسی اقلام است؛ چند لحظه بعد دوباره گزارش را اجرا کنید.`
+                : ""}
             </p>
           </>
         )}

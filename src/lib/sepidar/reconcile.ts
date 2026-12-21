@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma"
 import { computeOrderTotals } from "@/lib/orderTotals"
-import { getAll, sepidarGet } from "./client"
+import { getAll } from "./client"
 import { customerCodeMismatches, partiesCached } from "./party"
 import { nameKey as mapNameKey, serviceCodeByName } from "./mapOrder"
+import { getCachedInvoiceDetail, prefetchInvoiceDetails } from "./invoiceDetails"
 
 const INVOICES_PATH = "/api/sepidar/v1/Sales/GetAllInvoices"
 
@@ -290,9 +291,8 @@ export async function reconcileSepidarInvoices(opts: {
     if (invId != null) neededInvIds.push(String(invId))
   }
   const uniqueNeeded = Array.from(new Set(neededInvIds))
-  const detailCache: Map<string, { at: number; data: any }> = ((globalThis as any)
-    .__sepidarInvoiceDetailCache ??= new Map())
   const detailMap = new Map<string, any>()
+  let itemCheckPending = 0
   const codeCheckPromise = (async () => {
     if (!partiesCached()) {
       // کش طرف‌حساب‌ها هنوز آماده نیست؛ برای جلوگیری از 504 صبر نمی‌کنیم و گرم شدن را در پس‌زمینه شروع می‌کنیم
@@ -312,40 +312,14 @@ export async function reconcileSepidarInvoices(opts: {
   // در حالت apply (اصلاح وضعیت) مقایسهٔ اقلام (GetInvoice) لازم نیست و فقط کوتا را مصرف می‌کند
   const skipItemFetch = Boolean(opts.apply)
   if (!skipItemFetch) {
-    const toFetch: string[] = []
+    // اقلام از کش پایدار روی دیسک خوانده می‌شوند؛ فقط فاکتورهای تازه با سقف
+    // زمانی کوتاه خوانده می‌شوند و بقیه در پس‌زمینه ادامه پیدا می‌کند.
+    itemCheckPending = await prefetchInvoiceDetails(uniqueNeeded)
     for (const id of uniqueNeeded) {
-      const cached = detailCache.get(id)
-      if (cached && Date.now() - cached.at < 5 * 60_000) {
-        detailMap.set(id, cached.data)
-      } else {
-        toFetch.push(id)
-      }
+      const cached = getCachedInvoiceDetail(id)
+      if (cached) detailMap.set(id, cached)
     }
-      const concurrency = 2
-    let cursor = 0
-    const workers = Array.from(
-      { length: Math.min(concurrency, toFetch.length) },
-      async () => {
-        while (cursor < toFetch.length) {
-          const idx = cursor++
-          const id = toFetch[idx]
-          try {
-            const single = await sepidarGet(
-              "/api/sepidar/v1/Sales/GetInvoice",
-              { InvoiceId: id },
-              {}
-            )
-            detailMap.set(id, single)
-            detailCache.set(id, { at: Date.now(), data: single })
-          } catch (e) {
-            console.error("reconcile GetInvoice:", e)
-            detailMap.set(id, null)
-          }
-        }
-      }
-    )
-    await Promise.all(workers)
-    }
+  }
 
   for (const o of orders as any[]) {
     const num = invoiceNumberOf(o.orderNumber)
@@ -678,6 +652,7 @@ export async function reconcileSepidarInvoices(opts: {
     itemDiff: {
       count: itemDiff.length,
       rows: itemDiff.slice(0, 200),
+      pending: itemCheckPending,
     },
     numberMismatch: {
       count: numberMismatch.length,
