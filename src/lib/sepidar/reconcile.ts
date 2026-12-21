@@ -425,22 +425,41 @@ export async function reconcileSepidarInvoices(opts: {
         }
       }
       if (sItems.length > 0) {
-        const sepKeys = sItems.map((line) => ({
-          ref: itemRefOf(line),
-          code: itemCodeOf(line),
-          title: String(
-            line?.ItemTitle ??
-              line?.itemTitle ??
-              line?.Title ??
-              line?.title ??
-              ""
-          ).trim(),
-          qty: itemQtyOf(line),
-          used: false,
-        }))
+        // ردیف‌های قیمت صفر به سپیدار منتقل نمی‌شوند (قاعدهٔ mapOrder)؛ پس در مقایسه هم
+        // نباید شمرده شوند. اگر سپیدار قیمت ردیف را برنگرداند، ردیف حفظ می‌شود.
+        const linePriceOf = (line: any): number | null => {
+          const raw =
+            line?.Price ??
+            line?.price ??
+            line?.Fee ??
+            line?.fee ??
+            line?.UnitPrice ??
+            line?.unitPrice
+          if (raw == null || raw === "") return null
+          const n = Number(String(raw).replace(/,/g, ""))
+          return Number.isFinite(n) ? n : null
+        }
+        const sepKeys = sItems
+          .filter((line) => {
+            const p = linePriceOf(line)
+            return p == null || p > 0
+          })
+          .map((line) => ({
+            ref: itemRefOf(line),
+            code: itemCodeOf(line),
+            title: String(
+              line?.ItemTitle ??
+                line?.itemTitle ??
+                line?.Title ??
+                line?.title ??
+                ""
+            ).trim(),
+            qty: itemQtyOf(line),
+            used: false,
+          }))
         const round5 = (n: number) => Math.round(n * 100000) / 100000
         // گروه‌بندی مثل buildCreateInvoicePayload: کالاهای هم‌نام/کد/واحد/قیمت یک ردیف، و خدمات هر گروه هم یک ردیف
-        type SGroup = { title: string; unit: string; fee: number; note: string; amount: number }
+        type SGroup = { title: string; unit: string; fee: number; note: string; amount: number; total: number }
         type PGroup = { name: string; code: string | null; unit: string; fee: number; quantity: number; services: Map<string, SGroup> }
         const groups: PGroup[] = []
         const groupMap = new Map<string, PGroup>()
@@ -480,11 +499,15 @@ export async function reconcileSepidarInvoices(opts: {
                 : parseFloat(s.unitQuantity) || 0
             const amount = cnt * unitQty
             const sFee = parseFloat(String(s?.unitPrice ?? "").replace(/,/g, "")) || 0
+            const sTotal =
+              parseFloat(String(s?.totalPrice ?? "").replace(/,/g, "")) ||
+              amount * sFee
             const note = String(s?.note || "").trim()
             const sKey = [mapNameKey(title), String(s?.unit || ""), sFee, note].join("|")
             const existing = g.services.get(sKey)
             if (existing) {
               existing.amount += amount
+              existing.total += sTotal
             } else {
               g.services.set(sKey, {
                 title,
@@ -492,20 +515,27 @@ export async function reconcileSepidarInvoices(opts: {
                 fee: sFee,
                 note,
                 amount,
+                total: sTotal,
               })
             }
           }
         }
         const appKeys: any[] = []
         for (const g of groups) {
-          appKeys.push({
-            ref: null,
-            code: (g.code && String(g.code).trim()) ||
-              String(g.name || "").trim(),
-            name: g.name,
-            qty: round5(g.quantity),
-          })
+          // مثل buildCreateInvoicePayload: ردیف قیمت صفر به سپیدار ارسال نمی‌شود
+          const basePrice = Math.round(g.fee * round5(g.quantity))
+          if (basePrice > 0) {
+            appKeys.push({
+              ref: null,
+              code: (g.code && String(g.code).trim()) ||
+                String(g.name || "").trim(),
+              name: g.name,
+              qty: round5(g.quantity),
+            })
+          }
           for (const sg of g.services.values()) {
+            const price = Math.round(sg.total)
+            if (price <= 0) continue
             const code = serviceCodeByName.get(mapNameKey(sg.title))
             appKeys.push({
               ref: null,
