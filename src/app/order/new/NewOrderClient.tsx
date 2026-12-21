@@ -1649,6 +1649,17 @@ export default function NewOrderClient() {
     return (count * unitQty * price).toLocaleString("en-US")
   }, [svcCount, svcUnitQuantity, svcUnitPrice, svcUnit, calculatedUnitQuantity])
 
+  // متراژ نمایشی در جدول اقلام: برای واحد «عددی» مساحت (طول×عرض×تعداد) نشان داده می‌شود
+  // ولی مقدار ذخیره‌شده و مبنای قیمت همان تعداد قطعات است (بدون تغییر در محاسبات قبلی)
+  const displayItemMeterage = (item: OrderItem) => {
+    if (item.unit !== "عددی") return item.meterage
+    const l = parseFloat(item.length) || 0
+    const w = parseFloat(item.width) || 0
+    const q = parseFloat(item.quantity) || 0
+    if (l > 0 && w > 0 && q > 0) return fmt3((l * w * q) / 10000)
+    return ""
+  }
+
   // پیش‌نمایش زنده‌ی قیمت کل در فرم افزودن/ویرایش قلم
   const newItemPreviewTotal = useMemo(() => {
     const d = normalizeDims(newLength, newWidth)
@@ -4329,7 +4340,7 @@ export default function NewOrderClient() {
                           <td className="p-2.5 text-center border border-teal-100">{item.length}</td>
                           <td className="p-2.5 text-center border border-teal-100">{item.width}</td>
                           <td className="p-2.5 text-center font-bold border border-teal-100">{item.quantity}</td>
-                          <td className="p-2.5 text-center border border-teal-100">{item.meterage}</td>
+                          <td className="p-2.5 text-center border border-teal-100">{displayItemMeterage(item) || "—"}</td>
                           <td className="p-2.5 text-center border border-teal-100">{item.perimeter || "—"}</td>
                           <td className="p-2.5 text-left border border-teal-100">{formatPrice(item.unitPrice)}</td>
                           <td className="p-2.5 font-bold text-teal-700 text-left border border-teal-100">{item.totalPrice}</td>
