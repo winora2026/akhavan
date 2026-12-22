@@ -556,6 +556,8 @@ export default function CuttingPlanningPage() {
   const [allPiecesLoading, setAllPiecesLoading] = useState(false)
   const [allPieceSelected, setAllPieceSelected] = useState<string[]>([])
   const [allPiecesSearched, setAllPiecesSearched] = useState(false)
+  const allPieceTimerRef = useRef<any>(null)
+  const allPieceReqRef = useRef(0)
 
   // فرم ثبت ضایعات با بارکد (حتی بعد از خروج از صف برش)
   const [wasteBarcode, setWasteBarcode] = useState("")
@@ -1092,10 +1094,7 @@ export default function CuttingPlanningPage() {
 
   const fetchAllPieces = async (query?: string) => {
     const q = (query ?? allPieceQ).trim()
-    if (q && q.length < 2) {
-      alert("حداقل ۲ حرف از شماره سفارش، نام مشتری، بارکد یا نام کالا را بنویسید")
-      return
-    }
+    const reqId = ++allPieceReqRef.current
     try {
       setAllPiecesLoading(true)
       setAllPiecesSearched(true)
@@ -1105,14 +1104,26 @@ export default function CuttingPlanningPage() {
       )
       if (!res.ok) throw new Error("خطا در جستجو")
       const data = await res.json()
+      // اگر در این فاصله جستجوی جدیدتری زده شده، نتیجه‌ی قدیمی را نادیده بگیر
+      if (reqId !== allPieceReqRef.current) return
       setAllPieces(data.items || [])
       setAllPieceSelected([])
     } catch (error) {
+      if (reqId !== allPieceReqRef.current) return
       console.error(error)
       alert("خطا در جستجوی قطعات")
     } finally {
-      setAllPiecesLoading(false)
+      if (reqId === allPieceReqRef.current) setAllPiecesLoading(false)
     }
+  }
+
+  // جستجوی زنده هنگام تایپ (با کمی تاخیر تا برای هر حرف درخواست جدا نرود)
+  const onAllPieceQChange = (value: string) => {
+    setAllPieceQ(value)
+    if (allPieceTimerRef.current) clearTimeout(allPieceTimerRef.current)
+    allPieceTimerRef.current = setTimeout(() => {
+      void fetchAllPieces(value)
+    }, 350)
   }
 
   const toggleAllPieceSelect = (id: string) => {
@@ -2778,9 +2789,13 @@ export default function CuttingPlanningPage() {
               </label>
               <input
                 value={allPieceQ}
-                onChange={(e) => setAllPieceQ(e.target.value)}
+                onChange={(e) => onAllPieceQChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") fetchAllPieces()
+                  if (e.key === "Enter") {
+                    if (allPieceTimerRef.current)
+                      clearTimeout(allPieceTimerRef.current)
+                    fetchAllPieces(allPieceQ)
+                  }
                 }}
                 placeholder="شماره سفارش / نام مشتری / بارکد / نام کالا"
                 className="w-full rounded-xl border border-teal-500/30 bg-white/50 px-4 py-2.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
@@ -2788,7 +2803,10 @@ export default function CuttingPlanningPage() {
             </div>
             <button
               type="button"
-              onClick={() => fetchAllPieces()}
+              onClick={() => {
+                if (allPieceTimerRef.current) clearTimeout(allPieceTimerRef.current)
+                fetchAllPieces(allPieceQ)
+              }}
               disabled={allPiecesLoading}
               className="rounded-xl bg-teal-500 hover:bg-teal-600 px-5 py-2.5 text-white font-bold disabled:opacity-50"
             >
@@ -2800,7 +2818,7 @@ export default function CuttingPlanningPage() {
           </div>
           <p className="mt-2 text-xs font-semibold text-blue-800">
             همه‌ی قطعات — حتی آن‌هایی که وارد صف تولید یا خروج شده‌اند — برای چاپ مجدد لیبل.
-            قطعه را انتخاب کنید و «چاپ لیبل» را بزنید. اگر جستجو خالی باشد، ۳۰۰ قطعه‌ی آخر نمایش داده می‌شود.
+            با تایپ، لیست خودکار فیلتر می‌شود. قطعه را انتخاب کنید و «چاپ لیبل» را بزنید. اگر جستجو خالی باشد، ۳۰۰ قطعه‌ی آخر نمایش داده می‌شود.
           </p>
         </div>
 

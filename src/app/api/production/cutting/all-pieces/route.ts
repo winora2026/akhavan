@@ -8,7 +8,11 @@ import { SCRAPPED_STATUS } from "@/lib/createProductionOrder"
 const toFa = (s: string) => s.replace(/ي/g, "ی").replace(/ك/g, "ک")
 const toAr = (s: string) => s.replace(/ی/g, "ي").replace(/ک/g, "ك")
 const faDigits = (s: string) =>
-  s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+  s
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+const enDigitsToFa = (s: string) =>
+  s.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])
 
 function resolveSalesItem(order: any, item: any) {
   const list = order?.items
@@ -37,15 +41,25 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
     const raw = faDigits((searchParams.get("q") || "").trim())
-    const variants = raw ? Array.from(new Set([raw, toFa(raw), toAr(raw)])) : []
     const base = raw.includes("-") ? raw.split("-")[0] : raw
+    // همه‌ی شکل‌ها: فارسی/عربی حروف و ارقام فارسی/انگلیسی (مثلاً «4» و «۴»)
+    const variants = raw
+      ? Array.from(
+          new Set(
+            [raw, base, toFa(raw), toAr(raw), enDigitsToFa(raw)].flatMap(
+              (v) => [v, toFa(v), toAr(v)]
+            )
+          )
+        )
+      : []
 
     const where = raw
       ? {
           OR: [
-            { barcode: { in: Array.from(new Set([raw, base])) } },
+            { barcode: { in: variants } },
             ...variants.map((v) => ({ barcode: { contains: v } })),
             ...variants.map((v) => ({ productName: { contains: v } })),
+            ...variants.map((v) => ({ notes: { contains: v } })),
             ...variants.map((v) => ({
               productionOrder: { order: { orderNumber: { contains: v } } },
             })),
