@@ -605,9 +605,9 @@ export default function StationQueuePage() {
     // ایستگاهِ همین تب (لینک میانبر) — مستقل از کوکی ورود مروگر
     let stationParam = ""
     try {
-      stationParam = (
-        new URLSearchParams(window.location.search).get("station") || ""
-      ).trim()
+      // لینک کارتابل از صفحه گزارش با ?stationId= می‌آید و از منوی اصلی با ?station=
+      const sp = new URLSearchParams(window.location.search)
+      stationParam = (sp.get("station") || sp.get("stationId") || "").trim()
     } catch {}
     ;(async () => {
       try {

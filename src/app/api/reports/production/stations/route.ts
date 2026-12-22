@@ -223,6 +223,7 @@ export async function GET(req: NextRequest) {
       result.push({
         stationId: st.id,
         stationName: st.name,
+        sortOrder: st.sortOrder,
         doneCount: doneRows.length,
         doneQuantity: doneQty,
         doneMeterage: Number(doneMeterage.toFixed(4)),

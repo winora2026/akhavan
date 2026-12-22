@@ -16,6 +16,8 @@ type ProductLine = {
 type StationRow = {
   stationId: string
   stationName: string
+  /** ترتیب مسیر تولید: برش = ۱ تا بارگیری = آخر */
+  sortOrder: number
   doneCount: number
   doneQuantity: number
   doneMeterage: number
@@ -67,6 +69,7 @@ type SalesSummary = {
 }
 
 type StationSortKey =
+  | "sortOrder"
   | "stationName"
   | "doneCount"
   | "doneQuantity"
@@ -182,8 +185,9 @@ export default function ReportsPage() {
   const [error, setError] = useState("")
   const [openStationId, setOpenStationId] = useState<string | null>(null)
 
-  const [stSort, setStSort] = useState<StationSortKey>("doneMeterage")
-  const [stDir, setStDir] = useState<"asc" | "desc">("desc")
+  // پیش‌فرض: ترتیب مسیر تولید (برش ← ... ← بارگیری)
+  const [stSort, setStSort] = useState<StationSortKey>("sortOrder")
+  const [stDir, setStDir] = useState<"asc" | "desc">("asc")
   const [wSort, setWSort] = useState<WasteSortKey>("createdAt")
   const [wDir, setWDir] = useState<"asc" | "desc">("desc")
 
@@ -259,7 +263,7 @@ export default function ReportsPage() {
     if (stSort === key) setStDir((d) => (d === "asc" ? "desc" : "asc"))
     else {
       setStSort(key)
-      setStDir(key === "stationName" ? "asc" : "desc")
+      setStDir(key === "stationName" || key === "sortOrder" ? "asc" : "desc")
     }
   }
 
@@ -475,9 +479,22 @@ export default function ReportsPage() {
 
             <section className={`${glassCard} overflow-hidden`}>
               <div className="px-5 py-3.5 border-b border-teal-100 bg-teal-50">
-                <h2 className="text-lg font-black text-blue-950">
-                  کارکرد هر ایستگاه در بازه انتخابی
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-black text-blue-950">
+                    کارکرد هر ایستگاه در بازه انتخابی
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStSort("sortOrder")
+                      setStDir("asc")
+                    }}
+                    className="rounded-lg border border-teal-400 bg-white px-3 py-1 text-xs font-bold text-teal-800 hover:bg-teal-50"
+                    title="نمایش ایستگاه‌ها به ترتیب مسیر تولید"
+                  >
+                    ترتیب مسیر (برش ← بارگیری)
+                  </button>
+                </div>
                 <p className="text-xs text-blue-800 font-semibold mt-0.5">
                   «انجام‌شده» = کار رد شده در این تاریخ · «باقی‌مانده» = هنوز در
                   صف ایستگاه است · روی ردیف کلیک کنید تا کالاها باز شود
