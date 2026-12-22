@@ -14,6 +14,20 @@ const faDigits = (s: string) =>
 const enDigitsToFa = (s: string) =>
   s.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])
 
+// استخراج ضخامت‌ها از نام کالا: «10 میل»، «10میل»، «2.2 میل»، «لمینیت 6+6»
+function extractThicknesses(name: string): number[] {
+  const out: number[] = []
+  for (const m of name.matchAll(/(\d+(?:\.\d+)?)\s*(?:ميل|میل|mm)/g)) {
+    out.push(Number(m[1]))
+  }
+  for (const m of name.matchAll(/(\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)+)/g)) {
+    out.push(m[1].split("+").reduce((s, x) => s + Number(x), 0))
+  }
+  const lead = name.match(/^(\d+(?:\.\d+)?)(?![\d.])/)
+  if (lead) out.push(Number(lead[1]))
+  return out
+}
+
 function resolveSalesItem(order: any, item: any) {
   const list = order?.items
   if (!Array.isArray(list) || list.length === 0) return null
@@ -53,29 +67,40 @@ export async function GET(req: Request) {
         )
       : []
 
+    // عدد یک‌رقمی/دورقمی = ضخامت (مثلاً ۴ یا ۱۰)؛ جستجوی «contains» روی شماره سفارش
+    // نتیجه‌های بی‌ربط زیادی می‌آورد، پس فقط نام کالا را می‌گردیم و ضخامت را دقیق فیلتر می‌کنیم.
+    const thicknessQ = /^[0-9]{1,2}$/.test(raw) ? Number(raw) : null
+
     const where = raw
-      ? {
-          OR: [
-            { barcode: { in: variants } },
-            ...variants.map((v) => ({ barcode: { contains: v } })),
-            ...variants.map((v) => ({ productName: { contains: v } })),
-            ...variants.map((v) => ({ notes: { contains: v } })),
-            ...variants.map((v) => ({
-              productionOrder: { order: { orderNumber: { contains: v } } },
-            })),
-            ...variants.map((v) => ({
-              productionOrder: {
-                order: { customer: { name: { contains: v } } },
-              },
-            })),
-          ],
-        }
+      ? thicknessQ != null
+        ? {
+            OR: [
+              { barcode: { in: variants } },
+              ...variants.map((v) => ({ productName: { contains: v } })),
+            ],
+          }
+        : {
+            OR: [
+              { barcode: { in: variants } },
+              ...variants.map((v) => ({ barcode: { contains: v } })),
+              ...variants.map((v) => ({ productName: { contains: v } })),
+              ...variants.map((v) => ({ notes: { contains: v } })),
+              ...variants.map((v) => ({
+                productionOrder: { order: { orderNumber: { contains: v } } },
+              })),
+              ...variants.map((v) => ({
+                productionOrder: {
+                  order: { customer: { name: { contains: v } } },
+                },
+              })),
+            ],
+          }
       : {}
 
-    const rows = await prisma.productionItem.findMany({
+    const found = await prisma.productionItem.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: 300,
+      take: thicknessQ != null ? 1000 : 300,
       include: {
         stations: {
           include: { station: true },
@@ -90,6 +115,17 @@ export async function GET(req: Request) {
         },
       },
     })
+
+    const rows =
+      thicknessQ != null
+        ? found
+            .filter(
+              (r) =>
+                extractThicknesses(r.productName || "").includes(thicknessQ) ||
+                variants.includes(r.barcode || "")
+            )
+            .slice(0, 300)
+        : found
 
     const ids = rows.map((r) => r.id)
     const exitRows = ids.length
