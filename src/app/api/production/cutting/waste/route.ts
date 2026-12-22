@@ -11,7 +11,9 @@ export async function GET() {
     const stations = await prisma.productionStation.findMany()
     const stationName = new Map(stations.map((s) => [s.id, s.name]))
 
+    // مواردی که برش مجدد شده‌اند از این لیست پاک می‌شوند (در گزارش ضایعات می‌مانند)
     const wastes = await prisma.waste.findMany({
+      where: { isReworked: false },
       orderBy: { createdAt: "desc" },
       take: 1000,
       include: {

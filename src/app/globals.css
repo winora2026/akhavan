@@ -308,6 +308,7 @@ body [class~="bg-rose-100"] {
   background-color: rgba(248, 113, 113, 0.16) !important;
 }
 body [class~="bg-blue-100"],
+body [class*="bg-sky-100"],
 body [class~="bg-indigo-100"] {
   background-color: rgba(96, 165, 250, 0.16) !important;
 }
@@ -320,7 +321,8 @@ body [class~="bg-black/5"] {
 }
 
 /* نوشته‌های تیره → روشن */
-body [class~="text-blue-950"] {
+body [class~="text-blue-950"],
+body [class~="text-sky-950"] {
   color: #ffffff !important;
 }
 body [class~="text-blue-900"],
@@ -330,6 +332,8 @@ body [class~="text-slate-900"] {
 body [class~="text-blue-800"],
 body [class~="text-blue-700"],
 body [class~="text-blue-600"],
+body [class~="text-sky-900"],
+body [class~="text-sky-800"],
 body [class~="text-indigo-900"],
 body [class~="text-indigo-800"] {
   color: rgba(186, 230, 253, 0.92) !important;
@@ -377,6 +381,7 @@ body [class~="text-emerald-800"],
 body [class~="text-emerald-700"] {
   color: #6ee7b7 !important;
 }
+body [class~="text-orange-900"],
 body [class~="text-orange-800"],
 body [class~="text-orange-700"] {
   color: #fdba74 !important;
@@ -532,6 +537,9 @@ html body table tbody [class~="text-blue-700"],
 html body table tbody [class~="text-blue-600"],
 html body table tbody [class~="text-indigo-900"],
 html body table tbody [class~="text-indigo-800"],
+html body table tbody [class~="text-sky-950"],
+html body table tbody [class~="text-sky-900"],
+html body table tbody [class~="text-sky-800"],
 html body table tbody [class~="text-sky-700"],
 html body table tbody [class~="text-sky-600"] {
   color: #1e40af !important;
@@ -689,6 +697,7 @@ body [class*="bg-amber-50/"],
 body [class*="bg-green-50/"],
 body [class*="bg-emerald-50/"],
 body [class*="bg-sky-50/"],
+body [class*="bg-orange-50/"],
 body [class*="bg-blue-50/"] {
   background-color: rgba(13, 45, 64, 0.95) !important;
   border-color: rgba(122, 211, 232, 0.35) !important;

@@ -940,11 +940,7 @@ export default function CuttingPlanningPage() {
 
   // ───────────── ضایعات / برش مجدد ─────────────
   const wasteStatusOf = (w: WasteRow) =>
-    w.isReworked
-      ? "برش مجدد شده"
-      : w.inCuttingQueue
-        ? "در صف برش"
-        : "منتظر برش مجدد"
+    w.inCuttingQueue ? "در صف برش" : "منتظر برش مجدد"
 
   const filteredWastes = useMemo(() => {
     const qSearch = normalizeText(search)
@@ -966,7 +962,7 @@ export default function CuttingPlanningPage() {
   }, [wastes, productName, search, wasteStatus, matchProduct])
 
   const selectableWastes = useMemo(
-    () => filteredWastes.filter((w) => !w.isReworked && !w.inCuttingQueue),
+    () => filteredWastes.filter((w) => !w.inCuttingQueue),
     [filteredWastes]
   )
 
@@ -2410,7 +2406,6 @@ export default function CuttingPlanningPage() {
             className="rounded-xl border border-teal-500/30 bg-white/50 px-4 py-2.5 text-sm font-bold text-blue-950 focus:border-teal-500 focus:outline-none"
           >
             <option value="منتظر برش مجدد">منتظر برش مجدد</option>
-            <option value="برش مجدد شده">برش مجدد شده</option>
             <option value="در صف برش">در صف برش (فقط چاپ مجدد لیبل)</option>
             <option value="همه">همه</option>
           </select>
@@ -2468,14 +2463,12 @@ export default function CuttingPlanningPage() {
               </thead>
               <tbody>
                 {filteredWastes.map((w, index) => {
-                  const selectable = !w.isReworked && !w.inCuttingQueue
+                  const selectable = !w.inCuttingQueue
                   const st = wasteStatusOf(w)
                   const stColor =
-                    st === "برش مجدد شده"
-                      ? "bg-green-100 text-green-800"
-                      : st === "در صف برش"
-                        ? "bg-gray-100 text-gray-800"
-                        : "bg-yellow-100 text-yellow-800"
+                    st === "در صف برش"
+                      ? "bg-gray-100 text-gray-800"
+                      : "bg-yellow-100 text-yellow-800"
                   return (
                     <tr
                       key={w.wasteId}
