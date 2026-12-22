@@ -374,7 +374,8 @@ function BoxSchematic({
   const glassThicknessCm = Math.max(thickness / 10, 0.1)
   const glassT = Math.max(1.2, Math.min(5.5, (glassThicknessCm / Math.max(maxDim, 1)) * 245))
   const x0 = 92
-  const y0 = 292
+  // فاصلهٔ بیشتر از بالا تا نشان «نوع اتصال» روی عکس/باکس نیفتد (ارتفاع زیاد).
+  const y0 = 320
 
   type P = { x: number; y: number }
   const A: P = { x: x0, y: y0 }
@@ -532,8 +533,8 @@ function BoxSchematic({
         </defs>
 
         <rect x="8" y="8" width="744" height="504" rx="20" fill="#ffffff" />
-        <rect x="28" y="25" width={isMiter ? 275 : 270} height="38" rx="12" fill={isMiter ? "#fff7ed" : "#ecfeff"} stroke={isMiter ? "#d97706" : col.rim} strokeWidth="1.2" />
-        <text x={isMiter ? 165 : 163} y="50" textAnchor="middle" fontSize="16" fontWeight="800" fill={isMiter ? "#9a3412" : col.stroke} style={{ fontFamily: "Vazirmatn, Tahoma, sans-serif" }}>
+        <rect x="500" y="25" width={isMiter ? 260 : 255} height="38" rx="12" fill={isMiter ? "#fff7ed" : "#ecfeff"} stroke={isMiter ? "#d97706" : col.rim} strokeWidth="1.2" />
+        <text x="627" y="50" textAnchor="middle" fontSize="15" fontWeight="800" fill={isMiter ? "#9a3412" : col.stroke} style={{ fontFamily: "Vazirmatn, Tahoma, sans-serif" }}>
           {jointTitle}
         </text>
 
@@ -668,7 +669,7 @@ function BoxSchematic({
           <text x={(B.x + C.x) / 2 + 28} y={(B.y + C.y) / 2 - 1} fontSize="15" fontWeight="800">{W} cm</text>
         </g>
 
-        <g transform="translate(515,330)">
+        <g transform="translate(515,350)">
           <rect x="0" y="0" width="215" height="105" rx="14" fill="#ffffff" opacity="0.90" stroke={col.rim} strokeWidth="1" />
           <text x="107" y="24" textAnchor="middle" fontSize="13" fontWeight="800" fill="#183b43" style={{ fontFamily: "Vazirmatn, Tahoma, sans-serif" }}>
             {isMiter ? "نمای نزدیک فارسی‌بُر ۴۵°" : "نمای نزدیک دیاموند / گونیا"}
