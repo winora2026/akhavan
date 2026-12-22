@@ -63,6 +63,8 @@ type WorkflowRow = {
   deliveryDate: string | null
   createdAt: string
   isExited: boolean
+  /** قطعه‌ای که ضایعات شده از تولید خارج است و در شمارش خروج سفارش حساب نمی‌شود */
+  isScrapped: boolean
 }
 
 /** یک سفارش (چند قلم) = یک ردیف در لیست سطح اول */
@@ -488,6 +490,7 @@ export default function ProductionWorkflowPage() {
           deliveryDate: order.order?.deliveryDate || null,
           createdAt: order.createdAt,
           isExited: exited,
+          isScrapped: item.status === "ضایعات",
         })
       }
     }
@@ -505,7 +508,9 @@ export default function ProductionWorkflowPage() {
     return Array.from(map.entries()).map(([id, rows]) => {
       const first = rows[0]
       const names = Array.from(new Set(rows.map((r) => r.productName)))
-      const exitedCount = rows.filter((r) => r.isExited).length
+      // قطعه‌ی ضایعات‌شده از تولید خارج است و در «خروج خورده / نخورده» حساب نمی‌شود
+      const countableRows = rows.filter((r) => !r.isScrapped)
+      const exitedCount = countableRows.filter((r) => r.isExited).length
       const sumM = rows.reduce((s, r) => s + (r.itemMeterage || 0), 0)
       return {
         key: id,
@@ -522,7 +527,8 @@ export default function ProductionWorkflowPage() {
         totalQty: first.orderTotalQuantity,
         totalMeterage: first.orderTotalMeterage ?? (sumM > 0 ? sumM : 0),
         exitedCount,
-        isExited: exitedCount === rows.length,
+        isExited:
+          countableRows.length > 0 && exitedCount === countableRows.length,
         productSummary:
           names.length > 1 ? `${names[0]} (+${names.length - 1})` : names[0] || "—",
         rows,
@@ -1025,15 +1031,21 @@ export default function ProductionWorkflowPage() {
                                 : "—"}
                             </td>
                             <td className="p-3 text-center">
-                              <span
-                                className={`rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap ${
-                                  row.isExited
-                                    ? "bg-green-100 text-green-800"
-                                    : "bg-gray-100 text-gray-600"
-                                }`}
-                              >
-                                {row.isExited ? "خروج خورده" : "خروج نخورده"}
-                              </span>
+                              {row.isScrapped ? (
+                                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold whitespace-nowrap text-amber-900">
+                                  ضایعات
+                                </span>
+                              ) : (
+                                <span
+                                  className={`rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap ${
+                                    row.isExited
+                                      ? "bg-green-100 text-green-800"
+                                      : "bg-gray-100 text-gray-600"
+                                  }`}
+                                >
+                                  {row.isExited ? "خروج خورده" : "خروج نخورده"}
+                                </span>
+                              )}
                             </td>
                             <td className="p-3">
                               {steps.length === 0 ? (

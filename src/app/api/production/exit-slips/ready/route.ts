@@ -185,6 +185,8 @@ export async function GET(req: Request) {
     }[] = []
 
     for (const item of prodItems) {
+      // قطعه‌ای که ضایعات شده از تولید خارج است و در کارتابل بارگیری/آماده تحویل نمی‌آید
+      if (item.status === "ضایعات") continue
       const order = item.productionOrder?.order
       const readyRow = item.stations.find((s) => readyIds.includes(s.stationId))
       const loadingRow =
