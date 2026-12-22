@@ -523,25 +523,35 @@ export async function reconcileSepidarInvoices(opts: {
         const appKeys: any[] = []
         for (const g of groups) {
           // مثل buildCreateInvoicePayload: ردیف قیمت صفر به سپیدار ارسال نمی‌شود
-          const basePrice = Math.round(g.fee * round5(g.quantity))
-          if (basePrice > 0) {
-            appKeys.push({
-              ref: null,
-              code: (g.code && String(g.code).trim()) ||
-                String(g.name || "").trim(),
-              name: g.name,
-              qty: round5(g.quantity),
-            })
-          }
+          const _qty = round5(g.quantity)
+        const _rawBase = g.fee * _qty
+        const basePrice = Math.round(_rawBase)
+        // اگر حاصل ضرب قیمت واحد × تعداد دقیقاً عدد صحیح نباشد، سپیدار quantity را 1 و fee را مبلغ گردشده می‌گذارد؛
+        // پس در مقایسه هم باید همان quantity را در نظر بگیریم تا مغایرت کاذب نشان داده نشود.
+        const _baseNonInt = Math.abs(_rawBase - basePrice) > 0.001
+        const _appQty = _baseNonInt ? 1 : _qty
+        if (basePrice > 0) {
+          appKeys.push({
+            ref: null,
+            code: (g.code && String(g.code).trim()) ||
+              String(g.name || "").trim(),
+            name: g.name,
+            qty: _appQty,
+          })
+        }
           for (const sg of g.services.values()) {
             const price = Math.round(sg.total)
             if (price <= 0) continue
             const code = serviceCodeByName.get(mapNameKey(sg.title))
+            const _sAmt = round5(sg.amount)
+            const _rawSvc = sg.fee * _sAmt
+            const _svcNonInt = _sAmt > 0 && Math.abs(_rawSvc - price) > 0.001
+            const _svcAppQty = _svcNonInt ? 1 : (_sAmt > 0 ? _sAmt : 1)
             appKeys.push({
               ref: null,
               code: (code && String(code).trim()) || sg.title,
               name: sg.title,
-              qty: sg.amount > 0 ? round5(sg.amount) : 1,
+              qty: _svcAppQty,
             })
           }
         }
