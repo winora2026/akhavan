@@ -530,6 +530,7 @@ export async function reconcileSepidarInvoices(opts: {
         // پس در مقایسه هم باید همان quantity را در نظر بگیریم تا مغایرت کاذب نشان داده نشود.
         const _baseNonInt = Math.abs(_rawBase - basePrice) > 0.001
         const _appQty = _baseNonInt ? 1 : _qty
+        const _baseRawQty = _qty
         if (basePrice > 0) {
           appKeys.push({
             ref: null,
@@ -537,6 +538,7 @@ export async function reconcileSepidarInvoices(opts: {
               String(g.name || "").trim(),
             name: g.name,
             qty: _appQty,
+            rawQty: _baseRawQty,
           })
         }
           for (const sg of g.services.values()) {
@@ -547,11 +549,13 @@ export async function reconcileSepidarInvoices(opts: {
             const _rawSvc = sg.fee * _sAmt
             const _svcNonInt = _sAmt > 0 && Math.abs(_rawSvc - price) > 0.001
             const _svcAppQty = _svcNonInt ? 1 : (_sAmt > 0 ? _sAmt : 1)
+            const _svcRawQty = _sAmt > 0 ? _sAmt : 1
             appKeys.push({
               ref: null,
               code: (code && String(code).trim()) || sg.title,
               name: sg.title,
               qty: _svcAppQty,
+              rawQty: _svcRawQty,
             })
           }
         }
@@ -585,7 +589,16 @@ export async function reconcileSepidarInvoices(opts: {
             )
           } else {
             hit.used = true
-            if (Math.abs(hit.qty - a.qty) > 0.0001) {
+            // سپیدار ممکن است quantity را به‌صورت اصلی (فاکتورهای قدیمی) یا
+            // نرمال‌شدهٔ ۱ (فاکتورهای جدید) ذخیره کرده باشد؛ اگر با هر کدام
+            // مطابقت داشت مغایرت محسوب نمی‌شود.
+            const candQty = [a.qty, a.rawQty].filter(
+              (v, i, arr) => arr.indexOf(v) === i
+            )
+            const qtyMismatch = candQty.every(
+              (c) => Math.abs(hit.qty - c) > 0.0001
+            )
+            if (qtyMismatch) {
               problems.push(
                 `تعداد «${a.name}»: اخوان ${a.qty} / سپیدار ${hit.qty}`
               )
