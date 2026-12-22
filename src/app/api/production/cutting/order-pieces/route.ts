@@ -83,7 +83,10 @@ export async function GET(req: Request) {
           exitNumber: ex?.exitSlip?.exitNumber ?? null,
           wasteCount: i.wastes.length,
           wasteQty: i.wastes.reduce((s, w) => s + (w.quantity || 0), 0),
-          pendingWasteIds: i.wastes.filter((w) => !w.isReworked).map((w) => w.id),
+          pendingWasteIds:
+            i.status === SCRAPPED_STATUS
+              ? []
+              : i.wastes.filter((w) => !w.isReworked).map((w) => w.id),
         }
       }),
     }))

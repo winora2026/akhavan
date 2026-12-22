@@ -1,19 +1,28 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { buildServicesText } from "@/lib/production/servicesText"
+import { SCRAPPED_STATUS } from "@/lib/createProductionOrder"
 
 // تاریخچه‌ی ضایعات + وضعیت برش مجدد
-export async function GET() {
+// all=1 → همه‌ی رکوردها (گزارش)؛ بدون آن فقط موارد قابل برش مجدد
+export async function GET(req: Request) {
   try {
+    const showAll = new URL(req.url).searchParams.get("all") === "1"
     const cutStation = await prisma.productionStation.findFirst({
       where: { name: "برش" },
     })
     const stations = await prisma.productionStation.findMany()
     const stationName = new Map(stations.map((s) => [s.id, s.name]))
 
-    // مواردی که برش مجدد شده‌اند از این لیست پاک می‌شوند (در گزارش ضایعات می‌مانند)
+    // موارد برش‌مجددشده و مواردی که قطعه‌شان قبلاً ضایعات/خارج از تولید شده،
+    // از لیست انتظار برش مجدد پاک می‌شوند؛ در تب «گزارش ضایعات» (all=1) می‌مانند.
     const wastes = await prisma.waste.findMany({
-      where: { isReworked: false },
+      where: showAll
+        ? {}
+        : {
+            isReworked: false,
+            productionItem: { status: { not: SCRAPPED_STATUS } },
+          },
       orderBy: { createdAt: "desc" },
       take: 1000,
       include: {
@@ -66,6 +75,7 @@ export async function GET() {
           ? recutBarcode.get((w as any).recutItemId) || null
           : null,
         inCuttingQueue,
+        itemStatus: item.status,
         productionItemId: item.id,
         productName: item.productName,
         barcode: item.barcode,

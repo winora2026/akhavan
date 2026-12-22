@@ -80,6 +80,7 @@ type WasteRow = {
   isReworked: boolean
   recutBarcode?: string | null
   inCuttingQueue: boolean
+  itemStatus?: string | null
   productionItemId: string
   productName: string
   barcode?: string | null
@@ -109,6 +110,7 @@ type ViewKey =
   | "unprintedQueue"
   | "unprintedRental"
   | "waste"
+  | "wasteReport"
 type ReportPaper = "A4" | "A5" | "A5L"
 
 // وضعیت ثبت چاپ لیبل‌های پیش‌نمایش:
@@ -515,6 +517,9 @@ export default function CuttingPlanningPage() {
   const [wasteLoading, setWasteLoading] = useState(false)
   const [wasteSelected, setWasteSelected] = useState<string[]>([])
   const [wasteStatus, setWasteStatus] = useState("منتظر برش مجدد")
+  // گزارش کامل ضایعات (شامل برش‌مجددشده‌ها) برای تب جداگانه
+  const [reportWastes, setReportWastes] = useState<WasteRow[]>([])
+  const [reportWasteLoading, setReportWasteLoading] = useState(false)
 
   // فرم ثبت ضایعات با بارکد (حتی بعد از خروج از صف برش)
   const [wasteBarcode, setWasteBarcode] = useState("")
@@ -966,6 +971,42 @@ export default function CuttingPlanningPage() {
     [filteredWastes]
   )
 
+  const filteredReportWastes = useMemo(() => {
+    const qSearch = normalizeText(search)
+    return reportWastes.filter((w) => {
+      if (productName.trim() && !matchProduct(w.productName || "", productName))
+        return false
+      if (qSearch) {
+        const hit =
+          normalizeText(w.customerName || "").includes(qSearch) ||
+          normalizeText(w.orderNumber || "").includes(qSearch) ||
+          normalizeText(w.barcode || "").includes(qSearch) ||
+          normalizeText(w.recutBarcode || "").includes(qSearch) ||
+          normalizeText(w.reason || "").includes(qSearch) ||
+          matchProductFilter(w.productName || "", search)
+        if (!hit) return false
+      }
+      return true
+    })
+  }, [reportWastes, productName, search, matchProduct])
+
+  const fetchReportWastes = async () => {
+    try {
+      setReportWasteLoading(true)
+      const res = await fetch("/api/production/cutting/waste?all=1", {
+        cache: "no-store",
+      })
+      if (!res.ok) throw new Error("خطا در دریافت")
+      const data = await res.json()
+      setReportWastes(data.items || [])
+    } catch (error) {
+      console.error(error)
+      alert("خطا در بارگذاری گزارش ضایعات")
+    } finally {
+      setReportWasteLoading(false)
+    }
+  }
+
   const fetchWastes = async () => {
     try {
       setWasteLoading(true)
@@ -986,6 +1027,8 @@ export default function CuttingPlanningPage() {
 
   useEffect(() => {
     if (view === "waste") fetchWastes()
+    if (view === "wasteReport") fetchReportWastes()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
 
   const toggleWasteSelect = (id: string) => {
@@ -1803,6 +1846,17 @@ export default function CuttingPlanningPage() {
           >
             ضایعات / برش مجدد
           </button>
+          <button
+            type="button"
+            onClick={() => switchView("wasteReport")}
+            className={`rounded-xl px-5 py-2.5 font-bold border ${
+              view === "wasteReport"
+                ? "bg-sky-600 text-white border-sky-700"
+                : "bg-white/50 text-blue-900 border-teal-500/30 hover:bg-white/70"
+            }`}
+          >
+            گزارش ضایعات
+          </button>
         </div>
 
         {view === "rental" && (
@@ -1899,7 +1953,7 @@ export default function CuttingPlanningPage() {
           </div>
         </div>
 
-        {view !== "waste" ? (
+        {view !== "waste" && view !== "wasteReport" ? (
         <>
         <div className="mb-4 shrink-0 flex flex-wrap gap-2">
           <button
@@ -2144,7 +2198,7 @@ export default function CuttingPlanningPage() {
           )}
         </div>
         </>
-        ) : (
+        ) : view === "waste" ? (
         <>
         <div className="mb-4 shrink-0 max-h-[40vh] overflow-y-auto rounded-2xl border border-orange-200 bg-orange-50/90 p-4">
           <h3 className="text-base font-bold text-orange-900 mb-3">
@@ -2482,6 +2536,110 @@ export default function CuttingPlanningPage() {
                           onChange={() => toggleWasteSelect(w.wasteId)}
                         />
                       </td>
+                      <td className="p-3 text-center font-bold">{index + 1}</td>
+                      <td className="p-3 text-center whitespace-nowrap">
+                        {new Date(w.createdAt).toLocaleDateString("fa-IR")}
+                      </td>
+                      <td className="px-1.5 py-3 text-center font-bold text-teal-800 text-xs whitespace-nowrap">
+                        {w.barcode || "—"}
+                      </td>
+                      <td className="p-3 font-bold">{w.productName}</td>
+                      <td className="p-3 text-center">{w.width ?? "—"}</td>
+                      <td className="p-3 text-center">{w.length ?? "—"}</td>
+                      <td className="p-3 text-center font-semibold">{w.quantity}</td>
+                      <td className="p-3 font-bold">{w.customerName || "—"}</td>
+                      <td className="p-3 text-center font-bold text-teal-800">
+                        {w.orderNumber || "—"}
+                      </td>
+                      <td className="p-3">{w.reason || "—"}</td>
+                      <td className="p-3 text-xs">
+                        {w.notes || "—"}
+                        {w.stationName ? ` | ایستگاه: ${w.stationName}` : ""}
+                      </td>
+                      <td className="p-3 text-center">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${stColor}`}
+                        >
+                          {st}
+                        </span>
+                      </td>
+                      <td className="px-1.5 py-3 text-center font-bold text-teal-800 text-xs whitespace-nowrap">
+                        {w.recutBarcode || "—"}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            </div>
+          )}
+        </div>
+        </>
+        ) : (
+        <>
+        <div className="mb-4 shrink-0 flex flex-wrap items-center gap-2">
+          <button
+            onClick={fetchReportWastes}
+            className="rounded-xl bg-teal-500 hover:bg-teal-600 px-5 py-2.5 text-white font-bold"
+          >
+            بروزرسانی
+          </button>
+          <div className="rounded-xl bg-teal-500/20 border border-teal-500/30 px-4 py-2.5 text-blue-900 font-bold">
+            تعداد: {filteredReportWastes.length}
+          </div>
+          <p className="text-xs font-semibold text-blue-800">
+            همه‌ی ضایعات — شامل برش‌مجددشده‌ها — برای جستجو و پیگیری؛ برای برش مجدد از تب «ضایعات / برش مجدد» استفاده کنید.
+          </p>
+        </div>
+
+        <div className="flex-1 min-h-[360px] flex flex-col rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-2 shadow-lg border border-teal-500/20">
+          {reportWasteLoading ? (
+            <p className="text-center text-blue-700 py-16 text-xl font-bold">
+              در حال بارگذاری...
+            </p>
+          ) : filteredReportWastes.length === 0 ? (
+            <p className="text-center text-blue-700 py-16 text-xl font-bold">
+              موردی یافت نشد
+            </p>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-auto rounded-xl">
+            <table className="w-full text-sm text-blue-900 border-separate border-spacing-0">
+              <thead>
+                <tr className="text-right">
+                  <th className={thPlain}>ردیف</th>
+                  <th className={thPlain}>تاریخ ثبت</th>
+                  <th className={thPlain}>بارکد</th>
+                  <th className={`${thPlain} text-right`}>نام کالا</th>
+                  <th className={thPlain}>عرض</th>
+                  <th className={thPlain}>طول</th>
+                  <th className={thPlain}>تعداد</th>
+                  <th className={`${thPlain} text-right`}>مشتری</th>
+                  <th className={thPlain}>ش سفارش</th>
+                  <th className={`${thPlain} text-right`}>علت</th>
+                  <th className={`${thPlain} text-right`}>بخش / شخص مسبب</th>
+                  <th className={thPlain}>وضعیت</th>
+                  <th className={thPlain}>بارکد جدید</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReportWastes.map((w, index) => {
+                  const st = w.isReworked
+                    ? "برش مجدد شده"
+                    : w.itemStatus === "ضایعات"
+                      ? "قطعه ضایعات شده"
+                      : w.inCuttingQueue
+                        ? "در صف برش"
+                        : "منتظر برش مجدد"
+                  const stColor =
+                    st === "برش مجدد شده"
+                      ? "bg-green-100 text-green-800"
+                      : st === "در صف برش"
+                        ? "bg-gray-100 text-gray-800"
+                        : st === "قطعه ضایعات شده"
+                          ? "bg-slate-100 text-slate-700"
+                          : "bg-yellow-100 text-yellow-800"
+                  return (
+                    <tr key={w.wasteId} className={rowClass}>
                       <td className="p-3 text-center font-bold">{index + 1}</td>
                       <td className="p-3 text-center whitespace-nowrap">
                         {new Date(w.createdAt).toLocaleDateString("fa-IR")}
