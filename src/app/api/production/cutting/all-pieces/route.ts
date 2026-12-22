@@ -1,0 +1,152 @@
+import { NextResponse } from "next/server"
+import { prisma } from "@/lib/prisma"
+import { buildServicesText } from "@/lib/production/servicesText"
+import { SCRAPPED_STATUS } from "@/lib/createProductionOrder"
+
+// جستجوی همه‌ی قطعات تولیدی (حتی وارد صف تولید / تکمیل‌شده / خروج‌خورده) برای چاپ مجدد لیبل
+// q: شماره سفارش / نام مشتری / بارکد / نام کالا — خالی: ۳۰۰ قطعه‌ی آخر
+const toFa = (s: string) => s.replace(/ي/g, "ی").replace(/ك/g, "ک")
+const toAr = (s: string) => s.replace(/ی/g, "ي").replace(/ک/g, "ك")
+const faDigits = (s: string) =>
+  s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+
+function resolveSalesItem(order: any, item: any) {
+  const list = order?.items
+  if (!Array.isArray(list) || list.length === 0) return null
+  if (item.orderItemId) {
+    const byId = list.find((si: any) => si.id === item.orderItemId)
+    if (byId) return byId
+  }
+  const name = (item.productName || "").trim()
+  if (!name) return null
+  const same = list.filter(
+    (si: any) =>
+      (si.productName || "").trim() === name &&
+      Number(si.length) === Number(item.length) &&
+      Number(si.width) === Number(item.width)
+  )
+  if (same.length === 1) return same[0]
+  if (same.length > 1) {
+    const sig = (si: any) => JSON.stringify([si.notes || "", si.servicesData || ""])
+    if (same.every((si: any) => sig(si) === sig(same[0]))) return same[0]
+  }
+  return null
+}
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url)
+    const raw = faDigits((searchParams.get("q") || "").trim())
+    const variants = raw ? Array.from(new Set([raw, toFa(raw), toAr(raw)])) : []
+    const base = raw.includes("-") ? raw.split("-")[0] : raw
+
+    const where = raw
+      ? {
+          OR: [
+            { barcode: { in: Array.from(new Set([raw, base])) } },
+            ...variants.map((v) => ({ barcode: { contains: v } })),
+            ...variants.map((v) => ({ productName: { contains: v } })),
+            ...variants.map((v) => ({
+              productionOrder: { order: { orderNumber: { contains: v } } },
+            })),
+            ...variants.map((v) => ({
+              productionOrder: {
+                order: { customer: { name: { contains: v } } },
+              },
+            })),
+          ],
+        }
+      : {}
+
+    const rows = await prisma.productionItem.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 300,
+      include: {
+        stations: {
+          include: { station: true },
+          orderBy: { sequence: "asc" },
+        },
+        productionOrder: {
+          include: {
+            order: {
+              include: { customer: true, items: true },
+            },
+          },
+        },
+      },
+    })
+
+    const ids = rows.map((r) => r.id)
+    const exitRows = ids.length
+      ? await prisma.exitSlipItem.findMany({
+          where: { productionItemId: { in: ids } },
+          include: { exitSlip: true },
+        })
+      : []
+    const exitOf = new Map<string, any>()
+    for (const e of exitRows) exitOf.set(e.productionItemId, e)
+
+    const items = rows.map((i) => {
+      const order = i.productionOrder
+      const salesOrder = order?.order
+      const salesItem = resolveSalesItem(salesOrder, i)
+      const st = [...i.stations].sort((a, b) => a.sequence - b.sequence)
+      const open = st.find(
+        (s) =>
+          s.status !== "تکمیل شده" && s.status !== "انجام در ایستگاه دیگر"
+      )
+      const ex = exitOf.get(i.id)
+
+      return {
+        productionItemId: i.id,
+        productName: i.productName,
+        barcode: i.barcode,
+        length: i.length,
+        width: i.width,
+        quantity: i.quantity,
+        meterage: i.meterage,
+        recutNumber: (i as any).recutNumber || 0,
+        notes: i.notes || (salesItem as any)?.notes || null,
+        servicesText: buildServicesText(
+          (salesItem as any)?.servicesData ?? null
+        ),
+        pieceNumber: (salesItem as any)?.pieceNumber ?? null,
+        installationCode: (salesItem as any)?.installationCode ?? null,
+        labelStatus: i.labelStatus || "چاپ‌نشده",
+        labelPrintCount: i.labelPrintCount || 0,
+        labelReprintAllowed: i.labelReprintAllowed || false,
+        productionNumber: order?.productionNumber,
+        priority: order?.priority,
+        orderNumber: salesOrder?.orderNumber,
+        customerName: salesOrder?.customer?.name,
+        orderDate: salesOrder?.orderDate
+          ? salesOrder.orderDate.toISOString()
+          : null,
+        deliveryDate: salesOrder?.deliveryDate
+          ? salesOrder.deliveryDate.toISOString()
+          : null,
+        itemStatus: i.status,
+        currentStation:
+          i.status === SCRAPPED_STATUS
+            ? "ضایعات (خارج از تولید)"
+            : open
+              ? open.station?.name || "—"
+              : "تکمیل مسیر",
+        exited: !!ex,
+        exitNumber: ex?.exitSlip?.exitNumber ?? null,
+      }
+    })
+
+    return NextResponse.json({ items })
+  } catch (error: any) {
+    console.error(error)
+    return NextResponse.json(
+      {
+        error: "خطا در جستجوی قطعات",
+        details: String(error?.message || error),
+      },
+      { status: 500 }
+    )
+  }
+}

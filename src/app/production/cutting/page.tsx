@@ -91,6 +91,34 @@ type WasteRow = {
   servicesText?: string
 }
 
+type AllPiece = {
+  productionItemId: string
+  productName: string
+  barcode?: string | null
+  length: number | null
+  width: number | null
+  quantity: number
+  meterage?: number | null
+  recutNumber: number
+  notes?: string | null
+  servicesText?: string
+  pieceNumber?: string | number | null
+  installationCode?: string | null
+  labelStatus: string
+  labelPrintCount: number
+  labelReprintAllowed: boolean
+  productionNumber?: string
+  priority?: string
+  orderNumber?: string
+  customerName?: string
+  orderDate?: string | null
+  deliveryDate?: string | null
+  itemStatus?: string
+  currentStation?: string
+  exited?: boolean
+  exitNumber?: number | null
+}
+
 type SortKey =
   | "barcode"
   | "productName"
@@ -111,6 +139,7 @@ type ViewKey =
   | "unprintedRental"
   | "waste"
   | "wasteReport"
+  | "allPieces"
 type ReportPaper = "A4" | "A5" | "A5L"
 
 // وضعیت ثبت چاپ لیبل‌های پیش‌نمایش:
@@ -521,6 +550,13 @@ export default function CuttingPlanningPage() {
   const [reportWastes, setReportWastes] = useState<WasteRow[]>([])
   const [reportWasteLoading, setReportWasteLoading] = useState(false)
 
+  // تب «همه قطعات»: جستجو در همه سفارش‌ها و قطعات برای چاپ مجدد لیبل
+  const [allPieceQ, setAllPieceQ] = useState("")
+  const [allPieces, setAllPieces] = useState<AllPiece[]>([])
+  const [allPiecesLoading, setAllPiecesLoading] = useState(false)
+  const [allPieceSelected, setAllPieceSelected] = useState<string[]>([])
+  const [allPiecesSearched, setAllPiecesSearched] = useState(false)
+
   // فرم ثبت ضایعات با بارکد (حتی بعد از خروج از صف برش)
   const [wasteBarcode, setWasteBarcode] = useState("")
   const [wasteQty, setWasteQty] = useState("1")
@@ -564,6 +600,7 @@ export default function CuttingPlanningPage() {
   const switchView = (v: ViewKey) => {
     setView(v)
     setSelectedIds([])
+    setAllPieceSelected([])
   }
 
   // بستن پیش‌نمایش لیبل (بدون چاپ چیزی ثبت نمی‌شود)
@@ -607,6 +644,21 @@ export default function CuttingPlanningPage() {
       if (!res.ok) throw new Error("خطا در ثبت چاپ")
       setLabelCommitState("done")
       await fetchData()
+      setAllPieces((prev) =>
+        prev.map((p) =>
+          ids.includes(p.productionItemId) &&
+          (p.labelStatus === "چاپ‌نشده" ||
+            p.labelStatus === "مجاز چاپ مجدد" ||
+            p.labelReprintAllowed)
+            ? {
+                ...p,
+                labelStatus: "چاپ‌شده",
+                labelPrintCount: (p.labelPrintCount || 0) + 1,
+                labelReprintAllowed: false,
+              }
+            : p
+        )
+      )
     } catch (e) {
       console.error(e)
       setLabelCommitState("error")
@@ -635,6 +687,19 @@ export default function CuttingPlanningPage() {
       if (!res.ok) throw new Error("خطا در لغو ثبت چاپ")
       setLabelCommitState("pending")
       await fetchData()
+      setAllPieces((prev) =>
+        prev.map((p) => {
+          if (!ids.includes(p.productionItemId) || p.labelStatus !== "چاپ‌شده")
+            return p
+          const newCount = Math.max(0, (p.labelPrintCount || 1) - 1)
+          return {
+            ...p,
+            labelPrintCount: newCount,
+            labelStatus: newCount > 0 ? "مجاز چاپ مجدد" : "چاپ‌نشده",
+            labelReprintAllowed: newCount > 0,
+          }
+        })
+      )
     } catch (e) {
       console.error(e)
       alert("لغو ثبت چاپ انجام نشد")
@@ -1025,9 +1090,49 @@ export default function CuttingPlanningPage() {
     }
   }
 
+  const fetchAllPieces = async (query?: string) => {
+    const q = (query ?? allPieceQ).trim()
+    if (q && q.length < 2) {
+      alert("حداقل ۲ حرف از شماره سفارش، نام مشتری، بارکد یا نام کالا را بنویسید")
+      return
+    }
+    try {
+      setAllPiecesLoading(true)
+      setAllPiecesSearched(true)
+      const res = await fetch(
+        `/api/production/cutting/all-pieces?q=${encodeURIComponent(q)}`,
+        { cache: "no-store" }
+      )
+      if (!res.ok) throw new Error("خطا در جستجو")
+      const data = await res.json()
+      setAllPieces(data.items || [])
+      setAllPieceSelected([])
+    } catch (error) {
+      console.error(error)
+      alert("خطا در جستجوی قطعات")
+    } finally {
+      setAllPiecesLoading(false)
+    }
+  }
+
+  const toggleAllPieceSelect = (id: string) => {
+    setAllPieceSelected((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
+
+  const toggleAllPiecesAll = () => {
+    if (allPieces.length > 0 && allPieceSelected.length === allPieces.length) {
+      setAllPieceSelected([])
+    } else {
+      setAllPieceSelected(allPieces.map((p) => p.productionItemId))
+    }
+  }
+
   useEffect(() => {
     if (view === "waste") fetchWastes()
     if (view === "wasteReport") fetchReportWastes()
+    if (view === "allPieces") fetchAllPieces()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
 
@@ -1301,6 +1406,81 @@ export default function CuttingPlanningPage() {
       })
       setLabels(newLabels)
       // قطعاتی که اگر این پیش‌نمایش چاپ شود «چاپ‌شده» ثبت می‌شوند
+      labelCommitIdsRef.current = Array.from(
+        new Set<string>(newLabels.map((l: any) => String(l.productionItemId)))
+      )
+      setLabelCommitState("pending")
+      setShowLabelPreview(true)
+    } catch (error) {
+      console.error(error)
+      alert("خطا در ارتباط با سرور")
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const printAllPieceLabels = async () => {
+    const rows = allPieces.filter((p) =>
+      allPieceSelected.includes(p.productionItemId)
+    )
+    if (rows.length === 0) {
+      alert("حداقل یک مورد را انتخاب کنید")
+      return
+    }
+    const ids = rows.map((p) => p.productionItemId)
+    const needPermit = rows.filter(
+      (p) =>
+        !(
+          p.labelStatus === "چاپ‌نشده" ||
+          p.labelStatus === "مجاز چاپ مجدد" ||
+          p.labelReprintAllowed
+        )
+    )
+    try {
+      setActionLoading(true)
+      if (needPermit.length > 0) {
+        if (
+          !confirm(
+            `${needPermit.length} قطعه قبلاً چاپ شده است. اجازه چاپ مجدد ثبت و پیش‌نمایش لیبل باز شود؟`
+          )
+        )
+          return
+        const permitRes = await fetch("/api/production/cutting/labels", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productionItemIds: needPermit.map((p) => p.productionItemId),
+            action: "allow-reprint",
+            mode: "simple",
+            labelReason: "چاپ مجدد لیبل",
+          }),
+        })
+        const permitData = await permitRes.json()
+        if (!permitRes.ok) {
+          alert(permitData.error || "خطا در اجازه چاپ مجدد")
+          return
+        }
+      }
+      const res = await fetch("/api/production/cutting/labels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productionItemIds: ids, action: "print" }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        alert(data.error || "خطا در چاپ")
+        return
+      }
+      const newLabels = (data.labels || []).map((l: any) => {
+        const src = rows.find((p) => p.productionItemId === l.productionItemId)
+        return {
+          ...l,
+          servicesText: l.servicesText || src?.servicesText || "",
+          installationCode:
+            l.installationCode || src?.installationCode || null,
+        }
+      })
+      setLabels(newLabels)
       labelCommitIdsRef.current = Array.from(
         new Set<string>(newLabels.map((l: any) => String(l.productionItemId)))
       )
@@ -1759,7 +1939,7 @@ export default function CuttingPlanningPage() {
 
       {/* بخش اصلی: ارتفاعش به اندازه‌ی پنجره است تا فقط جدول اسکرول شود و عنوان‌ها ثابت بمانند */}
       <div className={`cutting-main relative z-10 max-w-[1600px] mx-auto flex flex-col print:hidden ${
-          view === "waste" ? "app-min-h-inset" : "app-h-inset"
+          view === "waste" || view === "allPieces" ? "app-min-h-inset" : "app-h-inset"
         }`}>
         <div className="mb-4 shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-5 shadow-lg border border-teal-500/20">
           <div>
@@ -1857,6 +2037,17 @@ export default function CuttingPlanningPage() {
           >
             گزارش ضایعات
           </button>
+          <button
+            type="button"
+            onClick={() => switchView("allPieces")}
+            className={`rounded-xl px-5 py-2.5 font-bold border ${
+              view === "allPieces"
+                ? "bg-indigo-600 text-white border-indigo-700"
+                : "bg-white/50 text-blue-900 border-teal-500/30 hover:bg-white/70"
+            }`}
+          >
+            همه قطعات (چاپ لیبل)
+          </button>
         </div>
 
         {view === "rental" && (
@@ -1872,6 +2063,7 @@ export default function CuttingPlanningPage() {
           </p>
         )}
 
+        {view !== "allPieces" && (
         <div className="mb-4 shrink-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-4 shadow-lg border border-teal-500/20">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <div className="md:col-span-3">
@@ -1952,8 +2144,9 @@ export default function CuttingPlanningPage() {
             </div>
           </div>
         </div>
+        )}
 
-        {view !== "waste" && view !== "wasteReport" ? (
+        {view !== "waste" && view !== "wasteReport" && view !== "allPieces" ? (
         <>
         <div className="mb-4 shrink-0 flex flex-wrap gap-2">
           <button
@@ -2569,6 +2762,144 @@ export default function CuttingPlanningPage() {
                     </tr>
                   )
                 })}
+              </tbody>
+            </table>
+            </div>
+          )}
+        </div>
+        </>
+        ) : view === "allPieces" ? (
+        <>
+        <div className="mb-4 shrink-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-4 shadow-lg border border-teal-500/20">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[240px]">
+              <label className="mb-1.5 block text-sm font-bold text-blue-900">
+                جستجو در همه سفارش‌ها و قطعات
+              </label>
+              <input
+                value={allPieceQ}
+                onChange={(e) => setAllPieceQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") fetchAllPieces()
+                }}
+                placeholder="شماره سفارش / نام مشتری / بارکد / نام کالا"
+                className="w-full rounded-xl border border-teal-500/30 bg-white/50 px-4 py-2.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchAllPieces()}
+              disabled={allPiecesLoading}
+              className="rounded-xl bg-teal-500 hover:bg-teal-600 px-5 py-2.5 text-white font-bold disabled:opacity-50"
+            >
+              {allPiecesLoading ? "در حال جستجو..." : "جستجو"}
+            </button>
+            <div className="rounded-xl bg-teal-500/20 border border-teal-500/30 px-4 py-2.5 text-blue-900 font-bold">
+              تعداد: {allPieces.length}
+            </div>
+          </div>
+          <p className="mt-2 text-xs font-semibold text-blue-800">
+            همه‌ی قطعات — حتی آن‌هایی که وارد صف تولید یا خروج شده‌اند — برای چاپ مجدد لیبل.
+            قطعه را انتخاب کنید و «چاپ لیبل» را بزنید. اگر جستجو خالی باشد، ۳۰۰ قطعه‌ی آخر نمایش داده می‌شود.
+          </p>
+        </div>
+
+        <div className="mb-4 shrink-0 flex flex-wrap gap-2">
+          <button
+            onClick={printAllPieceLabels}
+            disabled={actionLoading || allPieceSelected.length === 0}
+            className="rounded-xl bg-teal-500 hover:bg-teal-600 px-5 py-2.5 text-white font-bold disabled:opacity-50"
+          >
+            چاپ لیبل انتخاب‌شده‌ها ({allPieceSelected.length})
+          </button>
+          <div className="rounded-xl bg-teal-500/20 border border-teal-500/30 px-4 py-2.5 text-blue-900 font-bold">
+            تعداد: {allPieces.length}
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-[360px] flex flex-col rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-2 shadow-lg border border-teal-500/20">
+          {allPiecesLoading ? (
+            <p className="text-center text-blue-700 py-16 text-xl font-bold">
+              در حال بارگذاری...
+            </p>
+          ) : allPieces.length === 0 ? (
+            <p className="text-center text-blue-700 py-16 text-xl font-bold">
+              {allPiecesSearched ? "قطعه‌ای یافت نشد" : "شماره سفارش، نام مشتری، بارکد یا نام کالا را جستجو کنید"}
+            </p>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-auto rounded-xl">
+            <table className="w-full text-sm text-blue-900 border-separate border-spacing-0">
+              <thead>
+                <tr className="text-right">
+                  <th className={thPlain}>
+                    <input
+                      type="checkbox"
+                      checked={
+                        allPieces.length > 0 &&
+                        allPieceSelected.length === allPieces.length
+                      }
+                      onChange={toggleAllPiecesAll}
+                    />
+                  </th>
+                  <th className={thPlain}>ردیف</th>
+                  <th className={thPlain}>بارکد</th>
+                  <th className={`${thPlain} text-right`}>نام کالا</th>
+                  <th className={thPlain}>عرض</th>
+                  <th className={thPlain}>طول</th>
+                  <th className={thPlain}>تعداد</th>
+                  <th className={`${thPlain} text-right`}>مشتری</th>
+                  <th className={thPlain}>ش سفارش</th>
+                  <th className={thPlain}>وضعیت قطعه</th>
+                  <th className={thPlain}>وضعیت برچسب</th>
+                  <th className={thPlain}>تعداد چاپ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allPieces.map((p, index) => (
+                  <tr key={p.productionItemId} className={rowClass}>
+                    <td className="p-3 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allPieceSelected.includes(p.productionItemId)}
+                        onChange={() => toggleAllPieceSelect(p.productionItemId)}
+                      />
+                    </td>
+                    <td className="p-3 text-center font-bold">{index + 1}</td>
+                    <td className="px-1.5 py-3 text-center font-bold text-teal-800 text-xs whitespace-nowrap">
+                      {p.barcode || "—"}
+                    </td>
+                    <td className="p-3 font-bold">
+                      {p.productName}
+                      {p.recutNumber > 0 && (
+                        <span className="mr-2 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
+                          برش مجدد {p.recutNumber}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3 text-center">{p.width ?? "—"}</td>
+                    <td className="p-3 text-center">{p.length ?? "—"}</td>
+                    <td className="p-3 text-center font-semibold">{p.quantity}</td>
+                    <td className="p-3 font-bold">{p.customerName || "—"}</td>
+                    <td className="p-3 text-center font-bold text-teal-800">
+                      {p.orderNumber || "—"}
+                    </td>
+                    <td className="p-3 text-center text-xs font-bold">
+                      {p.exited
+                        ? `خروج خورده${p.exitNumber ? ` (خروج ${p.exitNumber})` : ""}`
+                        : p.currentStation || p.itemStatus || "—"}
+                    </td>
+                    <td className="p-3 text-center">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${getLabelStatusColor(
+                          p.labelStatus
+                        )}`}
+                      >
+                        {p.labelStatus}
+                      </span>
+                    </td>
+                    <td className="p-3 text-center">{p.labelPrintCount}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
             </div>
