@@ -783,6 +783,8 @@ export default function NewOrderClient() {
   // پاپ‌آپ انتخاب «با/بدون آرم استاندارد» هنگام ثبت «اجرت سکوریت»
   const [showLogoModal, setShowLogoModal] = useState(false)
   const [showInvoice, setShowInvoice] = useState(false)
+  // وضعیت سفارشِ بارگذاری‌شده؛ اگر «فاکتور» باشد عنوان پیش‌نمایش و سند «فاکتور» می‌شود
+  const [orderStatus, setOrderStatus] = useState("")
   const [saving, setSaving] = useState(false)
   const [invoiceMode, setInvoiceMode] = useState<"detailed" | "summary" | "breakdown">("detailed")
   const [isOfficialInvoice, setIsOfficialInvoice] = useState(false)
@@ -1217,6 +1219,7 @@ export default function NewOrderClient() {
         const order = await res.json()
 
         setEditingOrderId(order.id)
+        setOrderStatus(order.status || "")
         setOrderNumber(order.orderNumber)
         setCustomerOrderNumber(order.customerOrderNumber || "—")
         setCustomerName(order.customer?.name || "")
@@ -1407,6 +1410,8 @@ export default function NewOrderClient() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pdfInputRef = useRef<HTMLInputElement>(null)
   const invoiceRef = useRef<HTMLDivElement>(null)
+  // عنوان پیش‌نمایش/سند: برای سفارش تبدیل‌شده به فاکتور «فاکتور»، در غیر این صورت «پیش فاکتور»
+  const previewTitle = orderStatus === "فاکتور" ? "فاکتور" : "پیش فاکتور"
 
   // رفرنس‌های مودال خدمات — برای جابجایی با اینتر
   const svcTitleRef = useRef<HTMLSelectElement>(null)
@@ -3109,7 +3114,7 @@ export default function NewOrderClient() {
         <div className="p-6 print:p-4 pb-[210px] print:pb-0">
           {/* عنوان */}
           <div className="text-center mt-24 print:mt-0 mb-4 print:mb-2">
-            <h2 className="text-2xl font-bold text-teal-800 tracking-wide">پیش فاکتور</h2>
+            <h2 className="text-2xl font-bold text-teal-800 tracking-wide">{previewTitle}</h2>
           </div>
 
           {/* اطلاعات مشتری: سمت راست (کد، نام، شماره تماس) — سمت چپ (شماره سفارش، تاریخ، کارشناس فروش) */}
@@ -5597,7 +5602,7 @@ export default function NewOrderClient() {
                   <div className="sticky top-0 z-10 flex flex-col gap-3 bg-teal-700 text-white px-5 py-4 rounded-t-2xl">
                     <div className="flex items-center justify-between flex-wrap gap-y-2 gap-x-4">
                       <div className="flex gap-3 items-center">
-                        <h3 className="text-lg font-bold">پیش فاکتور</h3>
+                        <h3 className="text-lg font-bold">{previewTitle}</h3>
                         <div className="flex gap-2">
                           <button
                             onClick={() => setInvoiceMode("detailed")}
