@@ -197,6 +197,7 @@ export async function createItemResolver() {
     const key = nameKey(productName)
     const code = latinDigits(String(productCode || "")).trim()
     const saved = mapByKey.get(key)
+    console.log("[resolve]", JSON.stringify({productName, code, saved: saved ? {itemRef:saved.itemRef, stockRef:saved.stockRef} : null}))
 
     // ۱) با کد کالا
     if (code) {
@@ -214,6 +215,7 @@ export async function createItemResolver() {
           await persist(productName, id)
         }
         const savedStock = saved && Number(saved.itemRef) === id ? saved.stockRef ?? null : null
+        console.log("[path1]", JSON.stringify({id, savedStock, wh: warehouseOfCode(code), stockOfItem: stockOfItem(hit)}))
         // اولویت: انبار دستی در SepidarItemMap، بعد انبار کد کالا از خروجی انبارهای سپیدار، بعد انبار پیش‌فرض کالا در سپیدار
         return {
           itemRef: id,
@@ -228,6 +230,7 @@ export async function createItemResolver() {
     // ۲) نگاشت ذخیره‌شده با نام
     if (saved) {
       let mapStock: number | null = saved.stockRef ?? null
+      console.log("[path2]", JSON.stringify({savedStockRef: saved?.stockRef, mapStock}))
       let isGoods = false
       if (!mapStock) {
         const idx = await loadItemIndex()
@@ -498,6 +501,7 @@ export async function buildCreateInvoicePayload(
     rowNo++
     if (resolveItem) {
       const r = await resolveItem(name, code)
+      console.log("[resolveRef]", JSON.stringify({name, code, r}))
       return { itemRef: r.itemRef, stockRef: r.stockRef, isGoods: r.isGoods }
     }
     const map = mockMapByKey.get(nameKey(name)) as any
