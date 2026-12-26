@@ -31,10 +31,25 @@ export async function PATCH(
     if (body.address !== undefined) data.address = body.address
     if (body.customerPhone !== undefined) data.customerPhone = body.customerPhone
 
-    if (body.installationDate !== undefined)
-      data.installationDate = body.installationDate
+    if (body.installationDate !== undefined) {
+      const dateVal = body.installationDate
         ? safeDate(body.installationDate)
         : null
+      data.installationDate = dateVal
+      // تاریخ نصب از فاکتور هم‌گام می‌شود؛ پس روی خود سفارش هم ذخیره شود
+      const job = await prisma.installationJob.findUnique({
+        where: { id },
+        select: { orderId: true },
+      })
+      if (job?.orderId) {
+        await prisma.order
+          .update({
+            where: { id: job.orderId },
+            data: { installationDate: dateVal },
+          })
+          .catch(() => {})
+      }
+    }
 
     if (body.appointmentDate !== undefined)
       data.appointmentDate = body.appointmentDate

@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import DatePicker, { DateObject } from "react-multi-date-picker"
+import persian from "react-date-object/calendars/persian"
+import persian_fa from "react-date-object/locales/persian_fa"
 
 const INSTALLER_NAME = "آقای هادی زنگنه"
 const INSTALLER_PHONE = "09127372431"
@@ -193,6 +196,9 @@ export default function InstallationPage() {
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null)
   const [addressDraft, setAddressDraft] = useState("")
   const [savingAddress, setSavingAddress] = useState(false)
+  const [editingDateId, setEditingDateId] = useState<string | null>(null)
+  const [dateDraft, setDateDraft] = useState<DateObject | null>(null)
+  const [savingDate, setSavingDate] = useState(false)
 
   const [detail, setDetail] = useState<Job | null>(null)
   const [checklist, setChecklist] = useState<Checklist>(emptyChecklist())
@@ -339,6 +345,47 @@ export default function InstallationPage() {
       alert(e.message || "خطا در ذخیره آدرس")
     } finally {
       setSavingAddress(false)
+    }
+  }
+
+  const startEditDate = (row: Job) => {
+    setEditingDateId(row.id)
+    setDateDraft(
+      row.installationDate
+        ? new DateObject({
+            date: new Date(row.installationDate),
+            calendar: persian,
+            locale: persian_fa,
+          })
+        : null
+    )
+  }
+
+  const saveDate = async (row: Job) => {
+    setSavingDate(true)
+    try {
+      const iso = dateDraft ? dateDraft.toDate().toISOString() : null
+      const res = await fetch(`/api/installations/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ installationDate: iso }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا در ذخیره تاریخ نصب")
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === row.id ? { ...it, installationDate: iso } : it
+        )
+      )
+      setDetail((d) =>
+        d && d.id === row.id ? { ...d, installationDate: iso } : d
+      )
+      setEditingDateId(null)
+      setDateDraft(null)
+    } catch (e: any) {
+      alert(e.message || "خطا در ذخیره تاریخ نصب")
+    } finally {
+      setSavingDate(false)
     }
   }
 
@@ -826,7 +873,51 @@ export default function InstallationPage() {
                         {regionOf(row) || "—"}
                       </td>
                       <td className="p-2 border border-teal-100 text-center font-semibold">
-                        {formatFa(row.installationDate)}
+                        {editingDateId === row.id ? (
+                          <div className="flex flex-col items-center gap-1">
+                            <DatePicker
+                              value={dateDraft}
+                              onChange={(v) => setDateDraft((v as DateObject) || null)}
+                              calendar={persian}
+                              locale={persian_fa}
+                              calendarPosition="bottom-right"
+                              portal
+                              zIndex={1200}
+                              inputClass="w-28 rounded-lg border border-[#67e8f9] bg-white px-2 py-1 text-xs font-bold text-[#0b1220] text-center"
+                              placeholder="انتخاب تاریخ"
+                            />
+                            <div className="flex gap-1">
+                              <button
+                                type="button"
+                                disabled={savingDate}
+                                onClick={() => saveDate(row)}
+                                className="rounded-lg bg-teal-700 text-[#ffffff] text-[11px] font-bold px-2 py-0.5 disabled:opacity-50"
+                              >
+                                {savingDate ? "در حال ذخیره..." : "ذخیره"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingDate}
+                                onClick={() => setEditingDateId(null)}
+                                className="rounded-lg bg-gray-500 text-[#ffffff] text-[11px] font-bold px-2 py-0.5 disabled:opacity-50"
+                              >
+                                انصراف
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-center gap-1 whitespace-nowrap">
+                            <span>{formatFa(row.installationDate)}</span>
+                            <button
+                              type="button"
+                              onClick={() => startEditDate(row)}
+                              title="ثبت یا ویرایش تاریخ نصب"
+                              className="shrink-0 rounded-lg bg-teal-600 text-[#ffffff] text-[11px] font-bold px-2 py-0.5"
+                            >
+                              ویرایش
+                            </button>
+                          </div>
+                        )}
                       </td>
                       <td className="p-2 border border-teal-100 text-center">
                         {ready ? (
