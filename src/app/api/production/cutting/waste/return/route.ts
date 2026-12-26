@@ -5,8 +5,9 @@ import { SCRAPPED_STATUS } from "@/lib/createProductionOrder"
 class ReturnError extends Error {}
 
 // برگشت ضایعات: رکورد ضایعات حذف می‌شود و قطعه به تولید برمی‌گردد.
-// اگر برای قطعه برش مجدد ثبت شده باشد و هنوز شروع نشده، برش مجدد لغو و
-// مسیر ایستگاه‌ها روی قطعه‌ی اصلی بازسازی می‌شود.
+// اگر برای قطعه برش مجدد ثبت شده باشد — حتی اگر آن برش مجدد ایستگاه‌هایی را
+// رد کرده باشد — برش مجدد لغو و مسیر ایستگاه‌ها روی قطعه‌ی اصلی از نو ساخته
+// می‌شود (همه در انتظار) و قطعه به صف برش برمی‌گردد.
 export async function POST(req: Request) {
   try {
     const body = await req.json()
@@ -43,28 +44,63 @@ export async function POST(req: Request) {
           })
           if (!recut) throw new ReturnError("قطعه‌ی برش مجدد یافت نشد")
 
-          const progressed =
-            recut.status !== "در انتظار" ||
-            (recut.labelPrintCount || 0) > 0 ||
-            recut.stations.some((s) => s.status !== "در انتظار")
-          if (progressed) {
-            throw new ReturnError(
-              "برش مجدد این قطعه شروع شده و برگشت ممکن نیست"
-            )
-          }
-
           const rqty = recut.quantity || qty
 
           if (item.status === SCRAPPED_STATUS) {
-            // مسیر ایستگاه‌ها از قطعه‌ی برش مجدد روی قطعه‌ی اصلی بازسازی می‌شود
-            for (const st of recut.stations) {
+            // مسیر ایستگاه‌ها روی قطعه‌ی اصلی از نو ساخته می‌شود
+            let path = [...recut.stations].sort(
+              (a, b) => a.sequence - b.sequence
+            )
+            if (path.length === 0) {
+              // اگر ایستگاه‌های برش مجدد پاک شده باشند (مثلاً خودش ضایعات شده)
+              // مسیر را از قطعه‌ی هم‌خانواده‌ی همین سفارش می‌گیریم
+              const sibling = await tx.productionItem.findFirst({
+                where: {
+                  productionOrderId: item.productionOrderId,
+                  id: { not: item.id },
+                  productName: item.productName,
+                  stations: { some: {} },
+                },
+                include: { stations: true },
+                orderBy: { createdAt: "desc" },
+              })
+              if (sibling) {
+                const sorted = [...sibling.stations].sort(
+                  (a, b) => a.sequence - b.sequence
+                )
+                const cutRow = sorted.find(
+                  (s) => s.stationId === cutStation?.id
+                )
+                path = cutRow
+                  ? sorted.filter((s) => s.sequence >= cutRow.sequence)
+                  : sorted
+              }
+            }
+
+            const existing = new Set(item.stations.map((s) => s.stationId))
+            await tx.productionItemStation.deleteMany({
+              where: { productionItemId: item.id },
+            })
+            if (path.length > 0) {
+              for (const st of path) {
+                await tx.productionItemStation.create({
+                  data: {
+                    productionItemId: item.id,
+                    stationId: st.stationId,
+                    sequence: st.sequence,
+                    status: "در انتظار",
+                    quantityIn: st.stationId === cutStation?.id ? rqty : null,
+                  },
+                })
+              }
+            } else if (cutStation && !existing.has(cutStation.id)) {
               await tx.productionItemStation.create({
                 data: {
                   productionItemId: item.id,
-                  stationId: st.stationId,
-                  sequence: st.sequence,
+                  stationId: cutStation.id,
+                  sequence: 0,
                   status: "در انتظار",
-                  quantityIn: st.stationId === cutStation?.id ? rqty : null,
+                  quantityIn: rqty,
                 },
               })
             }
@@ -101,7 +137,15 @@ export async function POST(req: Request) {
             }
           }
 
-          // برش مجدد لغو می‌شود
+          // برش مجدد (و هر ضایعات/برش مجدد وابسته به آن) لغو می‌شود
+          await tx.waste.deleteMany({
+            where: {
+              OR: [
+                { productionItemId: recut.id },
+                { recutItemId: recut.id } as any,
+              ],
+            },
+          })
           await tx.productionHistory.deleteMany({
             where: { productionItemId: recut.id },
           })

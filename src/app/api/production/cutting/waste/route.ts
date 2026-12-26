@@ -69,15 +69,9 @@ export async function GET(req: Request) {
           ["در انتظار", "در حال انجام"].includes(s.status)
       )
 
-      // برگشت ضایعات تا وقتی ممکن است که برش مجدد شروع نشده باشد
+      // برگشت ضایعات همیشه ممکن است؛ حتی اگر برش مجدد ایستگاهی را رد کرده باشد
       const recutId = (w as any).recutItemId as string | null
       const recutItem = recutId ? recutMap.get(recutId) : null
-      const recutStarted =
-        w.isReworked &&
-        (!recutItem ||
-          recutItem.status !== "در انتظار" ||
-          (recutItem.labelPrintCount || 0) > 0 ||
-          recutItem.stations.some((s) => s.status !== "در انتظار"))
 
       return {
         wasteId: w.id,
@@ -88,10 +82,8 @@ export async function GET(req: Request) {
         stationName: w.stationId ? stationName.get(w.stationId) || null : null,
         isReworked: w.isReworked,
         recutBarcode: recutItem ? recutItem.barcode : null,
-        canReturn: !recutStarted,
-        returnNote: recutStarted
-          ? "برش مجدد شروع شده؛ برگشت ممکن نیست"
-          : null,
+        canReturn: true,
+        returnNote: null,
         inCuttingQueue,
         itemStatus: item.status,
         productionItemId: item.id,
