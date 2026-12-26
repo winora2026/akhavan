@@ -96,6 +96,7 @@ export async function POST(req: NextRequest) {
     await ensureSepidarParty(existing.customerId)
 
     const { payload } = await buildCreateInvoicePayload(orderId)
+    console.log("PAYLOAD", JSON.stringify(payload))
     const result = await createInvoice(payload)
     const mock = isMockMode()
 
