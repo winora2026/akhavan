@@ -535,6 +535,29 @@ export type SyncProductionResult =
   | { ok: false; status: number; error: string }
 
 /** امضا را به دو بخش «مشخصات قطعه» (نام، طول، عرض، تعداد) و «خدمات/توضیحات» تقسیم می‌کند */
+/**
+ * امضای ذخیره‌شده روی قطعه ممکن است حروف عربی (ك، ي) یا فاصله‌های قدیمی داشته باشد.
+ * همه‌چیز یکسان‌سازی می‌شود تا مقایسه‌ی «بدون تغییر» با امضای تازه‌ی فاکتور درست کار کند.
+ */
+function normalizeSig(raw: string): string {
+  try {
+    const o = JSON.parse(raw)
+    if (!o || typeof o !== "object") return raw
+    return JSON.stringify({
+      n: norm(String(o.n || "")),
+      l: Number(o.l || 0),
+      w: Number(o.w || 0),
+      q: Number(o.q || 1),
+      s: Array.isArray(o.s) ? o.s.map((x: any) => norm(String(x))).sort() : [],
+      d: norm(String(o.d || "")),
+      p: String(o.p ?? ""),
+      i: String(o.i ?? ""),
+    })
+  } catch {
+    return raw
+  }
+}
+
 function splitSig(sig: string): { core: string; vars: string } | null {
   try {
     const o = JSON.parse(sig)
@@ -850,7 +873,7 @@ export async function syncProductionOrderFromSales(
     ])
   const sigOf = (p: any): string | null =>
     typeof p.thickness === "string" && p.thickness.startsWith(SIG_PREFIX)
-      ? p.thickness.slice(SIG_PREFIX.length)
+      ? normalizeSig(p.thickness.slice(SIG_PREFIX.length))
       : null
 
   const oldInfo = oldItems.map((p: any) => {
@@ -964,7 +987,7 @@ export async function syncProductionOrderFromSales(
       where: { id: u.p.id },
       data: {
         orderItemId: u.si.id,
-        ...(u.hadSig ? {} : { thickness: SIG_PREFIX + u.full }),
+        thickness: SIG_PREFIX + u.full,
       },
     })
     await prisma.productionItem.updateMany({
