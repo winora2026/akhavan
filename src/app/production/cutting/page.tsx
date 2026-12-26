@@ -79,6 +79,8 @@ type WasteRow = {
   stationName?: string | null
   isReworked: boolean
   recutBarcode?: string | null
+  canReturn?: boolean
+  returnNote?: string | null
   inCuttingQueue: boolean
   itemStatus?: string | null
   productionItemId: string
@@ -1193,6 +1195,35 @@ export default function CuttingPlanningPage() {
       setView("queue")
     } catch (error) {
       console.error(error)
+      alert("خطا در ارتباط با سرور")
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const returnWaste = async (w: WasteRow) => {
+    if (
+      !confirm(
+        `ضایعات قطعه با بارکد «${w.barcode || "—"}» برگشت داده شود و قطعه به تولید برگردد؟`
+      )
+    )
+      return
+    try {
+      setActionLoading(true)
+      const res = await fetch("/api/production/cutting/waste/return", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wasteId: w.wasteId }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        alert(data.error || "خطا در برگشت ضایعات")
+        return
+      }
+      alert(data.message || "ضایعات برگشت داده شد")
+      await fetchReportWastes()
+    } catch (e) {
+      console.error(e)
       alert("خطا در ارتباط با سرور")
     } finally {
       setActionLoading(false)
@@ -2937,7 +2968,7 @@ export default function CuttingPlanningPage() {
             تعداد: {filteredReportWastes.length}
           </div>
           <p className="text-xs font-semibold text-blue-800">
-            همه‌ی ضایعات — شامل برش‌مجددشده‌ها — برای جستجو و پیگیری؛ برای برش مجدد از تب «ضایعات / برش مجدد» استفاده کنید.
+            همه‌ی ضایعات — شامل برش‌مجددشده‌ها — برای جستجو و پیگیری؛ برای برش مجدد از تب «ضایعات / برش مجدد» استفاده کنید. با «برگشت» می‌توانید ضایعات ثبت‌شده را لغو و قطعه را به تولید برگردانید.
           </p>
         </div>
 
@@ -2968,6 +2999,7 @@ export default function CuttingPlanningPage() {
                   <th className={`${thPlain} text-right`}>بخش / شخص مسبب</th>
                   <th className={thPlain}>وضعیت</th>
                   <th className={thPlain}>بارکد جدید</th>
+                  <th className={thPlain}>عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -3018,6 +3050,26 @@ export default function CuttingPlanningPage() {
                       </td>
                       <td className="px-1.5 py-3 text-center font-bold text-teal-800 text-xs whitespace-nowrap">
                         {w.recutBarcode || "—"}
+                      </td>
+                      <td className="p-3 text-center">
+                        {w.canReturn === false ? (
+                          <span
+                            className="text-[11px] font-semibold text-slate-500"
+                            title={w.returnNote || ""}
+                          >
+                            {w.returnNote || "برگشت ممکن نیست"}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => returnWaste(w)}
+                            disabled={actionLoading}
+                            title="برگشت ضایعات و بازگشت قطعه به تولید"
+                            className="rounded-lg bg-orange-500 hover:bg-orange-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                          >
+                            برگشت
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )

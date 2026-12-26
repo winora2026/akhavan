@@ -45,10 +45,16 @@ export async function GET(req: Request) {
     const recutItems = recutIds.length
       ? await prisma.productionItem.findMany({
           where: { id: { in: recutIds } },
-          select: { id: true, barcode: true },
+          select: {
+            id: true,
+            barcode: true,
+            status: true,
+            labelPrintCount: true,
+            stations: { select: { status: true } },
+          },
         })
       : []
-    const recutBarcode = new Map(recutItems.map((r) => [r.id, r.barcode]))
+    const recutMap = new Map(recutItems.map((r) => [r.id, r]))
 
     const items = wastes.map((w) => {
       const item = w.productionItem
@@ -63,6 +69,16 @@ export async function GET(req: Request) {
           ["در انتظار", "در حال انجام"].includes(s.status)
       )
 
+      // برگشت ضایعات تا وقتی ممکن است که برش مجدد شروع نشده باشد
+      const recutId = (w as any).recutItemId as string | null
+      const recutItem = recutId ? recutMap.get(recutId) : null
+      const recutStarted =
+        w.isReworked &&
+        (!recutItem ||
+          recutItem.status !== "در انتظار" ||
+          (recutItem.labelPrintCount || 0) > 0 ||
+          recutItem.stations.some((s) => s.status !== "در انتظار"))
+
       return {
         wasteId: w.id,
         createdAt: w.createdAt.toISOString(),
@@ -71,8 +87,10 @@ export async function GET(req: Request) {
         notes: w.notes,
         stationName: w.stationId ? stationName.get(w.stationId) || null : null,
         isReworked: w.isReworked,
-        recutBarcode: (w as any).recutItemId
-          ? recutBarcode.get((w as any).recutItemId) || null
+        recutBarcode: recutItem ? recutItem.barcode : null,
+        canReturn: !recutStarted,
+        returnNote: recutStarted
+          ? "برش مجدد شروع شده؛ برگشت ممکن نیست"
           : null,
         inCuttingQueue,
         itemStatus: item.status,
