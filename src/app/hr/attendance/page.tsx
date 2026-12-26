@@ -317,6 +317,28 @@ export default function AttendancePage() {
     }
   }
 
+  const removeRow = async (row: { id: string; date: string; employee: { displayName: string } }) => {
+    if (
+      !confirm(
+        `کل رکورد ${row.employee.displayName} در تاریخ ${formatFa(row.date)} حذف شود؟`
+      )
+    )
+      return
+    try {
+      const res = await fetch("/api/hr/attendance", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id, field: "ALL" }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || "خطا در حذف")
+      setTimeline(null)
+      load()
+    } catch (e: any) {
+      alert(e.message)
+    }
+  }
+
   /** دریافت تردد از دیتابیس دستگاه ساعت‌زنی */
   const syncFromDevice = async () => {
     if (!from?.toDate || !to?.toDate) return alert("بازه تاریخ را انتخاب کنید")
@@ -619,7 +641,36 @@ export default function AttendancePage() {
                     <td className="p-2 text-center text-xs">
                       {r.employee.department || r.employee.groupName || "—"}
                     </td>
-                    <td className="p-2 text-center">{formatFa(r.date)}</td>
+                    <td className="p-2 text-center">
+                      <div className="inline-flex items-center gap-1.5" dir="rtl">
+                        <span>{formatFa(r.date)}</span>
+                        <button
+                          type="button"
+                          title="حذف رکورد این روز"
+                          aria-label="حذف رکورد این روز"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            removeRow(r)
+                          }}
+                          className="grid h-6 w-6 place-items-center rounded-md border border-rose-300/30 bg-rose-500/20 text-rose-200 hover:bg-rose-500/40"
+                        >
+                          <svg
+                            className="h-3.5 w-3.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.8}
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M4 7h16M9 7V5h6v2m-8 0 1 12h8l1-12M10 11v5M14 11v5"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                    </td>
                     <td
                       className={`p-2 text-center font-bold ${
                         isManualIn(r) ? "text-red-600 font-black" : ""

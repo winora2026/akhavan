@@ -158,13 +158,19 @@ export async function DELETE(req: NextRequest) {
     const body = await req.json().catch(() => ({}))
     const id = String(body.id || "").trim()
     const field = String(body.field || "").trim().toUpperCase()
-    if (!id || !["IN", "OUT"].includes(field)) {
+    if (!id || !["IN", "OUT", "ALL"].includes(field)) {
       return NextResponse.json({ error: "ورودی نامعتبر" }, { status: 400 })
     }
 
     const rec = await prisma.attendanceLog.findUnique({ where: { id } })
     if (!rec) {
       return NextResponse.json({ error: "رکورد یافت نشد" }, { status: 404 })
+    }
+
+    // حذف کل رکورد آن روز (تردد و مرخصی)
+    if (field === "ALL") {
+      await prisma.attendanceLog.delete({ where: { id } })
+      return NextResponse.json({ success: true, deleted: true })
     }
 
     const checkIn = field === "IN" ? null : rec.checkIn
