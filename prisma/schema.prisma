@@ -797,6 +797,21 @@ model Employee {
   leaveBalances   LeaveBalance[]
   attendanceLogs  AttendanceLog[]
   rules           EmployeeRule?
+  attachments     EmployeeAttachment[]
+}
+
+/// فایل‌ها و عکس‌های پرسنل (قرارداد، مدارک و ...)
+model EmployeeAttachment {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  name       String
+  url        String
+  mimeType   String?
+  size       Int?
+  createdAt  DateTime @default(now())
+
+  @@index([employeeId])
 }
 
 /// تنظیمات فردی پرسنل — برگرفته از تب‌های «ماموریت و مرخصی»، «پیشرفته»،

@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import DatePicker, { DateObject } from "react-multi-date-picker"
+import persian from "react-date-object/calendars/persian"
+import persian_fa from "react-date-object/locales/persian_fa"
+import gregorian from "react-date-object/calendars/gregorian"
 import {
   RULE_DEFAULTS,
   normalizeRules,
@@ -286,6 +290,10 @@ export default function EmployeesPage() {
   const [attRows, setAttRows] = useState<any[]>([])
   const [leaveRows, setLeaveRows] = useState<any[]>([])
   const [profileLoading, setProfileLoading] = useState(false)
+  const [attachments, setAttachments] = useState<
+    { id: string; name: string; url: string; mimeType?: string | null }[]
+  >([])
+  const [uploadingFiles, setUploadingFiles] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -336,6 +344,72 @@ export default function EmployeesPage() {
     })()
   }, [])
 
+  const loadAttachments = async (employeeId: string) => {
+    try {
+      const res = await fetch(`/api/hr/employees/${employeeId}/attachments`)
+      const data = await res.json()
+      setAttachments(res.ok ? data.items || [] : [])
+    } catch {
+      setAttachments([])
+    }
+  }
+
+  const uploadEmployeeFile = async (file: File) => {
+    const fd = new FormData()
+    fd.append("file", file)
+    const res = await fetch("/api/upload", { method: "POST", body: fd })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || "آپلود ناموفق")
+    return data as { url: string; name: string; type?: string }
+  }
+
+  const onPickEmployeeFiles = async (files: FileList | null) => {
+    if (!files || !files.length) return
+    if (!form.id) {
+      alert("برای افزودن فایل، اول پرسنل را ذخیره کنید")
+      return
+    }
+    setUploadingFiles(true)
+    try {
+      for (const f of Array.from(files)) {
+        const up = await uploadEmployeeFile(f)
+        const res = await fetch(`/api/hr/employees/${form.id}/attachments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: up.url,
+            name: up.name || f.name,
+            mimeType: up.type || f.type,
+            size: f.size,
+          }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || "ثبت فایل انجام نشد")
+        setAttachments((prev) => [data.item, ...prev])
+      }
+    } catch (e: any) {
+      alert(e.message || "خطا در آپلود فایل")
+    } finally {
+      setUploadingFiles(false)
+    }
+  }
+
+  const removeAttachment = async (attachmentId: string) => {
+    if (!form.id) return
+    if (!confirm("این فایل حذف شود؟")) return
+    try {
+      const res = await fetch(
+        `/api/hr/employees/${form.id}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`,
+        { method: "DELETE" }
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || "خطا در حذف فایل")
+      setAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
+    } catch (e: any) {
+      alert(e.message)
+    }
+  }
+
   const filtered = useMemo(() => {
     const s = q.trim()
     if (!s) return items
@@ -377,10 +451,13 @@ export default function EmployeesPage() {
     setRuleForm(emptyRule())
     setFormTab("personal")
     setErr("")
+    setAttachments([])
     setShowForm(true)
   }
 
   const startEdit = (row: Row) => {
+    setAttachments([])
+    loadAttachments(row.id)
     setForm({
       id: row.id,
       personnelCode: row.personnelCode || "",
@@ -588,7 +665,9 @@ export default function EmployeesPage() {
     setTab("personal")
     setAttRows([])
     setLeaveRows([])
+    setAttachments([])
     setProfileLoading(true)
+    loadAttachments(row.id)
     try {
       const [attRes, leaveRes] = await Promise.all([
         fetch(`/api/hr/attendance?employeeId=${row.id}`),
@@ -653,6 +732,7 @@ export default function EmployeesPage() {
                   setRuleForm(emptyRule())
                   setFormTab("personal")
                   setErr("")
+                  setAttachments([])
                   setShowForm(true)
                 }}
                 className="rounded-xl bg-teal-600 text-white font-bold px-4 py-2"
@@ -940,6 +1020,31 @@ export default function EmployeesPage() {
                   <div className="sm:col-span-2">
                     <Info label="یادداشت" value={profile.notes} />
                   </div>
+                  <div className="sm:col-span-2 rounded-xl border border-teal-100 bg-slate-50 px-3 py-2">
+                    <p className="mb-1 text-[11px] font-bold text-gray-500">
+                      فایل‌ها و مدارک (قرارداد و ...)
+                    </p>
+                    {attachments.length === 0 ? (
+                      <p className="text-xs font-semibold text-gray-500">
+                        فایلی ثبت نشده
+                      </p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {attachments.map((a) => (
+                          <li key={a.id} className="text-xs font-bold">
+                            <a
+                              href={a.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-teal-800 underline"
+                            >
+                              {a.name}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1137,30 +1242,16 @@ export default function EmployeesPage() {
                 value={form.idCardIssuePlace}
                 onChange={(v) => setForm({ ...form, idCardIssuePlace: v })}
               />
-              <div>
-                <label className="text-xs font-bold">تاریخ صدور شناسنامه</label>
-                <input
-                  type="date"
-                  className="w-full rounded-xl border px-3 py-2"
-                  dir="ltr"
-                  value={form.idCardIssueDate}
-                  onChange={(e) =>
-                    setForm({ ...form, idCardIssueDate: e.target.value })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold">تاریخ تولد</label>
-                <input
-                  type="date"
-                  className="w-full rounded-xl border px-3 py-2"
-                  dir="ltr"
-                  value={form.birthDate}
-                  onChange={(e) =>
-                    setForm({ ...form, birthDate: e.target.value })
-                  }
-                />
-              </div>
+              <DateField
+                label="تاریخ صدور شناسنامه"
+                value={form.idCardIssueDate}
+                onChange={(v) => setForm({ ...form, idCardIssueDate: v })}
+              />
+              <DateField
+                label="تاریخ تولد"
+                value={form.birthDate}
+                onChange={(v) => setForm({ ...form, birthDate: v })}
+              />
               <Field
                 label="شماره بیمه"
                 value={form.insuranceNumber}
@@ -1369,30 +1460,16 @@ export default function EmployeesPage() {
                   <option value="پیمانکاری">پیمانکاری</option>
                 </select>
               </div>
-              <div>
-                <label className="text-xs font-bold">تاریخ استخدام</label>
-                <input
-                  type="date"
-                  className="w-full rounded-xl border px-3 py-2"
-                  dir="ltr"
-                  value={form.hireDate}
-                  onChange={(e) =>
-                    setForm({ ...form, hireDate: e.target.value })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold">تاریخ کار</label>
-                <input
-                  type="date"
-                  className="w-full rounded-xl border px-3 py-2"
-                  dir="ltr"
-                  value={form.workDate}
-                  onChange={(e) =>
-                    setForm({ ...form, workDate: e.target.value })
-                  }
-                />
-              </div>
+              <DateField
+                label="تاریخ استخدام"
+                value={form.hireDate}
+                onChange={(v) => setForm({ ...form, hireDate: v })}
+              />
+              <DateField
+                label="تاریخ کار"
+                value={form.workDate}
+                onChange={(v) => setForm({ ...form, workDate: v })}
+              />
               <Field
                 label="بست سازمانی"
                 value={form.organizationalPost}
@@ -1806,6 +1883,65 @@ export default function EmployeesPage() {
               </div>
             )}
 
+            <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/60 p-3">
+              <p className="text-xs font-bold text-teal-800">
+                عکس و فایل‌ها (قرارداد، مدارک و ...)
+              </p>
+              {form.id ? (
+                <>
+                  <input
+                    type="file"
+                    multiple
+                    disabled={uploadingFiles}
+                    onChange={(e) => {
+                      onPickEmployeeFiles(e.target.files)
+                      e.target.value = ""
+                    }}
+                    className="w-full text-xs font-bold"
+                  />
+                  <p className="text-[11px] font-semibold text-gray-500">
+                    عکس، PDF، Word و Excel تا ۲۰ مگابایت. برای هر پرسنل چند فایل
+                    می‌توانید اضافه کنید.
+                  </p>
+                </>
+              ) : (
+                <p className="text-[11px] font-semibold text-gray-500">
+                  برای افزودن فایل، اول پرسنل را ذخیره کنید.
+                </p>
+              )}
+              {uploadingFiles && (
+                <p className="text-xs font-bold text-teal-800">
+                  در حال آپلود...
+                </p>
+              )}
+              {attachments.length > 0 && (
+                <ul className="space-y-1">
+                  {attachments.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-teal-100 bg-white/60 px-2 py-1 text-xs font-bold"
+                    >
+                      <a
+                        href={a.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="truncate text-teal-800 underline"
+                      >
+                        {a.name}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => removeAttachment(a.id)}
+                        className="shrink-0 rounded-md bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white"
+                      >
+                        حذف
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             {err && <p className="text-sm font-bold text-red-600">{err}</p>}
             <div className="flex gap-2 justify-end pt-1">
               <button
@@ -1825,6 +1961,52 @@ export default function EmployeesPage() {
           </form>
         </div>
       )}
+    </div>
+  )
+}
+
+/** انتخاب تاریخ شمسی؛ مقدار فرم به شکل YYYY-MM-DD میلادی نگه داشته می‌شود */
+function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+}) {
+  const dateObj = useMemo(() => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || "")
+    if (!m) return null
+    return new DateObject({
+      year: Number(m[1]),
+      month: Number(m[2]),
+      day: Number(m[3]),
+      calendar: gregorian,
+    }).convert(persian, persian_fa)
+  }, [value])
+  return (
+    <div>
+      <label className="text-xs font-bold">{label}</label>
+      <DatePicker
+        value={dateObj}
+        onChange={(d: any) => {
+          const one = Array.isArray(d) ? d[0] : d
+          if (!one) {
+            onChange("")
+            return
+          }
+          const js = one.toDate()
+          onChange(
+            `${js.getFullYear()}-${String(js.getMonth() + 1).padStart(2, "0")}-${String(js.getDate()).padStart(2, "0")}`
+          )
+        }}
+        calendar={persian}
+        locale={persian_fa}
+        calendarPosition="bottom-right"
+        inputClass="w-full rounded-xl border px-3 py-2"
+        placeholder="انتخاب تاریخ"
+      />
     </div>
   )
 }
