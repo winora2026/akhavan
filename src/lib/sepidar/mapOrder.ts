@@ -232,7 +232,7 @@ export async function createItemResolver() {
       if (!mapStock) {
         const idx = await loadItemIndex()
         const it = idx.list.find((x) => itemIdOf(x) === Number(saved.itemRef))
-        mapStock = (it ? warehouseOfCode(codeOf(it)) : null) ?? (it ? stockOfItem(it) : null)
+        mapStock = warehouseOfCode(code) ?? (it ? warehouseOfCode(codeOf(it)) : null) ?? (it ? stockOfItem(it) : null)
         isGoods = isGoodsOf(it)
       }
       return { itemRef: Number(saved.itemRef), stockRef: mapStock, isGoods, via: "map" }
