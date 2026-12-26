@@ -51,6 +51,7 @@ export default function TasksCard() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const notified = useRef<Set<string>>(new Set())
+  const [alerts, setAlerts] = useState<Task[]>([])
 
   const load = useCallback(async () => {
     try {
@@ -65,27 +66,85 @@ export default function TasksCard() {
     load()
   }, [load])
 
-  // ریمایندر: وقتی زمان کار رسید یک اعلان نشان می‌دهد
+  // ریمایندر: وقتی زمان کار رسید، اعلان و صدای یادآوری در خود صفحه نشان می‌دهد
   useEffect(() => {
+    const readDismissed = (today: string) => {
+      try {
+        const raw = localStorage.getItem("dashTaskDismissed:" + today)
+        const arr = raw ? JSON.parse(raw) : []
+        return new Set<string>(Array.isArray(arr) ? arr : [])
+      } catch {
+        return new Set<string>()
+      }
+    }
+    const beep = () => {
+      try {
+        const w = window as unknown as {
+          AudioContext?: typeof AudioContext
+          webkitAudioContext?: typeof AudioContext
+        }
+        const Ctx = w.AudioContext || w.webkitAudioContext
+        if (!Ctx) return
+        const ctx = new Ctx()
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = "sine"
+        osc.frequency.value = 880
+        gain.gain.value = 0.08
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.4)
+        setTimeout(() => {
+          ctx.close().catch(() => {})
+        }, 700)
+      } catch {}
+    }
     const tick = () => {
-      if (typeof window === "undefined" || !("Notification" in window)) return
-      if (Notification.permission !== "granted") return
       const today = tehranDay(0)
       const now = tehranClock()
-      for (const t of tasks) {
-        if (t.done || t.dueDay !== today || !t.reminderTime) continue
-        if (t.reminderTime > now) continue
-        if (notified.current.has(t.id)) continue
-        notified.current.add(t.id)
+      const dismissed = readDismissed(today)
+      const due = tasks.filter(
+        (t) =>
+          !t.done &&
+          t.dueDay === today &&
+          !!t.reminderTime &&
+          t.reminderTime <= now &&
+          !dismissed.has(t.id)
+      )
+      setAlerts(due)
+      for (const t of due) {
+        const key = t.id + "|" + today
+        if (notified.current.has(key)) continue
+        notified.current.add(key)
+        beep()
         try {
-          new Notification("یادآوری کار", { body: t.title })
+          if (
+            window.isSecureContext &&
+            "Notification" in window &&
+            Notification.permission === "granted"
+          ) {
+            new Notification("یادآوری کار", { body: t.title })
+          }
         } catch {}
       }
     }
     tick()
-    const id = setInterval(tick, 20000)
+    const id = setInterval(tick, 10000)
     return () => clearInterval(id)
   }, [tasks])
+
+  const dismissAlert = (id: string) => {
+    try {
+      const key = "dashTaskDismissed:" + tehranDay(0)
+      const raw = localStorage.getItem(key)
+      const arr = raw ? JSON.parse(raw) : []
+      const list: string[] = Array.isArray(arr) ? arr : []
+      if (!list.includes(id)) list.push(id)
+      localStorage.setItem(key, JSON.stringify(list))
+    } catch {}
+    setAlerts((prev) => prev.filter((t) => t.id !== id))
+  }
 
   const addTask = async () => {
     const text = title.trim()
@@ -95,6 +154,15 @@ export default function TasksCard() {
     }
     setSaving(true)
     setError("")
+    if (
+      reminder &&
+      typeof window !== "undefined" &&
+      window.isSecureContext &&
+      "Notification" in window &&
+      Notification.permission === "default"
+    ) {
+      Notification.requestPermission().catch(() => {})
+    }
     try {
       const res = await fetch("/api/tasks", {
         method: "POST",
@@ -113,14 +181,6 @@ export default function TasksCard() {
       setTitle("")
       setReminder("")
       await load()
-      if (
-        reminder &&
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "default"
-      ) {
-        Notification.requestPermission().catch(() => {})
-      }
     } catch {
       setError("خطای شبکه")
     } finally {
@@ -230,6 +290,32 @@ export default function TasksCard() {
           </div>
         ))}
       </div>
+
+      {alerts.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 z-[130] w-[min(92vw,360px)] -translate-x-1/2 space-y-2">
+          {alerts.map((t) => (
+            <div
+              key={t.id}
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl border border-amber-300/60 bg-[#2a1e05]/95 px-3 py-2.5 text-white shadow-2xl backdrop-blur"
+            >
+              <span className="min-w-0">
+                <span className="block text-[10px] font-bold text-amber-200">
+                  ⏰ یادآوری {t.reminderTime && fa(t.reminderTime)}
+                </span>
+                <span className="block truncate text-xs font-black">{t.title}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => dismissAlert(t.id)}
+                className="shrink-0 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black text-[#1a1200] transition hover:bg-amber-300"
+              >
+                باشه
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {open && (
         <div
