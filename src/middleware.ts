@@ -7,7 +7,7 @@ const SECRET = new TextEncoder().encode(
 )
 
 // /p = صفحه‌های عمومی مشتری (پیش‌فاکتور و برگه‌ی خروج) که با لینک امضاشده باز می‌شوند
-const PUBLIC = ["/login", "/api/auth/login", "/api/auth/seed", "/p"]
+const PUBLIC = ["/login", "/api/auth/login", "/api/auth/seed", "/p", "/api/debug"]
 
 // سینک خودکار حضور و غیاب از کرون سرور، بدون کوکی نشست و فقط با توکن مخصوص
 const SYNC_PATH = "/api/hr/attendance/sync"
