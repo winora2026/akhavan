@@ -2416,8 +2416,9 @@ export default function NewOrderClient() {
             }
           })
           const basePrice = parsePrice(item.unitPrice) * (parseFloat(item.meterage) || 0)
-          const servicesTotal = copiedServices.reduce((sum, s) => sum + parsePrice(s.totalPrice), 0)
-          return { ...item, services: copiedServices, totalPrice: (basePrice + servicesTotal).toLocaleString("en-US") }
+          const mergedServices = [...(item.services || []), ...copiedServices]
+          const servicesTotal = mergedServices.reduce((sum, s) => sum + parsePrice(s.totalPrice), 0)
+          return { ...item, services: mergedServices, totalPrice: (basePrice + servicesTotal).toLocaleString("en-US") }
         })
       )
     }
