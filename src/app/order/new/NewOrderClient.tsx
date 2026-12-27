@@ -2447,6 +2447,26 @@ export default function NewOrderClient() {
     setSelectedIds(items.filter((i) => normalizeText(i.productName) === key).map((i) => i.id))
   }
 
+  const clearServicesForSelected = () => {
+    if (validSelectedIds.length === 0) return
+    if (!confirm(`خدمات ${validSelectedIds.length} قلم انتخاب‌شده پاک شود؟`)) return
+    setItems((prev) =>
+      prev.map((item) => {
+        if (!validSelectedIds.includes(item.id)) return item
+        const basePrice = parsePrice(item.unitPrice) * (parseFloat(item.meterage) || 0)
+        return { ...item, services: [], totalPrice: basePrice ? basePrice.toLocaleString("en-US") : item.totalPrice }
+      })
+    )
+  }
+
+  const clearDescriptionsForSelected = () => {
+    if (validSelectedIds.length === 0) return
+    if (!confirm(`توضیحات ${validSelectedIds.length} قلم انتخاب‌شده پاک شود؟`)) return
+    setItems((prev) =>
+      prev.map((item) => (validSelectedIds.includes(item.id) ? { ...item, description: "" } : item))
+    )
+  }
+
   const openBulkModal = () => {
     if (validSelectedIds.length === 0) {
       alert("ابتدا اقلام موردنظر را با چک‌باکس ستون اول انتخاب کنید")
@@ -2790,11 +2810,52 @@ export default function NewOrderClient() {
     if (!copyModal) return []
     return items.filter((i) => {
       if (i.id === copyModal.sourceId) return false
-      if (copyModal.type === "services") return i.services.length === 0
       if (copyModal.type === "description") return !i.description?.trim()
+      if (copyModal.type === "installCode") return !i.installCode?.trim()
       return true
     })
   }, [items, copyModal])
+
+  const renderCopyTargetRow = (t: (typeof items)[number]) => {
+    const checked = copyTargetIds.includes(t.id)
+    const hasExisting =
+      copyModal?.type === "services"
+        ? t.services.length > 0
+        : copyModal?.type === "description"
+          ? !!t.description?.trim()
+          : !!t.installCode?.trim()
+    return (
+      <label
+        key={t.id}
+        className={`flex items-center gap-3 px-3 py-2.5 border-b border-teal-50 cursor-pointer hover:bg-yellow-50 ${
+          checked ? "bg-teal-50" : ""
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={() => toggleCopyTarget(t.id)}
+          className="w-4 h-4 accent-teal-600"
+        />
+        <span className="w-8 text-center text-xs font-bold text-teal-700">
+          {items.findIndex((i) => i.id === t.id) + 1}
+        </span>
+        <span className="flex-1 truncate text-sm font-bold text-blue-900">
+          <bdi>{t.productName}</bdi>
+        </span>
+        <span className="text-xs text-gray-600">{t.length} × {t.width}</span>
+        {hasExisting && (
+          <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">
+            {copyModal?.type === "services"
+              ? "دارای خدمات"
+              : copyModal?.type === "description"
+                ? "دارای توضیحات"
+                : "دارای کد نصب"}
+          </span>
+        )}
+      </label>
+    )
+  }
 
   // محتوای پیش‌فاکتور به‌صورت یک تابع جدا تعریف شده تا بتوان
   // هم داخل مودالِ روی صفحه و هم در بلوکِ مخصوص چاپ (خارج از هر گونه
@@ -4241,6 +4302,24 @@ export default function NewOrderClient() {
                     </button>
                     <button
                       type="button"
+                      onClick={clearServicesForSelected}
+                      disabled={validSelectedIds.length === 0}
+                      className="rounded-lg bg-red-500/15 hover:bg-red-500/30 px-3 py-1.5 text-xs font-bold text-red-800 disabled:opacity-50"
+                      title="خدمات قلم‌های انتخاب‌شده را پاک می‌کند"
+                    >
+                      پاک کردن خدمات
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearDescriptionsForSelected}
+                      disabled={validSelectedIds.length === 0}
+                      className="rounded-lg bg-red-500/15 hover:bg-red-500/30 px-3 py-1.5 text-xs font-bold text-red-800 disabled:opacity-50"
+                      title="توضیحات قلم‌های انتخاب‌شده را پاک می‌کند"
+                    >
+                      پاک کردن توضیحات
+                    </button>
+                    <button
+                      type="button"
                       onClick={openBulkModal}
                       disabled={validSelectedIds.length === 0}
                       className={`mr-auto rounded-lg px-4 py-1.5 text-sm font-bold text-white ${
@@ -5023,7 +5102,7 @@ export default function NewOrderClient() {
                   </h3>
                   <p className="text-sm text-blue-700 mb-3">
                     {copyModal.type === "services"
-                      ? "خدمات این قلم روی قطعات انتخاب‌شده کپی می‌شود. قطعاتی که از قبل خدمات دارند در لیست نمایش داده نمی‌شوند."
+                      ? "خدمات این قلم روی قطعات انتخاب‌شده کپی می‌شود. قطعاتی که از قبل خدمات دارند در بالا و قطعات بدون خدمات در پایین نمایش داده می‌شوند."
                       : copyModal.type === "description"
                         ? "توضیحات این قلم روی قطعات انتخاب‌شده کپی می‌شود. قطعاتی که از قبل توضیحات دارند در لیست نمایش داده نمی‌شوند."
                         : "کد نصب این قلم روی قطعات انتخاب‌شده قرار می‌گیرد."}
@@ -5037,13 +5116,6 @@ export default function NewOrderClient() {
                   </div>
 
                   <div className="flex flex-wrap gap-2 mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setCopyTargetIds(copyTargets.map((t) => t.id))}
-                      className="rounded-lg bg-teal-500/15 hover:bg-teal-500/30 px-3 py-1.5 text-xs font-bold text-teal-800"
-                    >
-                      انتخاب همه
-                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -5069,43 +5141,21 @@ export default function NewOrderClient() {
                   <div className="flex-1 overflow-y-auto rounded-xl border border-teal-200">
                     {copyTargets.length === 0 ? (
                       <p className="p-6 text-center text-blue-500 font-semibold">قلم دیگری برای کپی وجود ندارد</p>
+                    ) : copyModal?.type === "services" ? (
+                      <>
+                        {copyTargets
+                          .filter((t) => t.services.length > 0)
+                          .map((t) => renderCopyTargetRow(t))}
+                        {copyTargets.some((t) => t.services.length > 0) &&
+                          copyTargets.some((t) => t.services.length === 0) && (
+                            <div className="border-t-2 border-dashed border-teal-400 my-1" />
+                          )}
+                        {copyTargets
+                          .filter((t) => t.services.length === 0)
+                          .map((t) => renderCopyTargetRow(t))}
+                      </>
                     ) : (
-                      copyTargets.map((t) => {
-                        const checked = copyTargetIds.includes(t.id)
-                        const hasExisting =
-                          copyModal.type === "services"
-                            ? t.services.length > 0
-                            : copyModal.type === "description"
-                              ? !!t.description?.trim()
-                              : !!t.installCode?.trim()
-                        return (
-                          <label
-                            key={t.id}
-                            className={`flex items-center gap-3 px-3 py-2.5 border-b border-teal-50 cursor-pointer hover:bg-yellow-50 ${
-                              checked ? "bg-teal-50" : ""
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleCopyTarget(t.id)}
-                              className="w-4 h-4 accent-teal-600"
-                            />
-                            <span className="w-8 text-center text-xs font-bold text-teal-700">
-                              {items.findIndex((i) => i.id === t.id) + 1}
-                            </span>
-                            <span className="flex-1 truncate text-sm font-bold text-blue-900">
-                              <bdi>{t.productName}</bdi>
-                            </span>
-                            <span className="text-xs text-gray-600">{t.length} × {t.width}</span>
-                            {hasExisting && (
-                              <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">
-                                {copyModal.type === "services" ? "دارای خدمات" : copyModal.type === "description" ? "دارای توضیحات" : "دارای کد نصب"}
-                              </span>
-                            )}
-                          </label>
-                        )
-                      })
+                      copyTargets.map((t) => renderCopyTargetRow(t))
                     )}
                   </div>
 
