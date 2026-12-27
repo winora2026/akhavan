@@ -158,7 +158,7 @@ export async function DELETE(req: NextRequest) {
     const body = await req.json().catch(() => ({}))
     const id = String(body.id || "").trim()
     const field = String(body.field || "").trim().toUpperCase()
-    if (!id || !["IN", "OUT", "ALL"].includes(field)) {
+    if (!id || !["IN", "OUT", "LEAVE", "ALL"].includes(field)) {
       return NextResponse.json({ error: "ورودی نامعتبر" }, { status: 400 })
     }
 
@@ -171,6 +171,30 @@ export async function DELETE(req: NextRequest) {
     if (field === "ALL") {
       await prisma.attendanceLog.delete({ where: { id } })
       return NextResponse.json({ success: true, deleted: true })
+    }
+
+    // حذف فقط مرخصی (ساعت‌های ورود/خروج دست‌نخورده می‌مانند)
+    if (field === "LEAVE") {
+      if (!rec.leaveType) {
+        return NextResponse.json({ error: "مرخصی ثبت نشده" }, { status: 400 })
+      }
+      // اگر رکورد فقط مرخصی بود، کل ردیف حذف می‌شود
+      if (!rec.checkIn && !rec.checkOut) {
+        await prisma.attendanceLog.delete({ where: { id } })
+        return NextResponse.json({ success: true, deleted: true })
+      }
+      const updated = await prisma.attendanceLog.update({
+        where: { id },
+        data: {
+          leaveType: null,
+          leaveDurationType: null,
+          leaveMinutes: null,
+        },
+      })
+      return NextResponse.json({
+        success: true,
+        item: { id: updated.id, leaveType: null },
+      })
     }
 
     const checkIn = field === "IN" ? null : rec.checkIn

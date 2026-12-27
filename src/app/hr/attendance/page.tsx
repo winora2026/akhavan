@@ -339,6 +339,28 @@ export default function AttendancePage() {
     }
   }
 
+  const removeLeave = async (row: { id: string; date: string; employee: { displayName: string } }) => {
+    if (
+      !confirm(
+        `مرخصی ${row.employee.displayName} در تاریخ ${formatFa(row.date)} حذف شود؟`
+      )
+    )
+      return
+    try {
+      const res = await fetch("/api/hr/attendance", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id, field: "LEAVE" }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || "خطا در حذف مرخصی")
+      setTimeline(null)
+      load()
+    } catch (e: any) {
+      alert(e.message)
+    }
+  }
+
   /** دریافت تردد از دیتابیس دستگاه ساعت‌زنی */
   const syncFromDevice = async () => {
     if (!from?.toDate || !to?.toDate) return alert("بازه تاریخ را انتخاب کنید")
@@ -729,15 +751,29 @@ export default function AttendancePage() {
                     </td>
                     <td className="p-2 text-center text-xs font-bold">
                       {r.leaveType ? (
-                        <span className="inline-flex flex-col items-center gap-0.5 rounded-lg border border-fuchsia-400/25 bg-fuchsia-500/15 px-2 py-1 text-fuchsia-200">
-                          <span>{leaveTypeLabel(r.leaveType)}</span>
-                          <span className="text-[10px] font-semibold text-fuchsia-300/80">
-                            {leaveDurationFa(r)}
-                            {r.leaveMinutes
-                              ? `${leaveDurationFa(r) ? " · " : ""}${fmtMinShort(r.leaveMinutes)}`
-                              : ""}
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex flex-col items-center gap-0.5 rounded-lg border border-fuchsia-400/25 bg-fuchsia-500/15 px-2 py-1 text-fuchsia-200">
+                            <span>{leaveTypeLabel(r.leaveType)}</span>
+                            <span className="text-[10px] font-semibold text-fuchsia-300/80">
+                              {leaveDurationFa(r)}
+                              {r.leaveMinutes
+                                ? `${leaveDurationFa(r) ? " · " : ""}${fmtMinShort(r.leaveMinutes)}`
+                                : ""}
+                            </span>
                           </span>
-                        </span>
+                          <button
+                            type="button"
+                            title="حذف مرخصی"
+                            aria-label="حذف مرخصی"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removeLeave(r)
+                            }}
+                            className="rounded-md border border-rose-300/30 bg-rose-500/20 px-1.5 py-0.5 text-xs font-black text-rose-200 hover:bg-rose-500/40"
+                          >
+                            ×
+                          </button>
+                        </div>
                       ) : (
                         "—"
                       )}
@@ -868,12 +904,24 @@ export default function AttendancePage() {
                   {fmtMin(timeline.earlyMinutes)}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center gap-2">
                 <span className="text-white/45">مرخصی</span>
-                <span className="font-bold text-purple-300">
-                  {timeline.leaveType
-                    ? `${leaveTypeLabel(timeline.leaveType)}${leaveDurationFa(timeline) ? ` (${leaveDurationFa(timeline)})` : ""}${timeline.leaveMinutes ? ` · ${fmtMin(timeline.leaveMinutes)}` : ""}`
-                    : "—"}
+                <span className="flex items-center gap-2">
+                  <span className="font-bold text-purple-300">
+                    {timeline.leaveType
+                      ? `${leaveTypeLabel(timeline.leaveType)}${leaveDurationFa(timeline) ? ` (${leaveDurationFa(timeline)})` : ""}${timeline.leaveMinutes ? ` · ${fmtMin(timeline.leaveMinutes)}` : ""}`
+                      : "—"}
+                  </span>
+                  {timeline.leaveType && (
+                    <button
+                      type="button"
+                      title="حذف مرخصی"
+                      onClick={() => removeLeave(timeline)}
+                      className="rounded-lg border border-rose-300/30 bg-rose-500/20 px-2 py-1 text-xs font-bold text-rose-200 hover:bg-rose-500/40"
+                    >
+                      حذف مرخصی
+                    </button>
+                  )}
                 </span>
               </div>
               <div className="flex justify-between">
