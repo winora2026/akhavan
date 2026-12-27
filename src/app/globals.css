@@ -320,6 +320,56 @@ body [class~="bg-black/5"] {
   background-color: rgba(255, 255, 255, 0.05) !important;
 }
 
+/* زمینه‌های روشنِ باقی‌مانده (خاکستری ۲۰۰/۳۰۰ و زرد/آبی/صورتی ۵۰) → ته‌رنگ تیره */
+body [class~="bg-gray-200"],
+body [class~="bg-gray-300"],
+body [class~="bg-slate-200"],
+body [class~="bg-slate-300"] {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+body [class~="bg-yellow-50"] {
+  background-color: rgba(250, 204, 21, 0.16) !important;
+}
+body [class~="bg-sky-50"] {
+  background-color: rgba(96, 165, 250, 0.16) !important;
+}
+body [class~="bg-rose-50"] {
+  background-color: rgba(248, 113, 113, 0.16) !important;
+}
+
+/* هاورِ زمینه‌های روشن → همان ته‌رنگ تیره تا متنِ روشن ناخوانا نشود */
+body [class~="hover:bg-yellow-50"]:hover,
+body [class~="focus:bg-yellow-50"]:focus {
+  background-color: rgba(250, 204, 21, 0.16) !important;
+}
+body [class~="hover:bg-gray-50"]:hover,
+body [class~="hover:bg-gray-100"]:hover,
+body [class~="hover:bg-gray-200"]:hover,
+body [class~="hover:bg-gray-300"]:hover,
+body [class~="focus:bg-gray-100"]:focus {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+body [class~="hover:bg-teal-50/40"]:hover,
+body [class~="hover:bg-teal-500/20"]:hover,
+body [class~="hover:bg-teal-500/30"]:hover,
+body [class~="hover:bg-teal-500/60"]:hover,
+body [class~="focus:bg-teal-50/40"]:focus {
+  background-color: rgba(45, 212, 191, 0.24) !important;
+}
+body [class~="hover:bg-sky-50"]:hover,
+body [class~="hover:bg-blue-50"]:hover {
+  background-color: rgba(96, 165, 250, 0.18) !important;
+}
+body [class~="hover:bg-red-50"]:hover,
+body [class~="hover:bg-rose-50"]:hover {
+  background-color: rgba(248, 113, 113, 0.18) !important;
+}
+body [class~="hover:bg-white/25"]:hover,
+body [class~="hover:bg-white/30"]:hover,
+body [class~="hover:bg-white/50"]:hover {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
 /* نوشته‌های تیره → روشن */
 body [class~="text-blue-950"],
 body [class~="text-sky-950"] {
