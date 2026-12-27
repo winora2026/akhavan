@@ -331,6 +331,17 @@ model ExitSlipItem {
   createdAt        DateTime  @default(now())
 }
 
+model Driver {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  nationalId  String?
+  phone       String?
+  vehicleName String?
+  plateNumber String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 // ====================== مالی / واریزی مشتریان ======================
 model BankAccount {
   id            String            @id @default(cuid())

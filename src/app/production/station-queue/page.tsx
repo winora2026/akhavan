@@ -558,6 +558,17 @@ export default function StationQueuePage() {
   const [vehicleName, setVehicleName] = useState("")
   const [plateNumber, setPlateNumber] = useState("")
   const [slipNotes, setSlipNotes] = useState("")
+  const [drivers, setDrivers] = useState<
+    {
+      id: string
+      name: string
+      nationalId?: string | null
+      phone?: string | null
+      vehicleName?: string | null
+      plateNumber?: string | null
+    }[]
+  >([])
+  const [selectedDriverId, setSelectedDriverId] = useState("")
 
   // تاریخچه‌ی خروج مشتریان: لیست مشتری‌ها (فریز) + برگه‌های مشتری انتخاب‌شده
   const [exitCustSearch, setExitCustSearch] = useState("")
@@ -576,6 +587,9 @@ export default function StationQueuePage() {
       const p = localStorage.getItem("exit-slip-paper")
       if (p === "A4" || p === "A5" || p === "A5L") setPaper(p)
     } catch {}
+  }, [])
+  useEffect(() => {
+    fetchDrivers()
   }, [])
   const changePaper = (p: "A4" | "A5" | "A5L") => {
     setPaper(p)
@@ -1174,6 +1188,25 @@ export default function StationQueuePage() {
     }
   }
 
+  const fetchDrivers = async () => {
+    try {
+      const res = await fetch("/api/drivers", { cache: "no-store" })
+      const data = await res.json()
+      if (res.ok && Array.isArray(data)) setDrivers(data)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const applyDriver = (d: any) => {
+    if (!d) return
+    setDriverName(d.name || "")
+    setDriverNationalId(d.nationalId || "")
+    setDriverPhone(d.phone || "")
+    setVehicleName(d.vehicleName || "")
+    setPlateNumber(d.plateNumber || "")
+  }
+
   // لیست مشتری‌های دارای سابقه‌ی خروج (از همه‌ی سوابق، نه فقط برگه‌های اخیر)
   const fetchExitCustomers = async (q: string) => {
     try {
@@ -1415,6 +1448,23 @@ export default function StationQueuePage() {
     if (!lockedCustomer || ids.length === 0) return
     try {
       setSavingExit(true)
+      // ذخیرهٔ اطلاعات راننده برای استفاده‌های بعدی
+      if (driverName.trim()) {
+        try {
+          await fetch("/api/drivers", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: driverName,
+              nationalId: driverNationalId,
+              phone: driverPhone,
+              vehicleName,
+              plateNumber,
+            }),
+          })
+          await fetchDrivers()
+        } catch {}
+      }
       const sample = displayPendingItems.find((i) =>
         ids.includes(i.productionItemId)
       )
@@ -4494,11 +4544,35 @@ export default function StationQueuePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 space-y-2" dir="rtl">
             <h2 className="font-black text-lg">راننده</h2>
+            <select
+              className="w-full border rounded-xl px-3 py-2 font-bold"
+              value={selectedDriverId}
+              onChange={(e) => {
+                const id = e.target.value
+                setSelectedDriverId(id)
+                const d = drivers.find((x) => x.id === id)
+                if (d) applyDriver(d)
+                else if (id === "") {
+                  // new driver: keep manual entry
+                }
+              }}
+            >
+              <option value="">-- انتخاب راننده ذخیره‌شده (یا جدید) --</option>
+              {drivers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                  {d.plateNumber ? ` (${d.plateNumber})` : ""}
+                </option>
+              ))}
+            </select>
             <input
               placeholder="نام"
               className="w-full border rounded-xl px-3 py-2 font-bold"
               value={driverName}
-              onChange={(e) => setDriverName(e.target.value)}
+              onChange={(e) => {
+                setDriverName(e.target.value)
+                setSelectedDriverId("")
+              }}
             />
             <input
               placeholder="کد ملی"
