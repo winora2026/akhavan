@@ -1004,3 +1004,21 @@ html body #invoice-print-area > table > tfoot > tr > td {
     box-shadow: none !important;
   }
 }
+
+/* دستگیره تغییر عرض ستون‌های جدول (کشیدن با ماوس) */
+table.col-resizable th {
+  position: relative;
+}
+table.col-resizable th::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 5;
+}
+table.col-resizable th:hover::after {
+  background: linear-gradient(to left, rgba(20, 184, 166, 0.4), transparent);
+}

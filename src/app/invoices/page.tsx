@@ -7,6 +7,7 @@ import DatePicker, { DateObject } from "react-multi-date-picker"
 import persian from "react-date-object/calendars/persian"
 import persian_fa from "react-date-object/locales/persian_fa"
 import customersSeedRaw from "../customers/customers-seed.json"
+import { useResizableColumns } from "@/lib/useResizableColumns"
 
 type OrderFromApi = {
   id: string
@@ -274,6 +275,38 @@ export default function InvoicesPage() {
   const [dayKey, setDayKey] = useState(() => new Date().toDateString())
   // بعد از بازیابی فیلترهای ذخیره‌شده true می‌شود؛ تا آن موقع چیزی ذخیره نمی‌شود (تا مقادیر اولیه روی ذخیره‌ها ننشینند)
   const [filtersReady, setFiltersReady] = useState(false)
+
+  const invoiceColumns = [
+    ...(canSyncSepidar ? ["select"] : []),
+    "row",
+    "customerCode",
+    "customer",
+    "orderNumber",
+    "customerOrderNumber",
+    "orderDate",
+    "invoiceDate",
+    "deliveryDate",
+    "priority",
+    "totalMeterage",
+    "totalQuantity",
+    "totalPrice",
+    "discountAmount",
+    "vatAmount",
+    "installationDate",
+    "salesRep",
+    "registrar",
+    "sepidar",
+    "sms",
+    "map",
+    "actions",
+  ]
+  const {
+    tableRef: resizeTableRef,
+    onHeaderMouseDown,
+    widths: colWidths,
+    allSized,
+    tableStyle,
+  } = useResizableColumns("invoicesTableColWidths_v1", invoiceColumns)
 
   // بازیابی فیلترهای قبلی (اگر کمتر از ۱۲ ساعت پیش ذخیره شده باشند)
   useEffect(() => {
@@ -979,35 +1012,89 @@ export default function InvoicesPage() {
               <label className="mb-0.5 block text-xs font-bold text-blue-900">
                 از تاریخ
               </label>
-              <DatePicker
-                value={fromDate}
-                onChange={setFromDate}
-                calendar={persian}
-                locale={persian_fa}
-                calendarPosition="bottom-right"
-                inputClass="w-full rounded-xl border border-teal-500/30 bg-white/50 px-3 py-1.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
-                containerClassName="w-full"
-                placeholder="از تاریخ"
-                portal
-                zIndex={1000}
-              />
+              <div className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <DatePicker
+                    value={fromDate}
+                    onChange={setFromDate}
+                    calendar={persian}
+                    locale={persian_fa}
+                    calendarPosition="bottom-right"
+                    inputClass="w-full rounded-xl border border-teal-500/30 bg-white/50 px-3 py-1.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
+                    containerClassName="w-full"
+                    placeholder="از تاریخ"
+                    portal
+                    zIndex={1000}
+                  />
+                </div>
+                <button
+                  type="button"
+                  title="پاک کردن تاریخ"
+                  aria-label="پاک کردن تاریخ"
+                  disabled={!fromDate}
+                  onClick={() => setFromDate(null)}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-300/60 bg-white/50 text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <svg
+                    className="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 7h16M9 7V5h6v2m-8 0 1 12h8l1-12M10 11v5M14 11v5"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
             <div className="md:col-span-2 relative z-30">
               <label className="mb-0.5 block text-xs font-bold text-blue-900">
                 تا تاریخ
               </label>
-              <DatePicker
-                value={toDate}
-                onChange={setToDate}
-                calendar={persian}
-                locale={persian_fa}
-                calendarPosition="bottom-right"
-                inputClass="w-full rounded-xl border border-teal-500/30 bg-white/50 px-3 py-1.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
-                containerClassName="w-full"
-                placeholder="تا تاریخ"
-                portal
-                zIndex={1000}
-              />
+              <div className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <DatePicker
+                    value={toDate}
+                    onChange={setToDate}
+                    calendar={persian}
+                    locale={persian_fa}
+                    calendarPosition="bottom-right"
+                    inputClass="w-full rounded-xl border border-teal-500/30 bg-white/50 px-3 py-1.5 text-sm font-semibold text-blue-950 focus:border-teal-500 focus:outline-none"
+                    containerClassName="w-full"
+                    placeholder="تا تاریخ"
+                    portal
+                    zIndex={1000}
+                  />
+                </div>
+                <button
+                  type="button"
+                  title="پاک کردن تاریخ"
+                  aria-label="پاک کردن تاریخ"
+                  disabled={!toDate}
+                  onClick={() => setToDate(null)}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-300/60 bg-white/50 text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <svg
+                    className="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 7h16M9 7V5h6v2m-8 0 1 12h8l1-12M10 11v5M14 11v5"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
             <div className="md:col-span-2">
               <label className="mb-0.5 block text-xs font-bold text-blue-900">
@@ -1046,9 +1133,23 @@ export default function InvoicesPage() {
               در حال بارگذاری...
             </p>
           ) : (
-            <table className="w-full text-[10px] text-blue-900 border-collapse">
+            <table
+              ref={resizeTableRef}
+              style={tableStyle}
+              className="col-resizable w-full text-[10px] text-blue-900 border-collapse [&_td]:overflow-hidden [&_th]:overflow-hidden"
+            >
+              {allSized && (
+                <colgroup>
+                  {invoiceColumns.map((k) => (
+                    <col key={k} style={{ width: colWidths[k] }} />
+                  ))}
+                </colgroup>
+              )}
               <thead className="sticky top-0 z-10 shadow-[0_1px_0_rgba(20,184,166,0.35)]">
-                <tr className="border-b border-teal-500/30 bg-teal-100 text-right">
+                <tr
+                  onMouseDown={onHeaderMouseDown}
+                  className="border-b border-teal-500/30 bg-teal-100 text-right"
+                >
                   {canSyncSepidar && (
                     <th className="px-0.5 py-1 font-bold text-center w-10">
                       <input
