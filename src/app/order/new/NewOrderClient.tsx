@@ -1798,7 +1798,7 @@ export default function NewOrderClient() {
     document.body.style.userSelect = "none"
   }
 
-  /** تغییر عرض و ارتفاع هر کادر با کشیدن گوشه‌ی پایین-چپ */
+  /** تغییر عرض هر کادر با کشیدن گوشه‌ی پایین-چپ (فقط عرض؛ ارتفاع خودکار می‌ماند) */
   const startCardWidthResize = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -1806,18 +1806,15 @@ export default function NewOrderClient() {
     if (!card) return
     const wrap = card.parentElement
     const startX = e.clientX
-    const startY = e.clientY
     const startRect = card.getBoundingClientRect()
     const startW = startRect.width
-    const startH = startRect.height
     const maxW = wrap ? wrap.getBoundingClientRect().width : startW
+    // ارتفاع ثابتِ قبلی (اگر باشد) پاک شود تا کادر با محتوا رشد کند و چیزی روی هم نیفتد
+    card.style.height = ""
     const onMove = (ev: MouseEvent) => {
       // صفحه RTL است؛ کشیدن به چپ عرض را بیشتر می‌کند
       const nextW = Math.min(maxW, Math.max(260, startW + (startX - ev.clientX)))
       card.style.width = `${Math.round(nextW)}px`
-      // کشیدن به پایین ارتفاع را بیشتر و به بالا کمتر می‌کند
-      const nextH = Math.max(120, startH + (ev.clientY - startY))
-      card.style.height = `${Math.round(nextH)}px`
     }
     const onUp = () => {
       document.body.style.cursor = ""
@@ -1825,7 +1822,7 @@ export default function NewOrderClient() {
       window.removeEventListener("mousemove", onMove)
       window.removeEventListener("mouseup", onUp)
     }
-    document.body.style.cursor = "nesw-resize"
+    document.body.style.cursor = "ew-resize"
     document.body.style.userSelect = "none"
     window.addEventListener("mousemove", onMove)
     window.addEventListener("mouseup", onUp)
@@ -3725,19 +3722,19 @@ export default function NewOrderClient() {
               style={isLgScreen ? { flex: `0 0 ${formPanelWidth}%`, maxWidth: `${formPanelWidth}%` } : undefined}
             >
               {/* اطلاعات سفارش — relative z-50 تا دراپ‌داون مشتری روی کارت‌های بعدی بیفتد */}
-              <div className="relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
+              <div className="@container relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
                 <div
                   onMouseDown={startCardWidthResize}
-                  title="برای تغییر عرض و ارتفاع این کادر بکشید"
-                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-nesw-resize items-end justify-start select-none"
+                  title="برای تغییر عرض این کادر بکشید"
+                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
                 >
                   <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                 </div>
                 <h2 className="mb-2 text-lg font-bold text-blue-950">اطلاعات سفارش</h2>
 
                 {/* ردیف ۱: نام مشتری (بزرگ‌تر) + شماره سفارش + شماره سفارش مشتری + گروه مشتری (کوچک‌تر) */}
-                <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mb-2">
-                  <div className="relative min-w-[180px] col-span-2 md:col-span-3" onClick={(e) => e.stopPropagation()}>
+                <div className="grid grid-cols-2 @2xl:grid-cols-6 gap-2 mb-2">
+                  <div className="relative min-w-0 col-span-2 @2xl:col-span-3" onClick={(e) => e.stopPropagation()}>
                     <label className={labelCompactClass}>نام مشتری</label>
                     <div className="flex gap-1.5">
                       <div className="relative flex-1">
@@ -3852,7 +3849,7 @@ export default function NewOrderClient() {
                 </div>
 
                 {/* ردیف ۲: خط تولید + اولویت + تاریخ سفارش + تاریخ تحویل */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+                <div className="grid grid-cols-2 @xl:grid-cols-4 gap-2 mb-2">
                   <div>
                     <label className={labelCompactClass}>خط تولید</label>
                     <select
@@ -3945,7 +3942,7 @@ export default function NewOrderClient() {
                 </div>
 
                 {/* ردیف ۳: نصب + تعداد کل + متراژ کل + جمع کالا */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
+                <div className="grid grid-cols-2 @xl:grid-cols-4 gap-2 items-end">
                   {/* نصب */}
                   <div>
                     <label className={labelCompactClass}>نصب</label>
@@ -4055,19 +4052,19 @@ export default function NewOrderClient() {
               </div>
 
               {/* افزودن / ویرایش قلم — z-60 تا دراپ‌داون کالا روی نوار پایین و جدول اقلام بیفتد */}
-              <div className="relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20">
+              <div className="@container relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20">
                 <div
                   onMouseDown={startCardWidthResize}
-                  title="برای تغییر عرض و ارتفاع این کادر بکشید"
-                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-nesw-resize items-end justify-start select-none"
+                  title="برای تغییر عرض این کادر بکشید"
+                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
                 >
                   <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                 </div>
                 <h2 className="mb-3 text-xl font-bold text-blue-950">
                   {editingItemId ? "ویرایش کالا" : "افزودن کالا جدید"}
                 </h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-[3.4fr_1.7fr_1.2fr_1fr_1fr_1fr_1fr_1.7fr] gap-3 items-end">
-                  <div className="col-span-2 md:col-span-4 lg:col-span-1 relative min-w-0" onClick={(e) => e.stopPropagation()}>
+                <div className="grid grid-cols-2 @md:grid-cols-4 @4xl:grid-cols-[3.4fr_1.7fr_1.2fr_1fr_1fr_1fr_1fr_1.7fr] gap-3 items-end">
+                  <div className="col-span-2 @md:col-span-4 @4xl:col-span-1 relative min-w-0" onClick={(e) => e.stopPropagation()}>
                     <label className={labelCompactClass}>نام کالا</label>
                     <input
                       ref={productRef}
@@ -4134,7 +4131,7 @@ export default function NewOrderClient() {
                       </div>
                     )}
                   </div>
-                  <div className="col-span-2 md:col-span-2 lg:col-span-1">
+                  <div className="col-span-2 @md:col-span-2 @4xl:col-span-1">
                     <label className={labelCompactClass}>قیمت واحد</label>
                     <input
                       ref={unitPriceRef}
@@ -4270,8 +4267,8 @@ export default function NewOrderClient() {
                 <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
                   <div
                     onMouseDown={startCardWidthResize}
-                    title="برای تغییر عرض و ارتفاع این کادر بکشید"
-                    className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-nesw-resize items-end justify-start select-none"
+                    title="برای تغییر عرض این کادر بکشید"
+                    className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
                   >
                     <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                   </div>
