@@ -30,6 +30,7 @@ const USER_OPTIONS: { username: string; label: string; group: string }[] = [
   { username: "سندبلاست", label: "ایستگاه سندبلاست", group: "تولید" },
   { username: "سوراخکاری", label: "ایستگاه سوراخکاری", group: "تولید" },
   { username: "سکوریت", label: "ایستگاه سکوریت", group: "تولید" },
+  { username: "نصب", label: "ایستگاه نصب", group: "تولید" },
 ]
 export default function LoginPage() {
   const router = useRouter()

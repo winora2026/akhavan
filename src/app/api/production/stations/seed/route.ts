@@ -50,19 +50,20 @@ const defaultStations: {
   { name: "سکوریت", code: "TEMPER", sortOrder: 20 },
   { name: "شست و شو", code: "WASH", sortOrder: 21 },
   { name: "بسته‌بندی", code: "PACK", sortOrder: 22 },
+  { name: "نصب", code: "INSTALL", sortOrder: 23 },
   {
     name: "انبار کالای نیمه‌ساخته",
     code: "WH1",
-    sortOrder: 23,
+    sortOrder: 24,
     renameFrom: ["انبار محصول یک", "انبار محصول 1"],
   },
   {
     name: "انبار آماده تحویل",
     code: "WH2",
-    sortOrder: 24,
+    sortOrder: 25,
     renameFrom: ["انبار محصول دو", "انبار محصول 2"],
   },
-  { name: "بارگیری", code: "LOAD", sortOrder: 25 },
+  { name: "بارگیری", code: "LOAD", sortOrder: 26 },
 ]
 
 /** ایستگاه‌های منسوخ که بعد از ادغام باید غیرفعال شوند */

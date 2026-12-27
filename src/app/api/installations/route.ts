@@ -17,7 +17,11 @@ function isReadyWh(name: string) {
   return n.includes("آماده تحویل") || n === norm("انبار محصول دو")
 }
 
-/** آیا سفارش «اجرت نصب» در خدمات اقلامش دارد؟ */
+/** آیا سفارش «اجرت نصب» یا «بسته‌بندی با نصب بیرون کارگاه» در خدمات اقلامش دارد؟ */
+function isPackagingTitle(title: string) {
+  const n = norm(title)
+  return n.includes("بسته") || n.includes("پکیج") || n.includes("پکيج") || n.includes("pack")
+}
 function hasInstallFee(items: { servicesData?: string | null }[]): boolean {
   for (const it of items) {
     const raw = it.servicesData
@@ -32,6 +36,11 @@ function hasInstallFee(items: { servicesData?: string | null }[]): boolean {
           String(s?.title || s?.name || s?.serviceName || s || "")
         )
         if (title.includes("اجرت") && title.includes("نصب")) return true
+        // بسته‌بندی با نصب بیرون کارگاه → نصب در محل مشتری
+        if (isPackagingTitle(title)) {
+          const note = norm(String(s?.note || ""))
+          if (note.includes("بيرون") || note.includes("بیرون")) return true
+        }
       }
     } catch {
       const n = norm(String(raw))

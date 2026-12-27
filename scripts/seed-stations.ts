@@ -24,6 +24,7 @@ const stations = [
   "سندبلاست",
   "سوراخکاری",
   "سکوریت",
+  "نصب",
 ]
 
 async function main() {

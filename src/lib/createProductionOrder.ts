@@ -165,6 +165,7 @@ function buildRouteStationNames(salesItem: any, includeCut = true): string[] {
   const route: string[] = includeCut ? ["برش"] : []
   const serviceStationSet = new Set<string>()
   let hasPackaging = false
+  let hasInsideInstall = false
 
   const serviceNames = collectServiceNames(salesItem)
   const extraText = [
@@ -214,10 +215,34 @@ function buildRouteStationNames(salesItem: any, includeCut = true): string[] {
     if (serviceStationSet.has(name)) route.push(name)
   }
 
+  // تشخیص نصب داخل کارگاه از روی یادداشت خدمت «بسته‌بندی»
+  try {
+    const sd =
+      typeof salesItem?.servicesData === "string"
+        ? JSON.parse(salesItem.servicesData)
+        : salesItem?.servicesData
+    if (Array.isArray(sd)) {
+      for (const s of sd) {
+        const title = String(s?.title || s?.name || "")
+        const mapped = mapServiceToStation(title)
+        if (mapped === "بسته بندی") {
+          const note = String(s?.note || "")
+          if (note.includes("داخل")) hasInsideInstall = true
+        }
+      }
+    }
+  } catch {}
+  const extraBlob = [salesItem?.notes, salesItem?.description, salesItem?.productName]
+    .filter(Boolean)
+    .map(String)
+    .join(" ")
+  if (extraBlob.includes("نصب داخل کارگاه")) hasInsideInstall = true
+
   route.push("شست و شو")
   // نورپردازی/فیتینگ بعد از شست و شو و قبل از انبارها انجام می‌شود
   if (serviceStationSet.has("LED")) route.push("LED")
   if (hasPackaging) route.push("بسته بندی")
+  if (hasInsideInstall) route.push("نصب")
   route.push("انبار کالای نیمه‌ساخته")
   route.push("انبار آماده تحویل")
   route.push("بارگیری")
@@ -299,6 +324,10 @@ function findStationId(
   if (n.includes("بسته")) {
     const pack = stations.find((s) => norm(s.name).includes("بسته"))
     if (pack) return pack.id
+  }
+  if (n === "نصب" || n.includes("نصب")) {
+    const inst = stations.find((s) => norm(s.name) === "نصب")
+    if (inst) return inst.id
   }
   return null
 }

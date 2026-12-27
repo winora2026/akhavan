@@ -199,6 +199,14 @@ const normalizeText = (value: string) => {
 // اگر نام خدمت در فایل seed شما متفاوت است، همین شرط را با نام/کد دقیق عوض کنید.
 const isSecurityWage = (title: string) => normalizeText(title).includes("اجرت سکوریت")
 
+// آیا این خدمت «بسته‌بندی» است؟ (برای باز شدن پاپ‌آپ انتخاب محل نصب)
+const isPackagingService = (title: string) => {
+  const n = normalizeText(title)
+  return n.includes("بسته") || n.includes("پکیج") || n.includes("پکيج") || n.includes("pack")
+}
+
+const INSTALL_LOCATION_OPTIONS = ["نصب داخل کارگاه", "نصب بیرون کارگاه"]
+
 // کلمات بی‌اثر در جستجوی خدمات؛ با حذف آن‌ها جستجوی «چند طول و چند عرض» هم
 // خدمات طول/عرض را پیدا می‌کند (چون در نام خدمت «چند» و «و» وجود ندارد)
 const SERVICE_SEARCH_STOPWORDS = new Set(["و", "با", "چند", "از", "به", "در", "های", "ها"])
@@ -782,6 +790,8 @@ export default function NewOrderClient() {
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null)
   // پاپ‌آپ انتخاب «با/بدون آرم استاندارد» هنگام ثبت «اجرت سکوریت»
   const [showLogoModal, setShowLogoModal] = useState(false)
+  // پاپ‌آپ انتخاب محل نصب هنگام ثبت «بسته‌بندی»
+  const [showInstallLocationModal, setShowInstallLocationModal] = useState(false)
   const [showInvoice, setShowInvoice] = useState(false)
   // وضعیت سفارشِ بارگذاری‌شده؛ اگر «فاکتور» باشد عنوان پیش‌نمایش و سند «فاکتور» می‌شود
   const [orderStatus, setOrderStatus] = useState("")
@@ -2275,6 +2285,10 @@ export default function NewOrderClient() {
       setShowLogoModal(true)
       return
     }
+    if (isPackagingService(svcTitle) && chosenNote === undefined) {
+      setShowInstallLocationModal(true)
+      return
+    }
     const count = parseFloat(svcCount) || 1
     // برای واحد «عددی»، اگر تعداد واحد خالی باشد ۱ حساب می‌شود (تا مبلغ صفر نشود)
     const unitQty = resolveUnitQty(svcUnit, calculatedUnitQuantity, svcUnitQuantity)
@@ -2294,7 +2308,11 @@ export default function NewOrderClient() {
       totalPrice: total ? total.toLocaleString("en-US") : "0",
       lengthCount: svcLengthCount,
       widthCount: svcWidthCount,
-      note: isSecurityWage(svcTitle) ? chosenNote : "",
+      note: isSecurityWage(svcTitle)
+        ? chosenNote
+        : isPackagingService(svcTitle)
+          ? chosenNote
+          : "",
     }
     if (editingServiceId) {
       setTempServices(tempServices.map((s) => (s.id === editingServiceId ? serviceData : s)))
@@ -5575,6 +5593,48 @@ export default function NewOrderClient() {
                   <button
                     type="button"
                     onClick={() => setShowLogoModal(false)}
+                    className="mt-4 w-full rounded-xl border border-gray-300 py-2.5 text-base font-bold text-blue-900 hover:bg-gray-100"
+                  >
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* پاپ‌آپ انتخاب محل نصب هنگام ثبت «بسته‌بندی»: داخل/بیرون کارگاه */}
+            {showInstallLocationModal && (
+              <div className="fixed inset-0 z-[165] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                <div
+                  onKeyDown={(e) => {
+                    if (e.key === "1" || e.key === "2") {
+                      e.preventDefault()
+                      setShowInstallLocationModal(false)
+                      addOrUpdateService(INSTALL_LOCATION_OPTIONS[Number(e.key) - 1])
+                    }
+                  }}
+                  className="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6"
+                >
+                  <h3 className="text-xl font-bold text-blue-950 mb-1">محل نصب</h3>
+                  <p className="text-sm text-blue-700 mb-4">یکی را انتخاب کنید (کلید ۱ یا ۲ هم کار می‌کند)</p>
+                  <div className="flex flex-col gap-3">
+                    {INSTALL_LOCATION_OPTIONS.map((opt, i) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        autoFocus={i === 0}
+                        onClick={() => {
+                          setShowInstallLocationModal(false)
+                          addOrUpdateService(opt)
+                        }}
+                        className="rounded-xl border border-teal-300 bg-teal-50 hover:bg-yellow-100 focus:bg-yellow-100 focus:ring-2 focus:ring-teal-300 focus:outline-none px-4 py-3 text-lg font-bold text-blue-900 text-right"
+                      >
+                        {i + 1}- {opt}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowInstallLocationModal(false)}
                     className="mt-4 w-full rounded-xl border border-gray-300 py-2.5 text-base font-bold text-blue-900 hover:bg-gray-100"
                   >
                     انصراف

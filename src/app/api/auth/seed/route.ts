@@ -38,6 +38,7 @@ const USERS: {
   { username: "قاب", displayName: "قاب", role: "production", stationName: "قاب" },
   { username: "خم کاری", displayName: "خم‌کاری", role: "production", stationName: "خم‌کاری" },
   { username: "سکوریت", displayName: "سکوریت", role: "production", stationName: "سکوریت" },
+  { username: "نصب", displayName: "نصب", role: "production", stationName: "نصب" },
   { username: "شست و شو", displayName: "شست و شو", role: "production", stationName: "شست و شو" },
   { username: "بسته بندی", displayName: "بسته‌بندی", role: "production", stationName: "بسته‌بندی" },
   {
