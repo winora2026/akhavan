@@ -121,6 +121,7 @@ type HistoryRow = {
 /** یک سفارش (چند قلم) در کارتابل یک ایستگاه */
 type OrderGroup = {
   key: string
+  productionOrderId: string
   orderNumber: string
   customerName: string
   priority: string
@@ -143,6 +144,15 @@ type OrderGroup = {
 }
 
 type SortState = { key: string; dir: "asc" | "desc" } | null
+
+/** وضعیت پیامک «آماده تحویل» هر سفارش تولید */
+type ReadySmsInfo = {
+  sms: "none" | "sent" | "failed" | "sending"
+  smsAt: string | null
+  smsNote: string | null
+  hasMobile: boolean
+  mobileMasked: string | null
+}
 
 /** مقایسه‌ی عدد/متن برای سورت ستون‌ها (متن فارسی با ترتیب عددی) */
 function compareValues(a: string | number, b: string | number, dir: "asc" | "desc") {
@@ -534,6 +544,10 @@ export default function StationQueuePage() {
 
   const [mainTab, setMainTab] = useState<"queue" | "exit">("queue")
 
+  // وضعیت پیامک «آماده تحویل» به تفکیک شناسه سفارش تولید
+  const [readySmsMap, setReadySmsMap] = useState<Record<string, ReadySmsInfo>>({})
+  const [sendingSmsPoId, setSendingSmsPoId] = useState<string | null>(null)
+
   // خروج
   const [exitFilter, setExitFilter] = useState<"pending" | "done">("pending")
   const [customerQuery, setCustomerQuery] = useState("")
@@ -657,6 +671,20 @@ export default function StationQueuePage() {
     setCheckedIds([])
     setSelectedReadyIds([])
   }, [openOrderKey, selectedStationId])
+
+  // وضعیت پیامک «آماده تحویل» فقط در کارتابل انبار آماده تحویل خوانده می‌شود
+  useEffect(() => {
+    if (!isReadyWhStation) return
+    void fetchReadySms()
+    const t = setInterval(() => void fetchReadySms(true), 60_000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReadyWhStation, selectedStationId])
+
+  useEffect(() => {
+    if (isReadyWhStation && openOrderKey) void fetchReadySms(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openOrderKey])
 
   // اسم اپراتور هر ایستگاه در همین مرورگر ذخیره می‌شود (جدا برای هر تب/ایستگاه)
   useEffect(() => {
@@ -918,6 +946,66 @@ export default function StationQueuePage() {
       }
     } catch (e) {
       console.error(e)
+    }
+  }
+
+  const fetchReadySms = async (silent = false) => {
+    try {
+      const res = await fetch("/api/production/ready-sms", { cache: "no-store" })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return
+      const map: Record<string, ReadySmsInfo> = {}
+      for (const r of Array.isArray(data.rows) ? data.rows : []) {
+        if (!r?.productionOrderId) continue
+        map[r.productionOrderId] = {
+          sms: r.sms || "none",
+          smsAt: r.smsAt ?? null,
+          smsNote: r.smsNote ?? null,
+          hasMobile: !!r.hasMobile,
+          mobileMasked: r.mobileMasked ?? null,
+        }
+      }
+      setReadySmsMap(map)
+    } catch (e) {
+      if (!silent) console.error(e)
+    }
+  }
+
+  const sendReadySmsForOrder = async (
+    poId: string,
+    orderNumber: string,
+    customerName: string
+  ) => {
+    if (!poId) {
+      alert("شناسه سفارش تولید پیدا نشد")
+      return
+    }
+    const info = readySmsMap[poId]
+    const again = info?.sms === "sent"
+    const question = again
+      ? `پیامک آماده تحویل سفارش ${orderNumber} قبلاً ارسال شده.\nدوباره برای ${customerName} ارسال شود؟`
+      : `پیامک «آماده تحویل» سفارش ${orderNumber} برای ${customerName} ارسال شود؟`
+    if (!confirm(question)) return
+    setSendingSmsPoId(poId)
+    try {
+      const res = await fetch("/api/production/ready-sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productionOrderId: poId, force: again }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.error || "خطا در ارسال پیامک")
+      } else if (data.mock) {
+        alert("حالت آزمایشی: پیامک واقعی ارسال نشد.")
+      } else {
+        alert("پیامک ارسال شد")
+      }
+      await fetchReadySms(true)
+    } catch {
+      alert("خطا در ارتباط با سرور")
+    } finally {
+      setSendingSmsPoId(null)
     }
   }
 
@@ -1612,6 +1700,7 @@ export default function StationQueuePage() {
       string,
       {
         key: string
+        productionOrderId: string
         orderNumber: string
         customerName: string
         priority: string
@@ -1636,6 +1725,7 @@ export default function StationQueuePage() {
       if (!g) {
         g = {
           key: gKey,
+          productionOrderId: pi.productionOrder.id,
           orderNumber,
           customerName: pi.productionOrder.order?.customer?.name || "—",
           priority: pi.productionOrder.priority || "عادی",
@@ -1675,6 +1765,7 @@ export default function StationQueuePage() {
       const names = Array.from(g.products)
       return {
         key: g.key,
+        productionOrderId: g.productionOrderId,
         orderNumber: g.orderNumber,
         customerName: g.customerName,
         priority: g.priority,
@@ -1913,6 +2004,96 @@ export default function StationQueuePage() {
       {sortMark(cur, key)}
     </th>
   )
+
+  /** سلول وضعیت پیامک «آماده تحویل» یک سفارش (فقط در کارتابل انبار آماده تحویل) */
+  const renderReadySmsCell = (
+    poId: string,
+    orderNumber: string,
+    customerName: string
+  ) => {
+    const info = readySmsMap[poId]
+    if (!info) {
+      return <span className="text-xs text-gray-500">—</span>
+    }
+    const busy = sendingSmsPoId === poId
+    if (info.sms === "sent") {
+      return (
+        <div className="flex flex-col items-center gap-1">
+          <span
+            className="inline-block rounded-lg bg-green-100 px-2 py-1 text-[11px] font-bold text-green-800"
+            title={info.smsNote || ""}
+          >
+            ✓ ارسال شد
+          </span>
+          {info.smsAt && (
+            <span className="text-[10px] text-gray-500">
+              {formatFaDate(info.smsAt)}
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={busy || !info.hasMobile}
+            onClick={(e) => {
+              e.stopPropagation()
+              void sendReadySmsForOrder(poId, orderNumber, customerName)
+            }}
+            className="text-[10px] font-bold text-sky-700 underline disabled:opacity-50"
+          >
+            {busy ? "..." : "ارسال مجدد"}
+          </button>
+        </div>
+      )
+    }
+    if (info.sms === "failed") {
+      return (
+        <div className="flex flex-col items-center gap-1">
+          <span
+            className="inline-block rounded-lg bg-red-100 px-2 py-1 text-[11px] font-bold text-red-800"
+            title={info.smsNote || "ارسال ناموفق"}
+          >
+            ناموفق
+          </span>
+          <button
+            type="button"
+            disabled={busy || !info.hasMobile}
+            onClick={(e) => {
+              e.stopPropagation()
+              void sendReadySmsForOrder(poId, orderNumber, customerName)
+            }}
+            className="rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-gray-400 px-2 py-1 text-[10px] font-bold text-white"
+          >
+            {busy ? "..." : "تلاش مجدد"}
+          </button>
+        </div>
+      )
+    }
+    if (info.sms === "sending") {
+      return <span className="text-[11px] font-bold text-amber-700">در حال ارسال...</span>
+    }
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <button
+          type="button"
+          disabled={busy || !info.hasMobile}
+          onClick={(e) => {
+            e.stopPropagation()
+            void sendReadySmsForOrder(poId, orderNumber, customerName)
+          }}
+          title={
+            info.hasMobile
+              ? "ارسال پیامک آماده تحویل به مشتری"
+              : "شماره موبایل مشتری ثبت نشده؛ در «مدیریت مشتریان» وارد کنید"
+          }
+          className="rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-2 py-1.5 text-[11px] font-bold text-white"
+        >
+          {busy ? "..." : "ارسال پیامک"}
+        </button>
+        {!info.hasMobile && (
+          <span className="text-[10px] font-bold text-red-700">موبایل ثبت نشده</span>
+        )}
+      </div>
+    )
+  }
 
   const checkedRows = sortedRows.filter((r) => checkedIds.includes(r.id))
   const allChecked =
@@ -2962,6 +3143,9 @@ export default function StationQueuePage() {
                           {sortTh("خدمات", "services", itemSort, setItemSort)}
                           {sortTh("توضیحات", "notes", itemSort, setItemSort)}
                           {sortTh("وضعیت", "status", itemSort, setItemSort)}
+                          {isReadyWhStation && (
+                            <th className={thS}>پیامک آماده تحویل</th>
+                          )}
                           <th className={thS}>عملیات</th>
                         </tr>
                       </thead>
@@ -3093,6 +3277,20 @@ export default function StationQueuePage() {
                                 </span>
                               )}
                             </td>
+                            {isReadyWhStation && (
+                              <td
+                                className="border border-gray-400 px-2 py-1 text-center"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {renderReadySmsCell(
+                                  row.productionItem.productionOrder.id,
+                                  row.productionItem.productionOrder.order?.orderNumber ||
+                                    "",
+                                  row.productionItem.productionOrder.order?.customer
+                                    ?.name || ""
+                                )}
+                              </td>
+                            )}
                             <td className="border border-gray-400 px-2 py-1 text-center">
                               <div className="flex flex-wrap justify-center gap-1">
                                 <button
@@ -3329,6 +3527,9 @@ export default function StationQueuePage() {
                         {sortTh("تاریخ سفارش", "orderDate", orderSort, setOrderSort)}
                         {sortTh("تاریخ تحویل", "deliveryDate", orderSort, setOrderSort)}
                         {sortTh("خدمات", "services", orderSort, setOrderSort)}
+                        {isReadyWhStation && (
+                          <th className={thS}>پیامک آماده تحویل</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -3410,6 +3611,18 @@ export default function StationQueuePage() {
                               <div>… (+{g.servicesSummary.length - 3})</div>
                             )}
                           </td>
+                          {isReadyWhStation && (
+                            <td
+                              className="border border-gray-400 px-2 py-1 text-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {renderReadySmsCell(
+                                g.productionOrderId,
+                                g.orderNumber,
+                                g.customerName
+                              )}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
