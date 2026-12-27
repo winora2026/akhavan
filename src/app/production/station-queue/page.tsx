@@ -152,6 +152,8 @@ type ReadySmsInfo = {
   smsNote: string | null
   hasMobile: boolean
   mobileMasked: string | null
+  eligible: boolean
+  eligibleReason: string | null
 }
 
 /** مقایسه‌ی عدد/متن برای سورت ستون‌ها (متن فارسی با ترتیب عددی) */
@@ -951,7 +953,7 @@ export default function StationQueuePage() {
 
   const fetchReadySms = async (silent = false) => {
     try {
-      const res = await fetch("/api/production/ready-sms", { cache: "no-store" })
+      const res = await fetch("/api/production/ready-sms?scope=ready-warehouse", { cache: "no-store" })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return
       const map: Record<string, ReadySmsInfo> = {}
@@ -963,6 +965,8 @@ export default function StationQueuePage() {
           smsNote: r.smsNote ?? null,
           hasMobile: !!r.hasMobile,
           mobileMasked: r.mobileMasked ?? null,
+          eligible: r.eligible !== false,
+          eligibleReason: r.eligibleReason ?? null,
         }
       }
       setReadySmsMap(map)
@@ -2013,7 +2017,21 @@ export default function StationQueuePage() {
   ) => {
     const info = readySmsMap[poId]
     if (!info) {
-      return <span className="text-xs text-gray-500">—</span>
+      const busy = sendingSmsPoId === poId
+      return (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={(e) => {
+            e.stopPropagation()
+            void sendReadySmsForOrder(poId, orderNumber, customerName)
+          }}
+          title="ارسال پیامک آماده تحویل به مشتری"
+          className="rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-2 py-1.5 text-[11px] font-bold text-white"
+        >
+          {busy ? "..." : "ارسال پیامک"}
+        </button>
+      )
     }
     const busy = sendingSmsPoId === poId
     if (info.sms === "sent") {
@@ -2074,15 +2092,17 @@ export default function StationQueuePage() {
       <div className="flex flex-col items-center gap-1">
         <button
           type="button"
-          disabled={busy || !info.hasMobile}
+          disabled={busy || !info.hasMobile || !info.eligible}
           onClick={(e) => {
             e.stopPropagation()
             void sendReadySmsForOrder(poId, orderNumber, customerName)
           }}
           title={
-            info.hasMobile
-              ? "ارسال پیامک آماده تحویل به مشتری"
-              : "شماره موبایل مشتری ثبت نشده؛ در «مدیریت مشتریان» وارد کنید"
+            !info.eligible
+              ? info.eligibleReason || "هنوز همه‌ی قطعه‌ها از انبار نیمه‌ساخته رد نشده‌اند"
+              : info.hasMobile
+                ? "ارسال پیامک آماده تحویل به مشتری"
+                : "شماره موبایل مشتری ثبت نشده؛ در «مدیریت مشتریان» وارد کنید"
           }
           className="rounded-lg bg-sky-600 hover:bg-sky-700 disabled:bg-gray-400 disabled:cursor-not-allowed px-2 py-1.5 text-[11px] font-bold text-white"
         >
@@ -2090,6 +2110,11 @@ export default function StationQueuePage() {
         </button>
         {!info.hasMobile && (
           <span className="text-[10px] font-bold text-red-700">موبایل ثبت نشده</span>
+        )}
+        {info.hasMobile && !info.eligible && (
+          <span className="text-[10px] font-bold text-amber-700" title={info.eligibleReason || ""}>
+            هنوز آماده تحویل نیست
+          </span>
         )}
       </div>
     )

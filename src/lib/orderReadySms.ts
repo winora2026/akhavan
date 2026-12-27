@@ -38,6 +38,9 @@ export type ReadyOrderRow = {
   sms: "none" | "sent" | "failed" | "sending"
   smsAt: string | null
   smsNote: string | null
+  /** آیا همه‌ی قطعه‌های سفارش از انبار نیمه‌ساخته رد شده‌اند (شرط ارسال پیامک) */
+  eligible?: boolean
+  eligibleReason?: string | null
 }
 
 function norm(s: string) {
@@ -343,4 +346,83 @@ export async function listReadyForDeliveryOrders(
 
   rows.sort((a, b) => (b.readyAt || "").localeCompare(a.readyAt || ""))
   return rows.slice(0, limit)
+}
+
+/**
+ * وضعیت پیامک «آماده تحویل» برای همه‌ی سفارش‌هایی که قطعه‌ای در انبار آماده تحویل دارند
+ * (حتی اگر همه‌ی قطعه‌ها از نیمه‌ساخته رد نشده باشند یا قدیمی‌تر از ۴۵ روز باشند).
+ * برای نمایش ستون پیامک در کارتابل انبار آماده تحویل.
+ */
+export async function listReadyWarehouseSmsStatus(): Promise<ReadyOrderRow[]> {
+  const readyStations = await prisma.productionStation.findMany({
+    where: { OR: [{ name: { contains: "آماده تحویل" } }, { name: "انبار محصول دو" }] },
+    select: { id: true },
+  })
+  const readyIds = readyStations.map((s) => s.id)
+  if (readyIds.length === 0) return []
+
+  const openRows = await prisma.productionItemStation.findMany({
+    where: { stationId: { in: readyIds }, status: { not: "تکمیل شده" } },
+    select: { productionItem: { select: { productionOrderId: true } } },
+  })
+  const ids = Array.from(new Set(openRows.map((r) => r.productionItem.productionOrderId)))
+  if (ids.length === 0) return []
+
+  const orders: any[] = await prisma.productionOrder.findMany({
+    where: { id: { in: ids } },
+    include: poInclude,
+  })
+  const history = await prisma.productionHistory.findMany({
+    where: { productionOrderId: { in: ids }, action: HISTORY_ACTION },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  })
+
+  const rows: ReadyOrderRow[] = []
+  for (const po of orders) {
+    if (!po.order) continue
+    const check = semiCheck(po)
+    const warehousePending = (po.items || []).filter((it: any) => {
+      const r = (it.stations || []).find((s: any) => isReadyStation(s.station?.name || ""))
+      return r && r.status !== "تکمیل شده"
+    }).length
+    const customer: any = po.order.customer
+    const mobile = await resolveMobile(customer)
+
+    const h = history.filter((x) => x.productionOrderId === po.id)
+    const sent = h.filter((x) => x.newStatus === ST_SENT)
+    const failed = h.filter((x) => x.newStatus === ST_FAILED)
+    let sms: ReadyOrderRow["sms"] = "none"
+    let smsAt: Date | null = null
+    let smsNote: string | null = null
+    if (sent.length > 0) {
+      const last = sent[sent.length - 1]
+      sms = "sent"
+      smsAt = last.createdAt
+      smsNote = last.description || null
+    } else if (h.some(isSendingFresh)) {
+      sms = "sending"
+    } else if (failed.length > 0) {
+      const last = failed[failed.length - 1]
+      sms = "failed"
+      smsAt = last.createdAt
+      smsNote = last.description || null
+    }
+
+    rows.push({
+      productionOrderId: po.id,
+      orderNumber: po.order.orderNumber,
+      customerName: customer?.name || "—",
+      itemCount: (po.items || []).length,
+      readyAt: null,
+      warehousePending,
+      hasMobile: !!mobile,
+      mobileMasked: mobile ? `${mobile.slice(0, 4)}***${mobile.slice(-4)}` : null,
+      sms,
+      smsAt: smsAt ? smsAt.toISOString() : null,
+      smsNote,
+      eligible: check.ok,
+      eligibleReason: check.ok ? null : check.reason || null,
+    })
+  }
+  return rows
 }

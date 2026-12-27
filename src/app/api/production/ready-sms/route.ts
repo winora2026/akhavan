@@ -1,15 +1,23 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getSession } from "@/lib/auth"
-import { listReadyForDeliveryOrders, sendReadySmsManually } from "@/lib/orderReadySms"
+import {
+  listReadyForDeliveryOrders,
+  listReadyWarehouseSmsStatus,
+  sendReadySmsManually,
+} from "@/lib/orderReadySms"
 
 // لیست سفارش‌های «آماده تحویل» همراه با وضعیت پیامک
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await getSession()
     if (!session) {
       return NextResponse.json({ error: "ابتدا وارد سیستم شوید" }, { status: 401 })
     }
-    const rows = await listReadyForDeliveryOrders()
+    const scope = req.nextUrl.searchParams.get("scope")
+    const rows =
+      scope === "ready-warehouse"
+        ? await listReadyWarehouseSmsStatus()
+        : await listReadyForDeliveryOrders()
     return NextResponse.json({
       rows,
       autoEnabled: process.env.READY_SMS_ENABLED === "true",
