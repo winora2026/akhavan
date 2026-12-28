@@ -387,6 +387,13 @@ function BoxSchematic({
   const Ct: P = { x: C.x, y: C.y - hz }
   const Dt: P = { x: D.x, y: D.y - hz }
 
+  // برای باکس‌های بلند ممکن است بالای شکل از کادر بیرون بزند؛
+  // محدودهٔ SVG و کارت سفید را تا جا شدن کامل شکل بالا می‌بریم.
+  const boxTopY = Ct.y
+  const viewTop = Math.min(8, Math.round(boxTopY - 18))
+  const viewBottom = 512
+  const viewHeight = viewBottom - viewTop
+
   const svgId = `glass-${boxType}-${glassName}-${L}-${W}-${H}-${label || "box"}`.replace(/[^a-zA-Z0-9_-]/g, "-")
   const pstr = (pts: P[]) => pts.map(p => `${p.x},${p.y}`).join(" ")
   const add = (p: P, dx: number, dy: number): P => ({ x: p.x + dx, y: p.y + dy })
@@ -506,9 +513,9 @@ function BoxSchematic({
   return (
     <div className="w-full flex flex-col items-center">
       <svg
-        viewBox="0 0 760 520"
+        viewBox={`0 ${viewTop} 760 ${viewHeight}`}
         width={760 * zoom}
-        height={520 * zoom}
+        height={viewHeight * zoom}
         className="max-w-full"
         role="img"
         aria-label={`${jointTitle} - ${L}×${W}×${H} سانتی‌متر`}
@@ -532,7 +539,7 @@ function BoxSchematic({
           </filter>
         </defs>
 
-        <rect x="8" y="8" width="744" height="504" rx="20" fill="#ffffff" />
+        <rect x="8" y={viewTop} width="744" height={viewHeight} rx="20" fill="#ffffff" />
         <rect x="500" y="25" width={isMiter ? 260 : 255} height="38" rx="12" fill={isMiter ? "#fff7ed" : "#ecfeff"} stroke={isMiter ? "#d97706" : col.rim} strokeWidth="1.2" />
         <text x="627" y="50" textAnchor="middle" fontSize="15" fontWeight="800" fill={isMiter ? "#9a3412" : col.stroke} style={{ fontFamily: "Vazirmatn, Tahoma, sans-serif" }}>
           {jointTitle}
