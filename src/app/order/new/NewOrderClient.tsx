@@ -637,11 +637,16 @@ export default function NewOrderClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const editId = searchParams.get("edit")
+  // کپی از یک فاکتور/سفارش موجود: همان اقلام و خدمات در فرم «سفارش جدید» پر می‌شود
+  // (سفارش اصلی دست‌نخورده می‌ماند و با ذخیره، سفارش جدیدی ساخته می‌شود)
+  const copyFromId = searchParams.get("copy")
   // پیش‌نمایش کامل پیش‌فاکتور داخل صفحه‌ی «فاکتورها» (iframe): فقط مودال پیش‌فاکتور نشان داده می‌شود
   const embedPreview = searchParams.get("preview") === "1"
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null)
   // نمایش نوار اطلاع‌رسانی وقتی پیش‌نویس ذخیره‌شده هنگام باز شدن صفحه بازیابی می‌شود
   const [draftNotice, setDraftNotice] = useState(false)
+  // شماره‌ی فاکتور مبدأ در حالت کپی (برای نمایش در نوار اطلاع‌رسانی)
+  const [copySourceNumber, setCopySourceNumber] = useState("")
   const [orderDate, setOrderDate] = useState<any>(null)
   const [deliveryDate, setDeliveryDate] = useState<any>(null)
   // نحوه‌ی محاسبه‌ی تاریخ تحویل: "4"/"7"/"10"/"15"/"30" = خودکار بر اساس روز کاری، "manual" = انتخاب دستی
@@ -1045,7 +1050,7 @@ export default function NewOrderClient() {
   // صورت تاریخ سفارش به‌صورت خودکار روی «امروز» تنظیم می‌شود (بدون نیاز به باز کردن تقویم).
   // حالت ویرایش سفارش در افکت بارگذاری سفارش (پایین‌تر) مدیریت می‌شود.
   useEffect(() => {
-    if (editId) return
+    if (editId || copyFromId) return
     if (searchParams.get("fromBoxDesign") === "1") {
       draftRestoredRef.current = true
       return
@@ -1068,13 +1073,13 @@ export default function NewOrderClient() {
   // اگر سفارش در تب/پنجره‌ی دیگری ثبت شود، event همان‌جا این‌جا دریافت می‌شود و ذخیره‌ی
   // خودکار این نمونه غیرفعال می‌شود تا فرم بازمانده، پیش‌نویس پاک‌شده را دوباره نسازد
   useEffect(() => {
-    if (editId || embedPreview) return
+    if (editId || copyFromId || embedPreview) return
     const onStorage = (e: StorageEvent) => {
       if (e.key === DRAFT_CLEARED_KEY) draftRestoredRef.current = false
     }
     window.addEventListener("storage", onStorage)
     return () => window.removeEventListener("storage", onStorage)
-  }, [editId, embedPreview])
+  }, [editId, copyFromId, embedPreview])
 
   // دور ریختن پیش‌نویس بازیابی‌شده و شروع فرم کاملاً تازه
   const discardDraftAndStartFresh = () => {
@@ -1208,10 +1213,13 @@ export default function NewOrderClient() {
   }, [orderDate, deliveryDateMode])
 
   useEffect(() => {
-    if (!editId) return
+    const sourceId = editId || copyFromId
+    if (!sourceId) return
+    const isCopy = !editId && !!copyFromId
     // اگر برای همین سفارش پیش‌نویسِ ذخیره‌شده‌ای هست (کاربر وسط ویرایش به صفحه‌ی دیگر رفته بوده)،
     // همان بازیابی می‌شود و دوباره از سرور خوانده نمی‌شود تا تغییرات ناتمامش از بین نرود.
-    if (!embedPreview) {
+    // در حالت کپی، فرم همیشه از روی سفارش مبدأ پر می‌شود.
+    if (!isCopy && !embedPreview) {
       const d = readDraft(orderDraftKey(editId))
       if (d && String(d.editingOrderId) === String(editId)) {
         applyDraft(d)
@@ -1224,20 +1232,25 @@ export default function NewOrderClient() {
     }
     ;(async () => {
       try {
-        const res = await fetch(`/api/orders/${editId}`)
+        const res = await fetch(`/api/orders/${sourceId}`)
         if (!res.ok) throw new Error("خطا در دریافت سفارش")
         const order = await res.json()
 
-        setEditingOrderId(order.id)
-        setOrderStatus(order.status || "")
-        setOrderNumber(order.orderNumber)
-        setCustomerOrderNumber(order.customerOrderNumber || "—")
+        if (isCopy) {
+          // شماره‌ی فاکتور اصلی دست‌نخورده می‌ماند؛ فقط برای اطلاع کاربر نمایش داده می‌شود
+          setCopySourceNumber(String(order.orderNumber || ""))
+        } else {
+          setEditingOrderId(order.id)
+          setOrderStatus(order.status || "")
+          setOrderNumber(order.orderNumber)
+          setCustomerOrderNumber(order.customerOrderNumber || "—")
+        }
         setCustomerName(order.customer?.name || "")
         setCustomerSearch(order.customer?.name || "")
         setCustomerGroup(order.customer?.customerGroup || "همکار")
         setCustomerPhone(pickPhone(order.customer?.mobile, order.customer?.phone, order.customer?.cellphone, order.customer?.mobileNumber, Array.isArray(order.customer?.phones) ? order.customer.phones[0] : ""))
         setPriority(order.priority || "عادی")
-        if (order.salesRep) {
+        if (order.salesRep && !isCopy) {
           setSalesRep(order.salesRep)
         }
         // خط تولید در ستون جدا ذخیره نمی‌شود و داخل notes با قالب «خط تولید: ...» نگه داشته می‌شود؛
@@ -1327,14 +1340,15 @@ export default function NewOrderClient() {
         setQuantityLocked(true)
         setMeterageLocked(true)
         // از این لحظه به بعد، تغییرات فرم ویرایش به‌عنوان پیش‌نویس ذخیره می‌شود
-        draftRestoredRef.current = true
-        if (searchParams.get("preview") === "1") setShowInvoice(true)
+        // (در حالت کپی پیش‌نویسِ صفحه‌ی «سفارش جدید» را بازنویسی نمی‌کنیم)
+        if (!isCopy) draftRestoredRef.current = true
+        if (!isCopy && searchParams.get("preview") === "1") setShowInvoice(true)
       } catch (err) {
         console.error(err)
-        alert("خطا در بارگذاری سفارش برای ویرایش")
+        alert(isCopy ? "خطا در بارگذاری فاکتور برای کپی" : "خطا در بارگذاری سفارش برای ویرایش")
       }
     })()
-  }, [editId])
+  }, [editId, copyFromId])
 
   // دریافت مشتری، اقلام، خدمات (توضیحات لبه) و عکس طرح از صفحه‌ی «طراحی باکس»
   // (وقتی از آنجا روی «ارسال به پیش‌فاکتور» کلیک شده باشد). فقط زمانی اجرا می‌شود
@@ -2731,8 +2745,10 @@ export default function NewOrderClient() {
       // گذاشته می‌شود تا تب‌های دیگرِ باز، پیش‌نویس پاک‌شده را بازنویسی نکنند
       try {
         draftRestoredRef.current = false
-        localStorage.removeItem(orderDraftKey(editId))
-        if (!editId) localStorage.setItem(DRAFT_CLEARED_KEY, String(Date.now()))
+        if (!copyFromId) {
+          localStorage.removeItem(orderDraftKey(editId))
+          if (!editId) localStorage.setItem(DRAFT_CLEARED_KEY, String(Date.now()))
+        }
       } catch (err) {
         console.error(err)
       }
@@ -2745,7 +2761,10 @@ export default function NewOrderClient() {
 
       // بعد از ذخیره از این صفحه خارج نمی‌شویم؛ پیش‌نمایش پیش‌فاکتور باز می‌شود تا
       // کاربر همان‌جا پرینت/بررسی کند و در صورت تغییر تخفیف/رسمی/اضافات دوباره ذخیره کند.
-      if (!editingOrderId && result.order?.id) setEditingOrderId(result.order.id)
+      if (!editingOrderId && result.order?.id) {
+        setEditingOrderId(result.order.id)
+        if (copyFromId) setCopySourceNumber("")
+      }
       if (!embedPreview) setShowInvoice(true)
     } catch (error) {
       console.error(error)
@@ -3661,7 +3680,9 @@ export default function NewOrderClient() {
           {/* هدر */}
           <div className="mb-3 flex items-center justify-between rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-4 shadow-lg border border-teal-500/20">
             <div className="flex-1 text-center">
-              <h1 className="text-3xl font-bold text-blue-950">ثبت سفارش جدید</h1>
+              <h1 className="text-3xl font-bold text-blue-950">
+                {copyFromId ? "کپی فاکتور" : "ثبت سفارش جدید"}
+              </h1>
               <p className="text-lg font-bold text-blue-900 mt-1">نرم‌افزار اخوان | شیشه و آینه</p>
             </div>
             <div className="flex gap-3">
@@ -3683,7 +3704,7 @@ export default function NewOrderClient() {
                       localStorage.removeItem(orderDraftKey(editId))
                     } catch {}
                   }
-                  router.push("/order")
+                  router.push(copyFromId ? "/invoices" : "/order")
                 }}
                 className="rounded-xl border border-teal-500/30 bg-white/30 px-7 py-3.5 text-xl font-bold text-blue-900 hover:bg-white/50 transition"
               >
@@ -3691,6 +3712,14 @@ export default function NewOrderClient() {
               </button>
             </div>
           </div>
+
+          {copyFromId && copySourceNumber && (
+            <div className="mb-3 rounded-2xl border border-teal-300 bg-teal-50/95 p-3 shadow-md">
+              <p className="text-sm font-bold text-teal-900">
+                کپی از فاکتور شماره <strong>{copySourceNumber}</strong> — همه‌ی اقلام، خدمات، توضیحات و نقشه‌ها کپی شد. مشتری را بررسی یا تغییر دهید و «ذخیره» بزنید تا فاکتور جدیدی ساخته شود. (فاکتور اصلی تغییری نمی‌کند.)
+              </p>
+            </div>
+          )}
 
           {draftNotice && !editId && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/95 p-3 shadow-md">

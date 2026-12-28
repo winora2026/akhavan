@@ -1446,6 +1446,14 @@ export default function InvoicesPage() {
                           >
                             ویرایش
                           </Link>
+                          <Link
+                            href={`/order/new?copy=${item.id}`}
+                            className="inline-block rounded-lg bg-teal-500/20 hover:bg-teal-500/40 px-2 py-1 text-[11px] font-bold text-teal-900 transition focus:ring-2 focus:ring-teal-400"
+                            onClick={(e) => e.stopPropagation()}
+                            title="کپی کل فاکتور (اقلام، خدمات، توضیحات و نقشه‌ها) برای مشتری دیگر"
+                          >
+                            کپی فاکتور
+                          </Link>
                           {canSyncSepidar && (
                             <button
                               type="button"
