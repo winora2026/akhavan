@@ -1259,21 +1259,31 @@ export default function PreInvoicesPage() {
                         className="p-1 text-center"
                         onDoubleClick={(e) => e.stopPropagation()}
                       >
-                        {!isInv ? (
+                        <div className="flex flex-col items-center gap-1">
+                          {!isInv ? (
+                            <Link
+                              href={`/order/new?edit=${item.id}`}
+                              className="inline-block rounded-lg bg-blue-500/20 hover:bg-blue-500/40 px-3 py-1.5 text-xs font-bold text-blue-900 transition focus:ring-2 focus:ring-blue-400"
+                            >
+                              ویرایش
+                            </Link>
+                          ) : (
+                            <Link
+                              href="/invoices"
+                              className="inline-block rounded-lg bg-gray-200/60 hover:bg-gray-300/60 px-3 py-1.5 text-xs font-bold text-blue-900 transition"
+                            >
+                              لیست فاکتور
+                            </Link>
+                          )}
                           <Link
-                            href={`/order/new?edit=${item.id}`}
-                            className="inline-block rounded-lg bg-blue-500/20 hover:bg-blue-500/40 px-3 py-1.5 text-xs font-bold text-blue-900 transition focus:ring-2 focus:ring-blue-400"
+                            href={`/order/new?copy=${item.id}&from=order`}
+                            className="inline-block rounded-lg bg-teal-500/20 hover:bg-teal-500/40 px-3 py-1.5 text-xs font-bold text-teal-900 transition focus:ring-2 focus:ring-teal-400"
+                            onClick={(e) => e.stopPropagation()}
+                            title="کپی کل پیش‌فاکتور (اقلام، خدمات، توضیحات و نقشه‌ها) برای مشتری دیگر"
                           >
-                            ویرایش
+                            کپی
                           </Link>
-                        ) : (
-                          <Link
-                            href="/invoices"
-                            className="inline-block rounded-lg bg-gray-200/60 hover:bg-gray-300/60 px-3 py-1.5 text-xs font-bold text-blue-900 transition"
-                          >
-                            لیست فاکتور
-                          </Link>
-                        )}
+                        </div>
                       </td>
                       <td
                         className="p-1 text-center"

@@ -3704,7 +3704,13 @@ export default function NewOrderClient() {
                       localStorage.removeItem(orderDraftKey(editId))
                     } catch {}
                   }
-                  router.push(copyFromId ? "/invoices" : "/order")
+                  router.push(
+                    copyFromId
+                      ? searchParams.get("from") === "order"
+                        ? "/order"
+                        : "/invoices"
+                      : "/order"
+                  )
                 }}
                 className="rounded-xl border border-teal-500/30 bg-white/30 px-7 py-3.5 text-xl font-bold text-blue-900 hover:bg-white/50 transition"
               >
