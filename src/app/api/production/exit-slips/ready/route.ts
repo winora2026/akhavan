@@ -165,9 +165,16 @@ export async function GET(req: Request) {
         productionItemId: { in: prodItems.map((r) => r.id) },
         exitSlip: { status: { not: "ابطال" } },
       },
-      select: { productionItemId: true },
+      select: { productionItemId: true, quantity: true },
     })
     const exitedIds = new Set(exitedRows.map((r) => r.productionItemId))
+    const exitedQtyByItem = new Map<string, number>()
+    for (const r of exitedRows) {
+      exitedQtyByItem.set(
+        r.productionItemId,
+        (exitedQtyByItem.get(r.productionItemId) || 0) + (r.quantity || 0)
+      )
+    }
 
     const sinceTime = SHOW_ITEMS_SINCE
       ? new Date(SHOW_ITEMS_SINCE).getTime()
@@ -197,7 +204,8 @@ export async function GET(req: Request) {
       // حتی اگر قبلاً در برگهٔ خروج ثبت شده باشد، باید در لیست دیده شود.
       const reworked =
         (!!readyRow && !isClosed(readyRow.status)) ||
-        (!!loadingRow && loadingRow.status === "در حال انجام")
+        (!!loadingRow && loadingRow.status === "در حال انجام") ||
+        (exitedIds.has(item.id) && item.status !== "تکمیل‌شده")
       if (exitedIds.has(item.id) && !reworked) continue
       const readyDone = readyRow?.status === "تکمیل شده"
       const loadingDone = loadingRow?.status === "تکمیل شده"
@@ -208,7 +216,7 @@ export async function GET(req: Request) {
         !(readyRow && !readyDone) &&
         (loadingRow.status === "در حال انجام" || loadingDone)
 
-      const stage: Stage = inLoading ? "loading" : readyDone ? "ready" : "pending"
+      let stage: Stage = inLoading ? "loading" : readyDone ? "ready" : "pending"
 
       // ایستگاهِ واقعیِ در انتظار: اولین خدمتی که هنوز رد نشده است، نه ایستگاه بعدیِ مسیر.
       // انبار آماده تحویل و بارگیری ایستگاه فیزیکی نیستند و در نام‌گذاری «در انتظار» نمی‌آیند.
@@ -230,6 +238,9 @@ export async function GET(req: Request) {
             !isRowClosed(s)
         )
         .sort((a, b) => a.sequence - b.sequence)
+      const partiallyExited =
+        exitedIds.has(item.id) && item.status !== "تکمیل‌شده"
+      if (partiallyExited && blockers.length > 0) stage = "pending"
       const pendingStation = blockers[0]?.station?.name || null
       const statusText =
         stage === "loading"
@@ -278,19 +289,26 @@ export async function GET(req: Request) {
         productName: item.productName,
         length: item.length,
         width: item.width,
-        quantity:
-          row.stage === "loading"
-            ? (() => {
-                const lr = item.stations.find((s: any) =>
-                  loadingIds.includes(s.stationId)
-                )
-                const avail =
-                  lr && (lr.quantityIn ?? 0) > (lr.quantityOut ?? 0)
-                    ? (lr.quantityIn ?? 0) - (lr.quantityOut ?? 0)
-                    : 0
-                return avail > 0 ? avail : item.quantity
-              })()
-            : item.quantity,
+        quantity: (() => {
+          if (row.stage === "loading") {
+            const lr = item.stations.find((s: any) =>
+              loadingIds.includes(s.stationId)
+            )
+            const avail =
+              lr && (lr.quantityIn ?? 0) > (lr.quantityOut ?? 0)
+                ? (lr.quantityIn ?? 0) - (lr.quantityOut ?? 0)
+                : 0
+            return avail > 0 ? avail : item.quantity
+          }
+          const partiallyExited =
+            exitedIds.has(item.id) && item.status !== "تکمیل‌شده"
+          if (partiallyExited && row.stage === "pending") {
+            const rem =
+              (item.quantity || 0) - (exitedQtyByItem.get(item.id) || 0)
+            return rem > 0 ? rem : item.quantity
+          }
+          return item.quantity
+        })(),
         meterage: item.meterage,
         orderId: order?.id,
         orderNumber: order?.orderNumber,
