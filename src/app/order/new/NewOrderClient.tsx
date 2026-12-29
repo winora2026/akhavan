@@ -3641,7 +3641,7 @@ export default function NewOrderClient() {
               <div className="bg-teal-50/50 rounded-lg p-3 border border-teal-100 leading-6">
                 <p>شماره کارت: 02100001936007</p>
                 <p>به نام: صنایع اخوان شیشه خواجوی</p>
-                <p>شماره شبا: IR02540104202100001936007</p>
+                <p>شماره شبا: IR020540104202100001936007</p>
                 <p className="text-xs text-gray-500 mt-1">بانک پارسیان</p>
               </div>
             ) : (

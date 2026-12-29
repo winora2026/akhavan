@@ -439,7 +439,7 @@ export default async function PublicInvoicePage({
                 <div className="rounded-lg border border-teal-100 bg-teal-50/50 p-3 leading-6">
                   <p>شماره کارت: 02100001936007</p>
                   <p>به نام: صنایع اخوان شیشه خواجوی</p>
-                  <p>شماره شبا: IR02540104202100001936007</p>
+                  <p>شماره شبا: IR020540104202100001936007</p>
                   <p className="mt-1 text-xs text-gray-500">بانک پارسیان</p>
                 </div>
               ) : (

@@ -17,7 +17,7 @@ const ACCOUNTS = [
     ownerName: "صنایع اخوان شیشه خواجوی",
     cardNumber: null as string | null,
     accountNumber: "02100001936007",
-    iban: "IR025401042021000001936007",
+    iban: "IR020540104202100001936007",
     sortOrder: 2,
   },
   {
