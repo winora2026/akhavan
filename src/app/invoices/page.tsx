@@ -417,7 +417,7 @@ export default function InvoicesPage() {
   const fetchOrders = async (silent = false) => {
     try {
       if (!silent) setLoading(true)
-      const res = await fetch("/api/orders")
+      const res = await fetch(`/api/orders?status=${encodeURIComponent("فاکتور")}`)
       if (!res.ok) throw new Error("خطا در دریافت سفارش‌ها")
       const data = await res.json()
       const invoices = (Array.isArray(data) ? data : []).filter(
@@ -618,6 +618,31 @@ export default function InvoicesPage() {
     ]
   }, [orders])
 
+  // متن قابل جستجو برای هر فاکتور یک‌بار محاسبه می‌شود تا تایپ در جستجو کند نشود.
+  const searchIndex = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const o of orders) {
+      map.set(
+        o.id,
+        normalizeText(
+          [
+            getCustomerCode(o),
+            o.customer?.name,
+            o.orderNumber,
+            o.customerOrderNumber,
+            o.salesRep,
+            getInvoiceExpert(o),
+            o.notes,
+            ...(o.items || []).map((i) => i.productName),
+          ]
+            .filter(Boolean)
+            .join(" ")
+        )
+      )
+    }
+    return map
+  }, [orders])
+
   // جمع اقلام (کالا + خدمات) بدون تخفیف و ارزش افزوده
   const getSubtotal = (order: OrderFromApi) =>
     order.items?.reduce((sum, item) => sum + (item.totalPrice || 0), 0) || 0
@@ -659,20 +684,7 @@ export default function InvoicesPage() {
     const tokens = normalizeText(search).split(" ").filter(Boolean)
     if (tokens.length) {
       result = result.filter((item) => {
-        const haystack = normalizeText(
-          [
-            getCustomerCode(item),
-            item.customer?.name,
-            item.orderNumber,
-            item.customerOrderNumber,
-            item.salesRep,
-            getInvoiceExpert(item),
-            item.notes,
-            ...(item.items || []).map((i) => i.productName),
-          ]
-            .filter(Boolean)
-            .join(" ")
-        )
+        const haystack = searchIndex.get(item.id) || ""
         return tokens.every((t) => haystack.includes(t))
       })
     }
@@ -798,6 +810,7 @@ export default function InvoicesPage() {
   }, [
     orders,
     search,
+    searchIndex,
     fromDate,
     toDate,
     selectedMonth,

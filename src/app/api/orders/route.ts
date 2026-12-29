@@ -41,9 +41,11 @@ async function getNextOrderNumber(isRental: boolean) {
   return Math.max(next, start)
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const statusFilter = req.nextUrl.searchParams.get("status")
     const orders = await prisma.order.findMany({
+      where: statusFilter ? { status: statusFilter } : undefined,
       include: {
         customer: true,
         items: true,
@@ -53,7 +55,13 @@ export async function GET() {
       },
     })
 
-    return NextResponse.json(orders.map((o: any) => withTotals(o)))
+    // sepidarLastPayload یک JSON حجیم است که در لیست‌ها نیاز نیست؛ برای کاهش حجم پاسخ حذف می‌شود.
+    const cleaned = orders.map((o: any) => {
+      const { sepidarLastPayload, ...rest } = o
+      return rest
+    })
+
+    return NextResponse.json(cleaned.map((o: any) => withTotals(o)))
   } catch (error: any) {
     console.error("Error fetching orders:", error)
     return NextResponse.json(
