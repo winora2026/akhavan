@@ -139,6 +139,11 @@ export async function POST(req: Request) {
         continue
       }
 
+      const transferredQty =
+        readyRow && (readyRow.quantityIn || 0) > 0
+          ? readyRow.quantityIn!
+          : item.quantity || 1
+
       if (readyRow && !isClosed(readyRow.status)) {
         await prisma.productionItemStation.update({
           where: { id: readyRow.id },
@@ -146,7 +151,7 @@ export async function POST(req: Request) {
             status: "تکمیل شده",
             startedAt: readyRow.startedAt || now,
             completedAt: now,
-            quantityOut: readyRow.quantityIn ?? item.quantity ?? 1,
+            quantityOut: transferredQty,
           },
         })
       }
@@ -159,7 +164,9 @@ export async function POST(req: Request) {
         data: {
           status: "در حال انجام",
           startedAt: loadRow.startedAt || now,
-          ...(reopeningLoading ? { completedAt: null, quantityOut: 0 } : {}),
+          quantityIn: transferredQty,
+          quantityOut: 0,
+          ...(reopeningLoading ? { completedAt: null } : {}),
         },
       })
       await prisma.productionItem.update({
