@@ -1814,7 +1814,7 @@ export default function NewOrderClient() {
   }
 
   /** تغییر عرض هر کادر با کشیدن گوشه‌ی پایین-چپ (فقط عرض؛ ارتفاع خودکار می‌ماند) */
-  const startCardWidthResize = (key: string) => (e: React.MouseEvent) => {
+  const startCardWidthResize = (key: string) => (e: React.PointerEvent) => {
     e.preventDefault()
     e.stopPropagation()
     const card = e.currentTarget.parentElement as HTMLElement | null
@@ -1826,24 +1826,23 @@ export default function NewOrderClient() {
     const maxW = wrap ? wrap.getBoundingClientRect().width : startW
     // ارتفاع ثابتِ قبلی (اگر باشد) پاک شود تا کادر با محتوا رشد کند و چیزی روی هم نیفتد
     card.style.height = ""
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       // صفحه RTL است؛ کشیدن به چپ عرض را بیشتر می‌کند
       const nextW = Math.min(maxW, Math.max(260, startW + (startX - ev.clientX)))
       const rounded = Math.round(nextW)
-      // تغییر فوری روی DOM تا کادر بلافاصله عرض جدید را نشان دهد
-      if (card) card.style.width = `${rounded}px`
+      card.style.width = `${rounded}px`
       setCardWidths((prev) => ({ ...prev, [key]: rounded }))
     }
     const onUp = () => {
       document.body.style.cursor = ""
       document.body.style.userSelect = ""
-      window.removeEventListener("mousemove", onMove)
-      window.removeEventListener("mouseup", onUp)
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerup", onUp)
     }
     document.body.style.cursor = "ew-resize"
     document.body.style.userSelect = "none"
-    window.addEventListener("mousemove", onMove)
-    window.addEventListener("mouseup", onUp)
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", onUp)
   }
 
   useEffect(() => {
@@ -3763,9 +3762,9 @@ export default function NewOrderClient() {
               {/* اطلاعات سفارش — relative z-50 تا دراپ‌داون مشتری روی کارت‌های بعدی بیفتد */}
               <div className="@container relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20" style={{ width: cardWidths.order ? `${cardWidths.order}px` : undefined }}>
                 <div
-                  onMouseDown={startCardWidthResize("order")}
+                  onPointerDown={startCardWidthResize("order")}
                   title="برای تغییر عرض این کادر بکشید"
-                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
+                  className="absolute bottom-0 left-0 z-40 flex h-8 w-8 cursor-ew-resize items-end justify-start select-none touch-none bg-teal-500/10 rounded-br-xl"
                 >
                   <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                 </div>
@@ -4093,9 +4092,9 @@ export default function NewOrderClient() {
               {/* افزودن / ویرایش قلم — z-60 تا دراپ‌داون کالا روی نوار پایین و جدول اقلام بیفتد */}
               <div className="@container relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20" style={{ width: cardWidths.add ? `${cardWidths.add}px` : undefined }}>
                 <div
-                  onMouseDown={startCardWidthResize("add")}
+                  onPointerDown={startCardWidthResize("add")}
                   title="برای تغییر عرض این کادر بکشید"
-                  className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
+                  className="absolute bottom-0 left-0 z-40 flex h-8 w-8 cursor-ew-resize items-end justify-start select-none touch-none bg-teal-500/10 rounded-br-xl"
                 >
                   <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                 </div>
@@ -4305,9 +4304,9 @@ export default function NewOrderClient() {
               {items.length > 0 && (
                 <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20" style={{ width: cardWidths.table ? `${cardWidths.table}px` : undefined }}>
                   <div
-                    onMouseDown={startCardWidthResize("table")}
+                    onPointerDown={startCardWidthResize("table")}
                     title="برای تغییر عرض این کادر بکشید"
-                    className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
+                    className="absolute bottom-0 left-0 z-40 flex h-8 w-8 cursor-ew-resize items-end justify-start select-none touch-none bg-teal-500/10 rounded-br-xl"
                   >
                     <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                   </div>
@@ -4622,9 +4621,9 @@ export default function NewOrderClient() {
                   style={{ width: cardWidths.map ? `${cardWidths.map}px` : "100%", minHeight: "260px" }}
                 >
                   <div
-                    onMouseDown={startCardWidthResize("map")}
+                    onPointerDown={startCardWidthResize("map")}
                     title="برای تغییر عرض این کادر بکشید"
-                    className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
+                    className="absolute bottom-0 left-0 z-40 flex h-8 w-8 cursor-ew-resize items-end justify-start select-none touch-none bg-teal-500/10 rounded-br-xl"
                   >
                     <span className="text-[11px] leading-none text-teal-700/60">◢</span>
                   </div>
