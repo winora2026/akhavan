@@ -4618,9 +4618,16 @@ export default function NewOrderClient() {
                 </div>
 
                 <div
-                  className={`relative rounded-xl bg-white/50 border border-teal-500/20 p-3 ${resizableBoxClass} min-w-[280px] max-w-full overflow-y-auto flex-1`}
-                  style={{ width: "100%", minHeight: "260px" }}
+                  className="relative rounded-xl bg-white/50 border border-teal-500/20 p-3 min-w-[280px] max-w-full overflow-y-auto flex-1"
+                  style={{ width: cardWidths.map ? `${cardWidths.map}px` : "100%", minHeight: "260px" }}
                 >
+                  <div
+                    onMouseDown={startCardWidthResize("map")}
+                    title="برای تغییر عرض این کادر بکشید"
+                    className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
+                  >
+                    <span className="text-[11px] leading-none text-teal-700/60">◢</span>
+                  </div>
                   {mapImages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-center py-16">
                       <p className="text-blue-950 font-bold text-lg mb-1">آپلود تصویر نقشه اتوکد</p>
