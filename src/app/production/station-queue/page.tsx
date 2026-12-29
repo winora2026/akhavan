@@ -573,6 +573,7 @@ export default function StationQueuePage() {
   const [driverPhone, setDriverPhone] = useState("")
   const [vehicleName, setVehicleName] = useState("")
   const [plateNumber, setPlateNumber] = useState("")
+  const [saveDriverToList, setSaveDriverToList] = useState(false)
   const [slipNotes, setSlipNotes] = useState("")
   const [drivers, setDrivers] = useState<
     {
@@ -1582,8 +1583,8 @@ export default function StationQueuePage() {
     if (!lockedCustomer || ids.length === 0) return
     try {
       setSavingExit(true)
-      // ذخیرهٔ اطلاعات راننده برای استفاده‌های بعدی
-      if (driverName.trim()) {
+      // ذخیرهٔ اطلاعات راننده در لیست فقط اگر کاربر خواست
+      if (saveDriverToList && driverName.trim()) {
         try {
           await fetch("/api/drivers", {
             method: "POST",
@@ -1623,6 +1624,7 @@ export default function StationQueuePage() {
       setCurrentSlip(data.slip)
       setShowDriverModal(false)
       setShowPrint(true)
+      setSaveDriverToList(false)
       setSelectedExitIds([])
       await fetchExitReady(lockedCustomer)
       await fetchExitHistory()
@@ -4884,6 +4886,14 @@ export default function StationQueuePage() {
               value={plateNumber}
               onChange={(e) => setPlateNumber(e.target.value)}
             />
+            <label className="flex items-center gap-2 text-sm font-bold pt-1">
+              <input
+                type="checkbox"
+                checked={saveDriverToList}
+                onChange={(e) => setSaveDriverToList(e.target.checked)}
+              />
+              ذخیره در لیست راننده‌ها
+            </label>
             <div className="flex gap-2 justify-end pt-2">
               <button
                 className="border rounded-xl px-4 py-2 font-bold"
