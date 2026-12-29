@@ -105,6 +105,7 @@ export async function GET(req: NextRequest) {
         date: r.date.toISOString(),
         checkIn: r.checkIn,
         checkOut: r.checkOut,
+        punches: r.punches,
         checkInManual: r.checkInManual || (legacyManual && !!r.checkIn),
         checkOutManual: r.checkOutManual || (legacyManual && !!r.checkOut),
         workMinutes: work,
@@ -500,6 +501,15 @@ export async function POST(req: NextRequest) {
             overtimeMin = metrics ? metrics.overtimeMin : null
         }
 
+        // فهرست ترددهای روز برای نمایش در گزارش
+        let computedPunches = existing?.punches ?? null
+        if (timesChanged || (!existing && (checkIn || checkOut))) {
+          if (checkIn && checkOut) computedPunches = `${checkIn}–${checkOut}`
+          else if (checkIn) computedPunches = checkIn
+          else if (checkOut) computedPunches = checkOut
+          else computedPunches = null
+        }
+
         // منبع: اگر فقط مرخصی روی رکورد دستگاه ثبت شده، منبع دستگاه حفظ شود
         const source =
           mode === "LEAVE" && existing
@@ -509,6 +519,7 @@ export async function POST(req: NextRequest) {
         const data = {
           checkIn,
           checkOut,
+          punches: computedPunches,
           checkInManual,
           checkOutManual,
           workMinutes,

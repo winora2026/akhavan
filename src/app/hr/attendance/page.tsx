@@ -21,6 +21,7 @@ type Row = {
   date: string
   checkIn?: string | null
   checkOut?: string | null
+  punches?: string | null
   checkInManual?: boolean
   checkOutManual?: boolean
   workMinutes?: number | null
@@ -639,6 +640,7 @@ export default function AttendancePage() {
                   <th className="p-2 border border-white/10">تاریخ</th>
                   <th className="p-2 border border-white/10">ورود</th>
                   <th className="p-2 border border-white/10">خروج</th>
+                  <th className="p-2 border border-white/10">ترددها</th>
                   <th className="p-2 border border-white/10">کارکرد</th>
                   <th className="p-2 border border-white/10">تأخیر</th>
                   <th className="p-2 border border-white/10">تعجیل</th>
@@ -736,6 +738,9 @@ export default function AttendancePage() {
                           </button>
                         )}
                       </div>
+                    </td>
+                    <td className="p-2 text-center text-xs font-mono" dir="ltr">
+                      {r.punches || (r.checkIn && r.checkOut ? `${r.checkIn}–${r.checkOut}` : r.checkIn || r.checkOut || "—")}
                     </td>
                     <td className="p-2 text-center">
                       {fmtMinShort(r.workMinutes)}

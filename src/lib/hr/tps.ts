@@ -499,6 +499,38 @@ export async function syncTpsAttendance(options: {
     const fmt = (mins: number) =>
       `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`
 
+    // فهرست ترددهای روز برای نمایش در گزارش (هر چرخهٔ ورود-خروج)
+    const hasKind = valid.some((t) => t.kind != null)
+    const punchPairs: string[] = []
+    if (hasKind) {
+      let currentIn: number | null = null
+      for (const t of valid) {
+        if (t.kind === 2) {
+          if (currentIn != null) {
+            punchPairs.push(`${fmt(currentIn)}–${fmt(t.minutes as number)}`)
+            currentIn = null
+          } else {
+            punchPairs.push(`–${fmt(t.minutes as number)}`)
+          }
+        } else {
+          if (currentIn != null) punchPairs.push(fmt(currentIn))
+          currentIn = t.minutes as number
+        }
+      }
+      if (currentIn != null) punchPairs.push(fmt(currentIn))
+    } else {
+      for (let j = 0; j < valid.length; j += 2) {
+        const a = valid[j]
+        const b = valid[j + 1]
+        punchPairs.push(
+          b
+            ? `${fmt(a.minutes as number)}–${fmt(b.minutes as number)}`
+            : fmt(a.minutes as number)
+        )
+      }
+    }
+    const punches = punchPairs.length ? punchPairs.join("، ") : null
+
     // نوع تردد (۱ ورود / ۲ خروج) از جدول پردازش‌شدهٔ دستگاه؛ اگر نبود، اولین/آخرین تردد روز
     const ins = valid.filter((t) => t.kind !== 2)
     const outs = valid.filter((t) => t.kind === 2)
@@ -609,6 +641,7 @@ export async function syncTpsAttendance(options: {
         data: {
           checkIn: mergedCheckIn,
           checkOut: mergedCheckOut,
+          punches: punches ?? existing?.punches ?? null,
           checkInManual: mergedCheckInManual,
           checkOutManual: mergedCheckOutManual,
           workMinutes: mergedWorkMinutes,
@@ -625,6 +658,7 @@ export async function syncTpsAttendance(options: {
           date: dayStart,
           checkIn,
           checkOut,
+          punches,
           checkInManual: false,
           checkOutManual: false,
           workMinutes,
