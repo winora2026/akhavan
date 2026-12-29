@@ -584,6 +584,38 @@ export default function StationQueuePage() {
       plateNumber?: string | null
     }[]
   >([])
+  const [savingDriver, setSavingDriver] = useState(false)
+
+  const saveDriver = async () => {
+    if (!driverName.trim()) {
+      alert("نام راننده الزامی است")
+      return
+    }
+    try {
+      setSavingDriver(true)
+      const res = await fetch("/api/drivers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: driverName,
+          nationalId: driverNationalId,
+          phone: driverPhone,
+          vehicleName,
+          plateNumber,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "خطا در ثبت")
+      await fetchDrivers()
+      if (data?.driver?.id) setSelectedDriverId(data.driver.id)
+      alert("راننده ذخیره شد")
+    } catch (e: any) {
+      alert(e.message || "خطا")
+    } finally {
+      setSavingDriver(false)
+    }
+  }
+
   const [selectedDriverId, setSelectedDriverId] = useState("")
 
   // تاریخچه‌ی خروج مشتریان: لیست مشتری‌ها (فریز) + برگه‌های مشتری انتخاب‌شده
@@ -4844,11 +4876,18 @@ export default function StationQueuePage() {
                 انصراف
               </button>
               <button
+                className="border border-blue-500 text-blue-700 rounded-xl px-4 py-2 font-bold disabled:opacity-50"
+                disabled={savingDriver}
+                onClick={saveDriver}
+              >
+                {savingDriver ? "..." : "ثبت/ذخیره راننده"}
+              </button>
+              <button
                 className="bg-green-600 text-white rounded-xl px-4 py-2 font-bold"
                 disabled={savingExit}
                 onClick={createSlip}
               >
-                ثبت
+                ثبت برگه
               </button>
             </div>
           </div>
