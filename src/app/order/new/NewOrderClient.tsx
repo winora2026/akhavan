@@ -844,6 +844,7 @@ export default function NewOrderClient() {
 
   // عرض ستون فرم (سمت راست) به‌صورت درصد؛ با کشیدن دستگیره بین دو ستون تغییر می‌کند
   const [formPanelWidth, setFormPanelWidth] = useState(58)
+  const [cardWidths, setCardWidths] = useState<Record<string, number>>({})
   const mainPanelsRef = useRef<HTMLDivElement>(null)
   const isResizingPanelsRef = useRef(false)
   // فقط در دسکتاپ (lg به بالا) دو ستون کنار هم قرار می‌گیرند و عرض درصدی معنا دارد
@@ -1813,7 +1814,7 @@ export default function NewOrderClient() {
   }
 
   /** تغییر عرض هر کادر با کشیدن گوشه‌ی پایین-چپ (فقط عرض؛ ارتفاع خودکار می‌ماند) */
-  const startCardWidthResize = (e: React.MouseEvent) => {
+  const startCardWidthResize = (key: string) => (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
     const card = e.currentTarget.parentElement as HTMLElement | null
@@ -1828,7 +1829,7 @@ export default function NewOrderClient() {
     const onMove = (ev: MouseEvent) => {
       // صفحه RTL است؛ کشیدن به چپ عرض را بیشتر می‌کند
       const nextW = Math.min(maxW, Math.max(260, startW + (startX - ev.clientX)))
-      card.style.width = `${Math.round(nextW)}px`
+      setCardWidths((prev) => ({ ...prev, [key]: Math.round(nextW) }))
     }
     const onUp = () => {
       document.body.style.cursor = ""
@@ -3757,9 +3758,9 @@ export default function NewOrderClient() {
               style={isLgScreen ? { flex: `0 0 ${formPanelWidth}%`, maxWidth: `${formPanelWidth}%` } : undefined}
             >
               {/* اطلاعات سفارش — relative z-50 تا دراپ‌داون مشتری روی کارت‌های بعدی بیفتد */}
-              <div className="@container relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
+              <div className="@container relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20" style={{ width: cardWidths.order ? `${cardWidths.order}px` : undefined }}>
                 <div
-                  onMouseDown={startCardWidthResize}
+                  onMouseDown={startCardWidthResize("order")}
                   title="برای تغییر عرض این کادر بکشید"
                   className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
                 >
@@ -4087,9 +4088,9 @@ export default function NewOrderClient() {
               </div>
 
               {/* افزودن / ویرایش قلم — z-60 تا دراپ‌داون کالا روی نوار پایین و جدول اقلام بیفتد */}
-              <div className="@container relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20">
+              <div className="@container relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20" style={{ width: cardWidths.add ? `${cardWidths.add}px` : undefined }}>
                 <div
-                  onMouseDown={startCardWidthResize}
+                  onMouseDown={startCardWidthResize("add")}
                   title="برای تغییر عرض این کادر بکشید"
                   className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
                 >
@@ -4299,9 +4300,9 @@ export default function NewOrderClient() {
               {/* جدول اقلام — relative z-0 تا زیر دراپ‌داون‌های بالایی قرار بگیرد.
                   کانتینر خودش اسکرول عمودی دارد (max-h) تا عناوین جدول (thead sticky) بالای آن فریز بمانند. */}
               {items.length > 0 && (
-                <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20">
+                <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20" style={{ width: cardWidths.table ? `${cardWidths.table}px` : undefined }}>
                   <div
-                    onMouseDown={startCardWidthResize}
+                    onMouseDown={startCardWidthResize("table")}
                     title="برای تغییر عرض این کادر بکشید"
                     className="absolute bottom-0 left-0 z-30 flex h-5 w-5 cursor-ew-resize items-end justify-start select-none"
                   >
