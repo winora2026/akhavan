@@ -278,7 +278,19 @@ export async function GET(req: Request) {
         productName: item.productName,
         length: item.length,
         width: item.width,
-        quantity: item.quantity,
+        quantity:
+          row.stage === "loading"
+            ? (() => {
+                const lr = item.stations.find((s: any) =>
+                  loadingIds.includes(s.stationId)
+                )
+                const avail =
+                  lr && (lr.quantityIn ?? 0) > (lr.quantityOut ?? 0)
+                    ? (lr.quantityIn ?? 0) - (lr.quantityOut ?? 0)
+                    : 0
+                return avail > 0 ? avail : item.quantity
+              })()
+            : item.quantity,
         meterage: item.meterage,
         orderId: order?.id,
         orderNumber: order?.orderNumber,

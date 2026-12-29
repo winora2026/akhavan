@@ -297,6 +297,22 @@ export async function POST(req: Request) {
       const order = item.productionOrder?.order
       const salesItem =
         order?.items?.find((si: any) => si.id === item.orderItemId) || null
+      const loadRow = (item.stations || []).find((s: any) => {
+        const n = String(s.station?.name || "")
+          .replace(/[\u200c\u200f\u200e]/g, "")
+          .toLowerCase()
+        return n.includes("بارگیری")
+      })
+      const availableQty =
+        loadRow && (loadRow.quantityIn || 0) > 0
+          ? (loadRow.quantityIn as number)
+          : item.quantity || 1
+      const ratio =
+        item.quantity && item.quantity > 0
+          ? availableQty / item.quantity
+          : 1
+      const availableMeterage =
+        item.meterage != null ? Number(item.meterage) * ratio : item.meterage
       return {
         productionItemId: item.id,
         orderId: order?.id ?? null,
@@ -304,8 +320,8 @@ export async function POST(req: Request) {
         productName: item.productName,
         length: item.length,
         width: item.width,
-        quantity: item.quantity || 1,
-        meterage: item.meterage,
+        quantity: availableQty,
+        meterage: availableMeterage,
         installationCode: (salesItem as any)?.installationCode || null,
         servicesText: buildServicesText((salesItem as any)?.servicesData ?? null),
         notes: item.notes || (salesItem as any)?.notes || null,
