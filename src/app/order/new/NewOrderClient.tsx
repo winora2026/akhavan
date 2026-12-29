@@ -3765,7 +3765,7 @@ export default function NewOrderClient() {
               style={isLgScreen ? { flex: `0 0 ${formPanelWidth}%`, maxWidth: `${formPanelWidth}%` } : undefined}
             >
               {/* اطلاعات سفارش — relative z-50 تا دراپ‌داون مشتری روی کارت‌های بعدی بیفتد */}
-              <div className="@container relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20 overflow-auto" style={{ width: cardWidths.order ? `${cardWidths.order}px` : undefined, height: cardHeights.order ? `${cardHeights.order}px` : undefined }}>
+              <div className="@container relative z-50 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20 overflow-hidden" style={{ width: cardWidths.order ? `${cardWidths.order}px` : undefined, height: cardHeights.order ? `${cardHeights.order}px` : undefined }}>
                 <div
                   onPointerDown={startCardWidthResize("order")}
                   title="برای تغییر عرض این کادر بکشید"
@@ -4095,7 +4095,7 @@ export default function NewOrderClient() {
               </div>
 
               {/* افزودن / ویرایش قلم — z-60 تا دراپ‌داون کالا روی نوار پایین و جدول اقلام بیفتد */}
-              <div className="@container relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20 overflow-auto" style={{ width: cardWidths.add ? `${cardWidths.add}px` : undefined, height: cardHeights.add ? `${cardHeights.add}px` : undefined }}>
+              <div className="@container relative z-[60] rounded-2xl bg-teal-500/10 p-5 shadow-lg border border-teal-500/20 overflow-hidden" style={{ width: cardWidths.add ? `${cardWidths.add}px` : undefined, height: cardHeights.add ? `${cardHeights.add}px` : undefined }}>
                 <div
                   onPointerDown={startCardWidthResize("add")}
                   title="برای تغییر عرض این کادر بکشید"
@@ -4307,7 +4307,7 @@ export default function NewOrderClient() {
               {/* جدول اقلام — relative z-0 تا زیر دراپ‌داون‌های بالایی قرار بگیرد.
                   کانتینر خودش اسکرول عمودی دارد (max-h) تا عناوین جدول (thead sticky) بالای آن فریز بمانند. */}
               {items.length > 0 && (
-                <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20 overflow-auto" style={{ width: cardWidths.table ? `${cardWidths.table}px` : undefined, height: cardHeights.table ? `${cardHeights.table}px` : undefined }}>
+                <div className="relative z-0 rounded-2xl bg-teal-500/10 backdrop-blur-2xl p-3 shadow-lg border border-teal-500/20 overflow-hidden" style={{ width: cardWidths.table ? `${cardWidths.table}px` : undefined, height: cardHeights.table ? `${cardHeights.table}px` : undefined }}>
                   <div
                     onPointerDown={startCardWidthResize("table")}
                     title="برای تغییر عرض این کادر بکشید"
