@@ -62,13 +62,17 @@ export async function GET() {
     const created = []
 
     for (const u of USERS) {
+      // اگر کاربر از قبل وجود داشت، رمز او دست نخورد؛ فقط اطلاعات پایه به‌روز شود
+      const existing = await prisma.user.findUnique({
+        where: { username: u.username },
+        select: { id: true },
+      })
       const user = await prisma.user.upsert({
         where: { username: u.username },
         update: {
           displayName: u.displayName,
           role: u.role,
           stationName: u.stationName,
-          passwordHash,
           isActive: true,
         },
         create: {
@@ -79,7 +83,10 @@ export async function GET() {
           passwordHash,
         },
       })
-      await writePassword(user.username, "123456").catch(() => {})
+      // رمز پیش‌فرض فقط برای کاربران جدید ثبت می‌شود
+      if (!existing) {
+        await writePassword(user.username, "123456").catch(() => {})
+      }
       created.push({
         username: user.username,
         displayName: user.displayName,
