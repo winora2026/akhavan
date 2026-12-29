@@ -4819,6 +4819,11 @@ export default function StationQueuePage() {
               value={selectedDriverId}
               onChange={(e) => {
                 const id = e.target.value
+                if (id === "__save__") {
+                  setSelectedDriverId("")
+                  void saveDriver()
+                  return
+                }
                 setSelectedDriverId(id)
                 const d = drivers.find((x) => x.id === id)
                 if (d) applyDriver(d)
@@ -4828,6 +4833,7 @@ export default function StationQueuePage() {
               }}
             >
               <option value="">-- انتخاب راننده ذخیره‌شده (یا جدید) --</option>
+              <option value="__save__">+ ثبت راننده جدید (پس از تایپ نام)</option>
               {drivers.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
