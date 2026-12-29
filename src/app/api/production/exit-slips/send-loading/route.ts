@@ -102,22 +102,23 @@ export async function POST(req: Request) {
         readyOpen && (readyRow?.quantityIn || 0) > (readyRow?.quantityOut || 0)
       // آماده تحویل ایستگاه فیزیکی نیست؛ اگر همه‌ی ایستگاه‌های مسیر رد شده باشند،
       // قطعه مستقیم به بارگیری می‌رود و همان لحظه آماده تحویل هم خودکار تکمیل می‌شود.
-      const blockers = item.stations.filter(
-        (s) =>
-          !isReadyWh(s.station.name) &&
-          !isLoading(s.station.name) &&
-          !isClosed(s.status) &&
-          !(isSemiFinished(s.station.name) && hasReadyQty) &&
-          !(
-            isBevelPair(s.station.name) &&
-            item.stations.some(
-              (o) =>
-                o.id !== s.id &&
-                isBevelPair(o.station.name) &&
-                isClosed(o.status)
-            )
+      const blockers = hasReadyQty
+        ? []
+        : item.stations.filter(
+            (s) =>
+              !isReadyWh(s.station.name) &&
+              !isLoading(s.station.name) &&
+              !isClosed(s.status) &&
+              !(
+                isBevelPair(s.station.name) &&
+                item.stations.some(
+                  (o) =>
+                    o.id !== s.id &&
+                    isBevelPair(o.station.name) &&
+                    isClosed(o.status)
+                )
+              )
           )
-      )
       if (blockers.length > 0) {
         failed.push(`${label} (در انتظار ${blockers[0].station.name})`)
         continue

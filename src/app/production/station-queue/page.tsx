@@ -1272,13 +1272,14 @@ export default function StationQueuePage() {
       (load.status === "در حال انجام" || stepClosed(load.status))
     )
       return { text: "در بارگیری", tone: "loading" as const }
-    const blockers = steps.filter(
-      (s) =>
-        !isReadyWhName(s.name) &&
-        !isLoadingName(s.name) &&
-        !stepClosedIn(steps, s) &&
-        !(isSemiFinishedName(s.name) && hasReadyQty)
-    )
+    const blockers = hasReadyQty
+      ? []
+      : steps.filter(
+          (s) =>
+            !isReadyWhName(s.name) &&
+            !isLoadingName(s.name) &&
+            !stepClosedIn(steps, s)
+        )
     if (blockers.length > 0)
       return { text: `در انتظار ${blockers[0].name}`, tone: "pending" as const }
     return { text: "آماده انتقال به بارگیری", tone: "ready" as const }
