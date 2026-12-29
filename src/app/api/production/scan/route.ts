@@ -164,6 +164,8 @@ async function undoOne(opts: {
 }): Promise<UndoResult> {
   const { item, stationRow, stationId, operatorName, raw } = opts
 
+    const passedBefore = stationRow.quantityOut || 0
+
   if (
     stationRow.status !== "تکمیل شده" &&
     stationRow.status !== "در حال انجام"
@@ -250,10 +252,19 @@ async function undoOne(opts: {
     }
   }
 
-  const qtyBack =
+  const defaultQtyBack =
     (stationRow.quantityIn || 0) + (stationRow.quantityOut || 0) ||
     item.quantity ||
     1
+  let qtyBack = defaultQtyBack
+  if (isReadyWh(stationRow.station.name)) {
+    const semiRowUndo = item.stations.find((s: any) =>
+      isSemiFinishedWh(s.station.name)
+    )
+    const arrived = semiRowUndo?.quantityOut || item.quantity || 1
+    qtyBack = Math.min(arrived, defaultQtyBack)
+    if (qtyBack < 1) qtyBack = item.quantity || 1
+  }
 
   await prisma.productionItemStation.update({
     where: { id: stationRow.id },
@@ -311,6 +322,20 @@ async function undoOne(opts: {
           },
         })
       }
+    }
+    // برگشت واحدهایی که از نیمه‌ساخته به انبار آماده تحویل رسیده بودند
+    const readyRowUndo = item.stations.find((s: any) =>
+      isReadyWh(s.station.name)
+    )
+    if (readyRowUndo) {
+      const newReadyIn = Math.max(
+        0,
+        (readyRowUndo.quantityIn || 0) - passedBefore
+      )
+      await prisma.productionItemStation.update({
+        where: { id: readyRowUndo.id },
+        data: { quantityIn: newReadyIn },
+      })
     }
   }
 
@@ -559,7 +584,16 @@ export async function POST(req: Request) {
       }
     }
 
-    const fullQty = stationRow.quantityIn || item.quantity || 1
+    const semiRowScan = item.stations.find((s: any) =>
+      isSemiFinishedWh(s.station.name)
+    )
+    let fullQty = stationRow.quantityIn || item.quantity || 1
+    if (isReadyWh(stationRow.station.name)) {
+      const arrived = semiRowScan?.quantityOut || 0
+      const passed = stationRow.quantityOut || 0
+      const available = arrived - passed
+      if (available > 0) fullQty = available
+    }
 
     if (fullQty >= 5 && !confirmed) {
       return NextResponse.json({
@@ -679,6 +713,40 @@ export async function POST(req: Request) {
             },
           })
         }
+      }
+    }
+
+    // انتشار رد از انبار کالای نیمه‌ساخته به انبار آماده تحویل (حتی رد جزئی)
+    if (isSemiFinishedWh(stationRow.station.name)) {
+      const readyStationRows = await prisma.productionStation.findMany()
+      const readyIds = readyStationRows
+        .filter((s) => isReadyWh(s.name))
+        .map((s) => s.id)
+      const readyRow = item.stations.find((s: any) =>
+        readyIds.includes(s.stationId)
+      )
+      if (readyRow) {
+        const freshReady = await prisma.productionItemStation.findUnique({
+          where: { id: readyRow.id },
+        })
+        const newIn = Math.min(
+          item.quantity || qty,
+          (freshReady?.quantityIn || 0) + qty
+        )
+        const reopen =
+          freshReady?.status === "تکمیل شده"
+            ? "در حال انجام"
+            : freshReady?.status || "در انتظار"
+        await prisma.productionItemStation.update({
+          where: { id: readyRow.id },
+          data: {
+            quantityIn: newIn,
+            status: reopen,
+            completedAt:
+              reopen === "تکمیل شده" ? freshReady?.completedAt || now : null,
+            startedAt: freshReady?.startedAt || now,
+          },
+        })
       }
     }
 

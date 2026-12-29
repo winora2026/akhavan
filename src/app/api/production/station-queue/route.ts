@@ -295,9 +295,12 @@ export async function GET(req: Request) {
       // در کارتابل ایستگاه‌های خودش (مثلاً دیاموند) دیده می‌شود.
       if (cut && !isClosed(cut.status)) return false
 
-      // انبار آماده تحویل: وقتی نیمه‌ساخته رد شده یا همه میانی‌ها تمام شده
+      // انبار آماده تحویل: وقتی واحدی از نیمه‌ساخته رد شده و هنوز به بارگیری نرفته
       if (isReadyWh(station.name)) {
         const semi = all.find((s) => isSemiFinished(s.station.name))
+        const arrived = semi?.quantityOut || 0
+        const passed = row.quantityOut || 0
+        if (arrived > passed) return true
         if (semi && isClosed(semi.status)) return true
         const pendingMid = all.filter(
           (s) =>
@@ -396,11 +399,23 @@ export async function GET(req: Request) {
         row.quantityIn ?? item.quantity ?? 1
       )
 
+      const readyAvailable = isReadyWh(station.name)
+        ? Math.max(
+            0,
+            (row.productionItem.stations.find((s: any) =>
+              isSemiFinished(s.station.name)
+            )?.quantityOut || 0) - (row.quantityOut || 0)
+          )
+        : null
+
       return {
         id: row.id,
         sequence: row.sequence,
         status: row.status,
-        quantityIn: row.quantityIn,
+        quantityIn:
+          readyAvailable != null && readyAvailable > 0
+            ? readyAvailable
+            : (row.quantityIn ?? 0),
         quantityOut: row.quantityOut ?? 0,
         completedAt: row.completedAt ? row.completedAt.toISOString() : null,
         canUndo: !findPassedLaterStation(row.productionItem.stations, row),
