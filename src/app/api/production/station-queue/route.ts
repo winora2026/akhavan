@@ -407,6 +407,14 @@ export async function GET(req: Request) {
             )?.quantityOut || 0) - (row.quantityOut || 0)
           )
         : null
+      const loadingAvailable = isLoading(station.name)
+        ? Math.max(
+            0,
+            (row.productionItem.stations.find((s: any) =>
+              isReadyWh(s.station.name)
+            )?.quantityOut || 0) - (row.quantityOut || 0)
+          )
+        : null
 
       return {
         id: row.id,
@@ -415,7 +423,9 @@ export async function GET(req: Request) {
         quantityIn:
           readyAvailable != null && readyAvailable > 0
             ? readyAvailable
-            : (row.quantityIn ?? 0),
+            : loadingAvailable != null && loadingAvailable > 0
+              ? loadingAvailable
+              : (row.quantityIn ?? 0),
         quantityOut: row.quantityOut ?? 0,
         completedAt: row.completedAt ? row.completedAt.toISOString() : null,
         canUndo: !findPassedLaterStation(row.productionItem.stations, row),

@@ -594,6 +594,15 @@ export async function POST(req: Request) {
       const available = arrived - passed
       if (available > 0) fullQty = available
     }
+    if (isLoading(stationRow.station.name)) {
+      const readyRowScan = item.stations.find((s: any) =>
+        isReadyWh(s.station.name)
+      )
+      const arrived = readyRowScan?.quantityOut || 0
+      const passed = stationRow.quantityOut || 0
+      const available = arrived - passed
+      if (available > 0) fullQty = available
+    }
 
     if (fullQty >= 5 && !confirmed) {
       return NextResponse.json({
