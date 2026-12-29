@@ -1224,6 +1224,10 @@ export default function StationQueuePage() {
     const n = norm(name)
     return n.includes("آماده تحویل") || n === norm("انبار محصول دو")
   }
+  const isSemiFinishedName = (name: string) => {
+    const n = norm(name)
+    return n.includes("نیمه") || n === norm("انبار محصول یک")
+  }
   const isLoadingName = (name: string) => norm(name).includes("بارگیری")
   const stepClosed = (status: string) =>
     status === "تکمیل شده" || status === "انجام در ایستگاه دیگر"
@@ -1258,6 +1262,10 @@ export default function StationQueuePage() {
     // دوباره در انبار است حتی اگر ردیف بارگیری قبلاً تکمیل شده باشد.
     const readyWh = steps.find((s) => isReadyWhName(s.name))
     const readyWhOpen = !!readyWh && !stepClosedIn(steps, readyWh)
+    const semiWh = steps.find((s) => isSemiFinishedName(s.name))
+    const semiOut = semiWh?.quantityOut || 0
+    const readyPassed = readyWh?.quantityOut || 0
+    const hasReadyQty = readyWhOpen && semiOut > readyPassed
     if (
       load &&
       !readyWhOpen &&
@@ -1268,7 +1276,8 @@ export default function StationQueuePage() {
       (s) =>
         !isReadyWhName(s.name) &&
         !isLoadingName(s.name) &&
-        !stepClosedIn(steps, s)
+        !stepClosedIn(steps, s) &&
+        !(isSemiFinishedName(s.name) && hasReadyQty)
     )
     if (blockers.length > 0)
       return { text: `در انتظار ${blockers[0].name}`, tone: "pending" as const }

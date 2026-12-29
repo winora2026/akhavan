@@ -16,6 +16,11 @@ function isReadyWh(name: string) {
   return n.includes("آماده تحویل") || n === norm("انبار محصول دو")
 }
 
+function isSemiFinished(name: string) {
+  const n = norm(name)
+  return n.includes("نیمه") || n === norm("انبار محصول یک")
+}
+
 function isLoading(name: string) {
   return norm(name).includes("بارگیری")
 }
@@ -92,6 +97,9 @@ export async function POST(req: Request) {
         skipped++
         continue
       }
+      const readyOpen = !!readyRow && !isClosed(readyRow.status)
+      const hasReadyQty =
+        readyOpen && (readyRow?.quantityIn || 0) > (readyRow?.quantityOut || 0)
       // آماده تحویل ایستگاه فیزیکی نیست؛ اگر همه‌ی ایستگاه‌های مسیر رد شده باشند،
       // قطعه مستقیم به بارگیری می‌رود و همان لحظه آماده تحویل هم خودکار تکمیل می‌شود.
       const blockers = item.stations.filter(
@@ -99,6 +107,7 @@ export async function POST(req: Request) {
           !isReadyWh(s.station.name) &&
           !isLoading(s.station.name) &&
           !isClosed(s.status) &&
+          !(isSemiFinished(s.station.name) && hasReadyQty) &&
           !(
             isBevelPair(s.station.name) &&
             item.stations.some(
@@ -121,7 +130,6 @@ export async function POST(req: Request) {
         failed.push(`${label} (مسیر بارگیری ندارد)`)
         continue
       }
-      const readyOpen = !!readyRow && !isClosed(readyRow.status)
       if (
         loadRow.status === "در حال انجام" ||
         (isClosed(loadRow.status) && !readyOpen)
