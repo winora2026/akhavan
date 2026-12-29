@@ -1829,7 +1829,10 @@ export default function NewOrderClient() {
     const onMove = (ev: MouseEvent) => {
       // صفحه RTL است؛ کشیدن به چپ عرض را بیشتر می‌کند
       const nextW = Math.min(maxW, Math.max(260, startW + (startX - ev.clientX)))
-      setCardWidths((prev) => ({ ...prev, [key]: Math.round(nextW) }))
+      const rounded = Math.round(nextW)
+      // تغییر فوری روی DOM تا کادر بلافاصله عرض جدید را نشان دهد
+      if (card) card.style.width = `${rounded}px`
+      setCardWidths((prev) => ({ ...prev, [key]: rounded }))
     }
     const onUp = () => {
       document.body.style.cursor = ""
