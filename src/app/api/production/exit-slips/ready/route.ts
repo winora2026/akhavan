@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+
+export const dynamic = "force-dynamic"
 import { buildServicesText } from "@/lib/production/servicesText"
 
 // اگر سفارش‌های قدیمیِ بارگیری‌شده (از قبل از سیستم برگه‌ی خروج) در لیست «خروج‌نخورده»

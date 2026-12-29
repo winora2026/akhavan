@@ -1301,7 +1301,7 @@ export default function StationQueuePage() {
     try {
       setExitLoading(true)
       const q = customer ? `?customer=${encodeURIComponent(customer)}` : ""
-      const res = await fetch(`/api/production/exit-slips/ready${q}`)
+      const res = await fetch(`/api/production/exit-slips/ready${q}`, { cache: "no-store" })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "خطا")
       setReadyItems(data.items || [])
