@@ -117,15 +117,33 @@ export async function GET() {
     cartableLabel: labelMap.get(task.cartableKey) || task.cartableLabel,
   })
 
-  const tasks = keys.size
-    ? (
-        await prisma.cartableTask.findMany({
-          where: { cartableKey: { in: Array.from(keys) } },
+  // کارهای کارتابل‌های خود کاربر
+  const ownTasks = keys.size
+    ? await prisma.cartableTask.findMany({
+        where: { cartableKey: { in: Array.from(keys) } },
+        include: includeUpdates,
+        orderBy: [{ done: "asc" }, { dueDay: "asc" }, { createdAt: "desc" }],
+      })
+    : []
+
+  // کارهایی که خود کاربر (غیرمدیریت) به مدیریت محول کرده است، تا بتواند پیگیری کند
+  const createdTasks =
+    !isAdmin && (user.displayName || user.username)
+      ? await prisma.cartableTask.findMany({
+          where: { createdByName: user.displayName || user.username },
           include: includeUpdates,
           orderBy: [{ done: "asc" }, { dueDay: "asc" }, { createdAt: "desc" }],
         })
-      ).map(withFreshLabel)
-    : []
+      : []
+
+  const seenIds = new Set<string>()
+  const tasks = [...ownTasks, ...createdTasks]
+    .filter((t) => {
+      if (seenIds.has(t.id)) return false
+      seenIds.add(t.id)
+      return true
+    })
+    .map(withFreshLabel)
 
   const manageTasks = isAdmin
     ? (
