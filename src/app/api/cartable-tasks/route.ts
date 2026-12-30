@@ -16,6 +16,11 @@ const ROLE_CARTABLES: Record<string, string> = {
   installer: "نصب",
 }
 
+/** نام‌های پیش‌فرض اعضای کارتابل وقتی کاربر متناظر در سامانه ثبت نشده است */
+const ROLE_FALLBACK_MEMBERS: Record<string, string[]> = {
+  installer: ["آقای هادی زنگنه"],
+}
+
 /** یکسان‌سازی نام ایستگاه (فاصله، نیم‌فاصله و رقم فارسی/عربی) */
 function canon(value: unknown) {
   return String(value || "")
@@ -41,25 +46,37 @@ async function buildCartables() {
       where: { isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
-    prisma.user.findMany({ where: { isActive: true }, select: { role: true } }),
+    prisma.user.findMany({
+      where: { isActive: true },
+      select: { displayName: true, username: true, role: true },
+      orderBy: { createdAt: "asc" },
+    }),
   ])
 
   const roles = new Set(users.map((u) => u.role))
-  const cartables: { key: string; label: string; group: string }[] = []
+  const cartables: { key: string; label: string; group: string; members: string[] }[] = []
 
   for (const station of stations) {
     cartables.push({
       key: `station:${station.name}`,
       label: station.name,
       group: "کارتابل‌های تولید",
+      members: [],
     })
   }
   for (const [role, label] of Object.entries(ROLE_CARTABLES)) {
     if (role === "admin" || roles.has(role)) {
+      const members = users
+        .filter((u) => u.role === role)
+        .map((u) => u.displayName || u.username)
+      if (members.length === 0) {
+        members.push(...(ROLE_FALLBACK_MEMBERS[role] || []))
+      }
       cartables.push({
         key: `role:${role}`,
-        label,
+        label: members.length ? `${label} — ${members.join("، ")}` : label,
         group: "کارتابل‌های بخش‌ها",
+        members,
       })
     }
   }
@@ -94,19 +111,29 @@ export async function GET() {
   const { stations, cartables } = await buildCartables()
   const keys = userCartableKeys(user, stations)
 
+  const labelMap = new Map(cartables.map((c) => [c.key, c.label]))
+  const withFreshLabel = <T extends { cartableKey: string; cartableLabel: string }>(task: T): T => ({
+    ...task,
+    cartableLabel: labelMap.get(task.cartableKey) || task.cartableLabel,
+  })
+
   const tasks = keys.size
-    ? await prisma.cartableTask.findMany({
-        where: { cartableKey: { in: Array.from(keys) } },
-        include: includeUpdates,
-        orderBy: [{ done: "asc" }, { dueDay: "asc" }, { createdAt: "desc" }],
-      })
+    ? (
+        await prisma.cartableTask.findMany({
+          where: { cartableKey: { in: Array.from(keys) } },
+          include: includeUpdates,
+          orderBy: [{ done: "asc" }, { dueDay: "asc" }, { createdAt: "desc" }],
+        })
+      ).map(withFreshLabel)
     : []
 
   const manageTasks = isAdmin
-    ? await prisma.cartableTask.findMany({
-        include: includeUpdates,
-        orderBy: [{ done: "asc" }, { dueDay: "asc" }, { createdAt: "desc" }],
-      })
+    ? (
+        await prisma.cartableTask.findMany({
+          include: includeUpdates,
+          orderBy: [{ done: "asc" }, { dueDay: "asc" }, { createdAt: "desc" }],
+        })
+      ).map(withFreshLabel)
     : []
 
   return NextResponse.json({
@@ -115,18 +142,13 @@ export async function GET() {
     cartables,
     isAdmin,
     currentCartables: Array.from(keys),
+    currentUserName: user.displayName || user.username,
   })
 }
 
 export async function POST(req: NextRequest) {
   const user = await currentUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  if (user.role !== "admin") {
-    return NextResponse.json(
-      { error: "فقط مدیریت می‌تواند کار محول کند" },
-      { status: 403 }
-    )
-  }
 
   const body = (await req.json().catch(() => ({}))) as {
     title?: string
@@ -144,6 +166,14 @@ export async function POST(req: NextRequest) {
   const dueDay = String(body.dueDay || "").trim()
   if (!DAY_RE.test(dueDay)) {
     return NextResponse.json({ error: "تاریخ ددلاین معتبر نیست" }, { status: 400 })
+  }
+
+  // مدیریت به همه کارتابل‌ها و سایر کاربران فقط به کارتابل مدیریت می‌توانند کار محول کنند
+  if (user.role !== "admin" && cartableKey !== "role:admin") {
+    return NextResponse.json(
+      { error: "شما فقط می‌توانید کار به مدیریت محول کنید" },
+      { status: 403 }
+    )
   }
 
   const { cartables } = await buildCartables()
@@ -173,6 +203,8 @@ export async function PATCH(req: NextRequest) {
     id?: string
     done?: boolean
     updateText?: string
+    editUpdateId?: string
+    editText?: string
   }
   const id = String(body.id || "").trim()
   if (!id) return NextResponse.json({ error: "شناسه لازم است" }, { status: 400 })
@@ -183,7 +215,7 @@ export async function PATCH(req: NextRequest) {
   const isAdmin = user.role === "admin"
   const { stations } = await buildCartables()
   const keys = userCartableKeys(user, stations)
-  if (!isAdmin && !keys.has(task.cartableKey)) {
+  if (!isAdmin && !keys.has(task.cartableKey) && task.cartableKey !== "role:admin") {
     return NextResponse.json(
       { error: "این کار به کارتابل شما محول نشده است" },
       { status: 403 }
@@ -191,6 +223,36 @@ export async function PATCH(req: NextRequest) {
   }
 
   const updateText = String(body.updateText || "").trim()
+  const editUpdateId = String(body.editUpdateId || "").trim()
+  const editText = String(body.editText || "").trim()
+
+  if (editUpdateId) {
+    if (!editText || editText.length > 500) {
+      return NextResponse.json(
+        { error: "متن ویرایش‌شده باید بین ۱ تا ۵۰۰ نویسه باشد" },
+        { status: 400 }
+      )
+    }
+    const existing = await prisma.cartableTaskUpdate.findUnique({
+      where: { id: editUpdateId },
+    })
+    if (!existing || existing.taskId !== id) {
+      return NextResponse.json({ error: "توضیح پیدا نشد" }, { status: 404 })
+    }
+    const myName = user.displayName || user.username
+    if (!isAdmin && existing.authorName !== myName) {
+      return NextResponse.json(
+        { error: "فقط نویسنده یا مدیریت می‌تواند توضیح را ویرایش کند" },
+        { status: 403 }
+      )
+    }
+    await prisma.cartableTaskUpdate.update({
+      where: { id: editUpdateId },
+      data: { text: editText, editedAt: new Date() },
+    })
+    return NextResponse.json({ success: true })
+  }
+
   if (typeof body.done !== "boolean" && !updateText) {
     return NextResponse.json({ error: "تغییری ارسال نشد" }, { status: 400 })
   }

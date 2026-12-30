@@ -18,6 +18,7 @@ type TaskUpdate = {
   authorName: string
   text: string
   createdAt: string
+  editedAt?: string | null
 }
 
 type AssignedTask = {
@@ -35,6 +36,7 @@ type CartableOption = {
   key: string
   label: string
   group: string
+  members?: string[]
 }
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
@@ -88,6 +90,25 @@ function assignedDueLabel(day: string) {
   return jalaliShort(day)
 }
 
+// تاریخ و ساعت شمسی ثبت یک توضیح (۱۴۰۵/۱۰/۱۰ ۱۴:۳۵)
+function formatUpdateDateTime(iso: string) {
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ""
+  const date = new Intl.DateTimeFormat("fa-IR", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d)
+  const time = new Intl.DateTimeFormat("fa-IR", {
+    timeZone: "Asia/Tehran",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d)
+  return `${date} ${time}`
+}
+
 function dateObjectToDay(value: DateObject | null) {
   if (!value) return ""
   const d = value.toDate()
@@ -104,22 +125,47 @@ function AssignedTaskItem({
   task,
   draft,
   busy,
+  currentUserName,
+  isAdmin,
   onDraftChange,
   onAddUpdate,
+  onEditUpdate,
   onToggle,
   onDelete,
 }: {
   task: AssignedTask
   draft: string
   busy: boolean
+  currentUserName: string
+  isAdmin: boolean
   onDraftChange: (value: string) => void
   onAddUpdate: () => void
+  onEditUpdate: (updateId: string, text: string) => Promise<boolean>
   onToggle: () => void
   onDelete?: () => void
 }) {
   const overdue = !task.done && task.dueDay < tehranDay(0)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editText, setEditText] = useState("")
+  const [editBusy, setEditBusy] = useState(false)
+
+  const saveEdit = async (updateId: string) => {
+    const text = editText.trim()
+    if (!text) return
+    setEditBusy(true)
+    try {
+      const ok = await onEditUpdate(updateId, text)
+      if (ok) {
+        setEditingId(null)
+        setEditText("")
+      }
+    } finally {
+      setEditBusy(false)
+    }
+  }
+
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0a2233]/70 p-2.5 text-[11px] font-bold">
+    <div className="rounded-xl border border-white/10 bg-[#0a2233]/70 p-3 text-xs font-bold">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -129,37 +175,104 @@ function AssignedTaskItem({
               aria-label="تیک زدن کار"
               className={
                 task.done
-                  ? "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-cyan-300/70 bg-cyan-400/80 text-[#03101a]"
-                  : "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent hover:border-cyan-300"
+                  ? "grid h-5 w-5 shrink-0 place-items-center rounded-full border border-cyan-300/70 bg-cyan-400/80 text-[#03101a]"
+                  : "grid h-5 w-5 shrink-0 place-items-center rounded-full border border-white/35 text-transparent hover:border-cyan-300"
               }
             >
-              <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24" aria-hidden="true">
+              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="m5 12.5 4.5 4.5L19 7" />
               </svg>
             </button>
             <span className={task.done ? "min-w-0 text-white/40 line-through" : "min-w-0 text-white/90"}>
               {task.title}
             </span>
-            <span className="rounded-full border border-sky-300/30 bg-sky-400/15 px-2 py-0.5 text-[9px] text-sky-100">
-              {task.cartableLabel}
+            {task.done && (
+              <span className="rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-[10px] text-emerald-100">
+                انجام شد
+              </span>
+            )}
+            <span className="rounded-full border border-sky-300/30 bg-sky-400/15 px-2 py-0.5 text-[10px] text-sky-100">
+              کارتابل {task.cartableLabel}
             </span>
             <span
               className={
                 overdue
-                  ? "rounded-full border border-rose-300/40 bg-rose-400/20 px-2 py-0.5 text-[9px] text-rose-100"
-                  : "rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[9px] text-white/70"
+                  ? "rounded-full border border-rose-300/40 bg-rose-400/20 px-2 py-0.5 text-[10px] text-rose-100"
+                  : "rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[10px] text-white/70"
               }
             >
               ددلاین: {assignedDueLabel(task.dueDay)}
             </span>
           </div>
+
           {task.updates.length > 0 && (
-            <div className="mt-2 space-y-1 border-r-2 border-cyan-300/25 pr-2">
-              {task.updates.map((u) => (
-                <p key={u.id} className="text-[10px] font-bold text-white/65">
-                  <span className="text-cyan-200/85">{u.authorName}:</span> {u.text}
-                </p>
-              ))}
+            <div className="mt-2 space-y-1.5 border-r-2 border-cyan-300/25 pr-2">
+              {task.updates.map((u) => {
+                const canEdit = isAdmin || (!!currentUserName && u.authorName === currentUserName)
+                const editing = editingId === u.id
+                return (
+                  <div
+                    key={u.id}
+                    className="rounded-lg border border-white/5 bg-white/[0.04] px-2.5 py-1.5"
+                  >
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-black text-cyan-200/90">
+                        {u.authorName}
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[10px] font-bold text-white/45">
+                        <span dir="ltr">{formatUpdateDateTime(u.createdAt)}</span>
+                        {u.editedAt && <span>• ویرایش‌شده</span>}
+                        {canEdit && !editing && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(u.id)
+                              setEditText(u.text)
+                            }}
+                            className="rounded-full border border-sky-300/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-400/20"
+                          >
+                            ویرایش
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    {editing ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          autoFocus
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveEdit(u.id)
+                            if (e.key === "Escape") setEditingId(null)
+                          }}
+                          maxLength={500}
+                          className="min-w-0 flex-1 rounded-lg border border-cyan-300/50 bg-[#0a2233] px-2.5 py-1.5 text-[11px] font-bold text-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => saveEdit(u.id)}
+                          disabled={editBusy || !editText.trim()}
+                          className="shrink-0 rounded-full bg-cyan-500 px-3 py-1 text-[10px] font-black text-[#03101a] hover:bg-cyan-400 disabled:opacity-50"
+                        >
+                          {editBusy ? "…" : "ذخیره"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 text-[10px] font-bold text-white/65 hover:bg-white/10"
+                        >
+                          لغو
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap break-words text-[11px] font-bold text-white/75">
+                        {u.text}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
@@ -168,7 +281,7 @@ function AssignedTaskItem({
             type="button"
             onClick={onDelete}
             aria-label="حذف کار"
-            className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-white/40 hover:bg-white/10 hover:text-rose-300"
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-white/40 hover:bg-white/10 hover:text-rose-300"
           >
             ×
           </button>
@@ -202,6 +315,7 @@ export default function TasksCard() {
   const [manageTasks, setManageTasks] = useState<AssignedTask[]>([])
   const [cartables, setCartables] = useState<CartableOption[]>([])
   const [isAdmin, setIsAdmin] = useState(false)
+  const [currentUserName, setCurrentUserName] = useState("")
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState("")
   const [day, setDay] = useState<"today" | "tomorrow">("today")
@@ -211,7 +325,7 @@ export default function TasksCard() {
   const notified = useRef<Set<string>>(new Set())
   const [alerts, setAlerts] = useState<Task[]>([])
 
-  // فرم محول کردن کار به کارتابل (فقط مدیریت)
+  // فرم محول کردن کار به کارتابل (مدیریت: همه کارتابل‌ها، سایر کاربران: کارتابل مدیریت)
   const [assignTitle, setAssignTitle] = useState("")
   const [assignCartable, setAssignCartable] = useState("")
   const [assignDue, setAssignDue] = useState<DateObject>(
@@ -240,11 +354,19 @@ export default function TasksCard() {
         const list: AssignedTask[] = Array.isArray(data.tasks) ? data.tasks : []
         const all: AssignedTask[] = Array.isArray(data.manageTasks) ? data.manageTasks : []
         const options: CartableOption[] = Array.isArray(data.cartables) ? data.cartables : []
+        const admin = !!data.isAdmin
+        const allowedOptions = admin
+          ? options
+          : options.filter((c) => c.key === "role:admin")
         setAssigned(list)
         setManageTasks(all)
         setCartables(options)
-        setIsAdmin(!!data.isAdmin)
-        setAssignCartable((prev) => prev || options[0]?.key || "")
+        setIsAdmin(admin)
+        setCurrentUserName(String(data.currentUserName || ""))
+        setAssignCartable((prev) => {
+          if (prev && allowedOptions.some((c) => c.key === prev)) return prev
+          return allowedOptions[0]?.key || ""
+        })
       }
     } catch {}
   }, [])
@@ -460,6 +582,26 @@ export default function TasksCard() {
     }
   }
 
+  const editUpdate = async (taskId: string, updateId: string, text: string) => {
+    try {
+      const res = await fetch("/api/cartable-tasks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: taskId, editUpdateId: updateId, editText: text }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.error || "ویرایش توضیح انجام نشد")
+        return false
+      }
+      await load()
+      return true
+    } catch {
+      alert("خطای شبکه")
+      return false
+    }
+  }
+
   const toggleAssigned = async (task: AssignedTask) => {
     const nextDone = !task.done
     setAssigned((prev) =>
@@ -481,10 +623,9 @@ export default function TasksCard() {
   const removeAssigned = async (id: string) => {
     if (!confirm("این کار حذف شود؟")) return
     try {
-      const res = await fetch(
-        `/api/cartable-tasks?id=${encodeURIComponent(id)}`,
-        { method: "DELETE" }
-      )
+      const res = await fetch(`/api/cartable-tasks?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
         alert(data.error || "حذف انجام نشد")
@@ -496,15 +637,20 @@ export default function TasksCard() {
     }
   }
 
+  const allowedCartables = useMemo(
+    () => (isAdmin ? cartables : cartables.filter((c) => c.key === "role:admin")),
+    [cartables, isAdmin]
+  )
+
   const cartableGroups = useMemo(() => {
     const map = new Map<string, CartableOption[]>()
-    for (const c of cartables) {
+    for (const c of allowedCartables) {
       const list = map.get(c.group) || []
       list.push(c)
       map.set(c.group, list)
     }
     return Array.from(map.entries())
-  }, [cartables])
+  }, [allowedCartables])
 
   type DashItem =
     | { kind: "personal"; task: Task }
@@ -512,18 +658,24 @@ export default function TasksCard() {
 
   const visibleItems = useMemo(() => {
     const items: DashItem[] = [
-      ...tasks.filter((t) => !t.done).map((task) => ({ kind: "personal" as const, task })),
-      ...assigned.filter((t) => !t.done).map((task) => ({ kind: "assigned" as const, task })),
+      ...tasks.map((task) => ({ kind: "personal" as const, task })),
+      ...assigned.map((task) => ({ kind: "assigned" as const, task })),
     ]
-    items.sort((a, b) => a.task.dueDay.localeCompare(b.task.dueDay))
-    return items.slice(0, 4)
+    items.sort((a, b) => {
+      if (a.task.done !== b.task.done) return a.task.done ? 1 : -1
+      return a.task.dueDay.localeCompare(b.task.dueDay)
+    })
+    return items.slice(0, 5)
   }, [tasks, assigned])
 
   const activeCount =
     tasks.filter((t) => !t.done).length + assigned.filter((t) => !t.done).length
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl">
+    <div
+      onClick={() => setOpen(true)}
+      className="cursor-pointer rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl transition hover:border-cyan-300/25"
+    >
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-base font-black text-white">
           <svg className="h-[18px] w-[18px] text-cyan-300" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden="true">
@@ -540,7 +692,10 @@ export default function TasksCard() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={(e) => {
+              e.stopPropagation()
+              setOpen(true)
+            }}
             aria-label="افزودن کار"
             className="grid h-6 w-6 place-items-center rounded-full border border-cyan-300/45 bg-cyan-400/20 text-cyan-100 transition hover:bg-cyan-400/35"
           >
@@ -548,13 +703,9 @@ export default function TasksCard() {
               <path strokeLinecap="round" d="M12 5v14M5 12h14" />
             </svg>
           </button>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="text-[11px] font-bold text-sky-200/80 transition hover:text-sky-100"
-          >
+          <span className="text-[11px] font-bold text-sky-200/80">
             مشاهده همه ←
-          </button>
+          </span>
         </div>
       </div>
 
@@ -573,16 +724,25 @@ export default function TasksCard() {
                 <span className="flex min-w-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => toggle(t)}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      toggle(t)
+                    }}
                     aria-label="تیک زدن کار"
-                    className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent transition hover:border-cyan-300 hover:text-cyan-200"
+                    className={
+                      t.done
+                        ? "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-cyan-300/70 bg-cyan-400/80 text-[#03101a]"
+                        : "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent transition hover:border-cyan-300 hover:text-cyan-200"
+                    }
                   >
                     <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="m5 12.5 4.5 4.5L19 7" />
                     </svg>
                   </button>
                   <span className="min-w-0">
-                    <span className="block truncate">{t.title}</span>
+                    <span className={t.done ? "block truncate text-white/40 line-through" : "block truncate"}>
+                      {t.title}
+                    </span>
                     {t.reminderTime && (
                       <span className="mt-0.5 block text-[10px] font-bold text-amber-200/80" dir="ltr">
                         ⏰ {fa(t.reminderTime)}
@@ -597,13 +757,13 @@ export default function TasksCard() {
                       : "shrink-0 rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[9px] text-white/70"
                   }
                 >
-                  {dayLabel(t.dueDay)}
+                  {t.done ? "انجام شد" : dayLabel(t.dueDay)}
                 </span>
               </div>
             )
           }
           const t = item.task
-          const overdue = t.dueDay < tehranDay(0)
+          const overdue = !t.done && t.dueDay < tehranDay(0)
           return (
             <div
               key={"a-" + t.id}
@@ -612,18 +772,27 @@ export default function TasksCard() {
               <span className="flex min-w-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => toggleAssigned(t)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggleAssigned(t)
+                  }}
                   aria-label="تیک زدن کار"
-                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent transition hover:border-cyan-300 hover:text-cyan-200"
+                  className={
+                    t.done
+                      ? "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-cyan-300/70 bg-cyan-400/80 text-[#03101a]"
+                      : "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent transition hover:border-cyan-300 hover:text-cyan-200"
+                  }
                 >
                   <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m5 12.5 4.5 4.5L19 7" />
                   </svg>
                 </button>
                 <span className="min-w-0">
-                  <span className="block truncate">{t.title}</span>
-                  <span className="mt-0.5 block text-[10px] font-bold text-sky-200/75">
-                    کارتابل {t.cartableLabel}
+                  <span className={t.done ? "block truncate text-white/40 line-through" : "block truncate"}>
+                    {t.title}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[10px] font-bold text-sky-200/75">
+                    {t.cartableLabel}
                     {t.updates.length > 0 && ` • ${fa(String(t.updates.length))} توضیح`}
                   </span>
                 </span>
@@ -632,12 +801,14 @@ export default function TasksCard() {
                 className={
                   overdue
                     ? "shrink-0 rounded-full border border-rose-300/40 bg-rose-400/20 px-2 py-0.5 text-[9px] text-rose-100"
-                    : t.dueDay === tehranDay(0)
-                      ? "shrink-0 rounded-full border border-cyan-300/45 bg-cyan-400/25 px-2 py-0.5 text-[9px] text-cyan-50"
-                      : "shrink-0 rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[9px] text-white/70"
+                    : t.done
+                      ? "shrink-0 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-[9px] text-emerald-100"
+                      : t.dueDay === tehranDay(0)
+                        ? "shrink-0 rounded-full border border-cyan-300/45 bg-cyan-400/25 px-2 py-0.5 text-[9px] text-cyan-50"
+                        : "shrink-0 rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[9px] text-white/70"
                 }
               >
-                {assignedDueLabel(t.dueDay)}
+                {t.done ? "انجام شد" : assignedDueLabel(t.dueDay)}
               </span>
             </div>
           )
@@ -672,248 +843,278 @@ export default function TasksCard() {
 
       {open && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-5"
           role="dialog"
           aria-modal="true"
-          onClick={() => setOpen(false)}
+          onClick={(e) => {
+            e.stopPropagation()
+            setOpen(false)
+          }}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/15 bg-[#081c2a] p-4 text-white shadow-2xl"
+            className="flex h-[min(92vh,800px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#081c2a] text-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-l from-cyan-600/25 to-transparent px-4 py-3">
               <p className="text-base font-black">وظایف پیش رو</p>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="بستن"
-                className="grid h-7 w-7 place-items-center rounded-full border border-white/15 text-white/70 hover:bg-white/10"
+                className="grid h-8 w-8 place-items-center rounded-full border border-white/15 text-lg text-white/70 hover:bg-white/10"
               >
                 ×
               </button>
             </div>
 
-            {isAdmin && (
-              <div className="mb-3 rounded-xl border border-cyan-300/25 bg-cyan-400/5 p-3">
-                <p className="mb-2 text-xs font-black text-cyan-100">
-                  محول کردن کار به کارتابل
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <input
-                    value={assignTitle}
-                    onChange={(e) => setAssignTitle(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && assignTask()}
-                    placeholder="عنوان کار…"
-                    maxLength={120}
-                    className="w-full rounded-lg border border-white/15 bg-[#0a2233] px-3 py-2 text-xs font-bold text-white placeholder:text-white/35 focus:border-cyan-300/60 focus:outline-none"
-                  />
-                  <select
-                    value={assignCartable}
-                    onChange={(e) => setAssignCartable(e.target.value)}
-                    className="w-full rounded-lg border border-white/15 bg-[#0a2233] px-3 py-2 text-xs font-bold text-white focus:border-cyan-300/60 focus:outline-none"
-                  >
-                    <option value="">انتخاب کارتابل مقصد…</option>
-                    {cartableGroups.map(([group, list]) => (
-                      <optgroup key={group} label={group}>
-                        {list.map((c) => (
-                          <option key={c.key} value={c.key}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <label className="flex items-center gap-2 text-[11px] font-bold text-white/70">
-                    <span className="shrink-0">ددلاین (شمسی):</span>
-                    <DatePicker
-                      value={assignDue}
-                      onChange={(v) =>
-                        setAssignDue(
-                          (v as DateObject) ||
-                            new DateObject({ calendar: persian, locale: persian_fa })
-                        )
-                      }
-                      calendar={persian}
-                      locale={persian_fa}
-                      calendarPosition="bottom-right"
-                      inputClass="w-36 rounded-lg border border-white/15 bg-[#0a2233] px-2 py-1.5 text-[11px] font-bold text-white focus:border-cyan-300/60 focus:outline-none"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={assignTask}
-                    disabled={assignSaving}
-                    className="rounded-full bg-cyan-500 px-4 py-2 text-[11px] font-black text-[#03101a] transition hover:bg-cyan-400 disabled:opacity-60"
-                  >
-                    {assignSaving ? "…" : "محول کردن به کارتابل"}
-                  </button>
-                </div>
-                {assignError && (
-                  <p className="mt-1.5 text-[11px] font-bold text-rose-300">{assignError}</p>
-                )}
-                {assignSuccess && (
-                  <p className="mt-1.5 text-[11px] font-bold text-emerald-300">{assignSuccess}</p>
-                )}
-              </div>
-            )}
-
-            {isAdmin ? (
-              <div className="mb-3">
-                <p className="mb-2 text-xs font-black text-cyan-100">
-                  همه کارهای محول‌شده
-                  {manageTasks.length > 0 && ` (${fa(String(manageTasks.length))})`}
-                </p>
-                {manageTasks.length === 0 ? (
-                  <p className="text-[11px] text-white/45">هنوز کاری به کارتابلی محول نشده است.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {manageTasks.map((task) => (
-                      <AssignedTaskItem
-                        key={task.id}
-                        task={task}
-                        draft={updateDrafts[task.id] || ""}
-                        busy={updateBusy === task.id}
-                        onDraftChange={(value) =>
-                          setUpdateDrafts((prev) => ({ ...prev, [task.id]: value }))
-                        }
-                        onAddUpdate={() => addUpdate(task.id)}
-                        onToggle={() => toggleAssigned(task)}
-                        onDelete={() => removeAssigned(task.id)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : assigned.length > 0 ? (
-              <div className="mb-3">
-                <p className="mb-2 text-xs font-black text-cyan-100">
-                  کارهای محول‌شده به کارتابل من
-                </p>
-                <div className="space-y-2">
-                  {assigned.map((task) => (
-                    <AssignedTaskItem
-                      key={task.id}
-                      task={task}
-                      draft={updateDrafts[task.id] || ""}
-                      busy={updateBusy === task.id}
-                      onDraftChange={(value) =>
-                        setUpdateDrafts((prev) => ({ ...prev, [task.id]: value }))
-                      }
-                      onAddUpdate={() => addUpdate(task.id)}
-                      onToggle={() => toggleAssigned(task)}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="mb-2 text-xs font-black text-white/80">وظایف شخصی من</div>
-            <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addTask()}
-                placeholder="عنوان کار را وارد کنید…"
-                maxLength={80}
-                className="w-full rounded-lg border border-white/15 bg-[#0a2233] px-3 py-2 text-xs font-bold text-white placeholder:text-white/35 focus:border-cyan-300/60 focus:outline-none"
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1">
-                  {(
-                    [
-                      { key: "today", label: "امروز" },
-                      { key: "tomorrow", label: "فردا" },
-                    ] as const
-                  ).map((d) => (
-                    <button
-                      key={d.key}
-                      type="button"
-                      onClick={() => setDay(d.key)}
-                      className={
-                        day === d.key
-                          ? "rounded-full border border-cyan-300/50 bg-cyan-400/25 px-3 py-1 text-[11px] font-bold text-cyan-50"
-                          : "rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-bold text-white/55 hover:text-white/80"
-                      }
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-white/65">
-                  یادآوری
-                  <input
-                    type="time"
-                    value={reminder}
-                    onChange={(e) => setReminder(e.target.value)}
-                    className="rounded-lg border border-white/15 bg-[#0a2233] px-2 py-1 text-[11px] font-bold text-white focus:border-cyan-300/60 focus:outline-none"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={addTask}
-                  disabled={saving}
-                  className="ms-auto rounded-full bg-cyan-500 px-4 py-1.5 text-[11px] font-black text-[#03101a] transition hover:bg-cyan-400 disabled:opacity-60"
-                >
-                  {saving ? "…" : "افزودن"}
-                </button>
-              </div>
-              {error && <p className="text-[11px] font-bold text-rose-300">{error}</p>}
-            </div>
-
-            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-              {tasks.length === 0 && (
-                <p className="text-[11px] text-white/45">هنوز کاری ثبت نشده است.</p>
-              )}
-              {tasks.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0a2233]/70 px-2.5 py-2 text-[11px] font-bold"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggle(t)}
-                      aria-label="تیک زدن کار"
-                      className={
-                        t.done
-                          ? "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-cyan-300/70 bg-cyan-400/80 text-[#03101a]"
-                          : "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent hover:border-cyan-300"
-                      }
-                    >
-                      <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="m5 12.5 4.5 4.5L19 7" />
-                      </svg>
-                    </button>
-                    <span className={t.done ? "min-w-0 truncate text-white/40 line-through" : "min-w-0 truncate text-white/85"}>
-                      {t.title}
-                      {t.reminderTime && (
-                        <span className="ms-1.5 text-[10px] text-amber-200/80" dir="ltr">
-                          {fa(t.reminderTime)}
+            <div className="grid flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+              {/* ستون اصلی: کارهای محول‌شده و توضیحات */}
+              <div className="min-w-0">
+                {isAdmin ? (
+                  <div className="mb-2">
+                    <p className="mb-2 flex items-center gap-2 text-xs font-black text-cyan-100">
+                      همه کارهای محول‌شده
+                      {manageTasks.length > 0 && (
+                        <span className="rounded-full border border-cyan-300/35 bg-cyan-400/15 px-2 py-0.5 text-[10px]">
+                          {fa(String(manageTasks.length))}
                         </span>
                       )}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <span
-                      className={
-                        t.dueDay === tehranDay(0)
-                          ? "rounded-full border border-cyan-300/45 bg-cyan-400/25 px-2 py-0.5 text-[9px] text-cyan-50"
-                          : "rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[9px] text-white/70"
-                      }
+                    </p>
+                    {manageTasks.length === 0 ? (
+                      <p className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[11px] text-white/45">
+                        هنوز کاری به کارتابلی محول نشده است.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {manageTasks.map((task) => (
+                          <AssignedTaskItem
+                            key={task.id}
+                            task={task}
+                            draft={updateDrafts[task.id] || ""}
+                            busy={updateBusy === task.id}
+                            currentUserName={currentUserName}
+                            isAdmin={isAdmin}
+                            onDraftChange={(value) =>
+                              setUpdateDrafts((prev) => ({ ...prev, [task.id]: value }))
+                            }
+                            onAddUpdate={() => addUpdate(task.id)}
+                            onEditUpdate={(updateId, text) => editUpdate(task.id, updateId, text)}
+                            onToggle={() => toggleAssigned(task)}
+                            onDelete={() => removeAssigned(task.id)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : assigned.length > 0 ? (
+                  <div className="mb-2">
+                    <p className="mb-2 text-xs font-black text-cyan-100">
+                      کارهای محول‌شده به کارتابل من
+                    </p>
+                    <div className="space-y-2.5">
+                      {assigned.map((task) => (
+                        <AssignedTaskItem
+                          key={task.id}
+                          task={task}
+                          draft={updateDrafts[task.id] || ""}
+                          busy={updateBusy === task.id}
+                          currentUserName={currentUserName}
+                          isAdmin={isAdmin}
+                          onDraftChange={(value) =>
+                            setUpdateDrafts((prev) => ({ ...prev, [task.id]: value }))
+                          }
+                          onAddUpdate={() => addUpdate(task.id)}
+                          onEditUpdate={(updateId, text) => editUpdate(task.id, updateId, text)}
+                          onToggle={() => toggleAssigned(task)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[11px] text-white/45">
+                    کار محول‌شده‌ای ندارید.
+                  </p>
+                )}
+              </div>
+
+              {/* ستون کنار: محول کردن کار + وظایف شخصی */}
+              <div className="min-w-0 space-y-4">
+                <div className="rounded-xl border border-cyan-300/25 bg-cyan-400/5 p-3">
+                  <p className="mb-2 text-xs font-black text-cyan-100">
+                    {isAdmin ? "محول کردن کار به کارتابل" : "محول کردن کار به مدیریت"}
+                  </p>
+                  <div className="space-y-2">
+                    <input
+                      value={assignTitle}
+                      onChange={(e) => setAssignTitle(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && assignTask()}
+                      placeholder="عنوان کار…"
+                      maxLength={120}
+                      className="w-full rounded-lg border border-white/15 bg-[#0a2233] px-3 py-2 text-xs font-bold text-white placeholder:text-white/35 focus:border-cyan-300/60 focus:outline-none"
+                    />
+                    <select
+                      value={assignCartable}
+                      onChange={(e) => setAssignCartable(e.target.value)}
+                      disabled={!isAdmin}
+                      className="w-full rounded-lg border border-white/15 bg-[#0a2233] px-3 py-2 text-xs font-bold text-white focus:border-cyan-300/60 focus:outline-none disabled:opacity-70"
                     >
-                      {dayLabel(t.dueDay)}
-                    </span>
+                      <option value="">انتخاب کارتابل مقصد…</option>
+                      {cartableGroups.map(([group, list]) => (
+                        <optgroup key={group} label={group}>
+                          {list.map((c) => (
+                            <option key={c.key} value={c.key}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <label className="flex items-center gap-2 text-[11px] font-bold text-white/70">
+                      <span className="shrink-0">ددلاین (شمسی):</span>
+                      <DatePicker
+                        value={assignDue}
+                        onChange={(v) =>
+                          setAssignDue(
+                            (v as DateObject) ||
+                              new DateObject({ calendar: persian, locale: persian_fa })
+                          )
+                        }
+                        calendar={persian}
+                        locale={persian_fa}
+                        calendarPosition="bottom-right"
+                        inputClass="w-36 rounded-lg border border-white/15 bg-[#0a2233] px-2 py-1.5 text-[11px] font-bold text-white focus:border-cyan-300/60 focus:outline-none"
+                      />
+                    </label>
                     <button
                       type="button"
-                      onClick={() => remove(t.id)}
-                      aria-label="حذف کار"
-                      className="grid h-5 w-5 place-items-center rounded-full text-white/40 hover:bg-white/10 hover:text-rose-300"
+                      onClick={assignTask}
+                      disabled={assignSaving}
+                      className="w-full rounded-full bg-cyan-500 px-4 py-2 text-[11px] font-black text-[#03101a] transition hover:bg-cyan-400 disabled:opacity-60"
                     >
-                      ×
+                      {assignSaving ? "…" : isAdmin ? "محول کردن به کارتابل" : "محول کردن به مدیریت"}
                     </button>
-                  </span>
+                    {assignError && (
+                      <p className="text-[11px] font-bold text-rose-300">{assignError}</p>
+                    )}
+                    {assignSuccess && (
+                      <p className="text-[11px] font-bold text-emerald-300">{assignSuccess}</p>
+                    )}
+                  </div>
                 </div>
-              ))}
+
+                <div>
+                  <div className="mb-2 text-xs font-black text-white/80">وظایف شخصی من</div>
+                  <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <input
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && addTask()}
+                      placeholder="عنوان کار را وارد کنید…"
+                      maxLength={80}
+                      className="w-full rounded-lg border border-white/15 bg-[#0a2233] px-3 py-2 text-xs font-bold text-white placeholder:text-white/35 focus:border-cyan-300/60 focus:outline-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1">
+                        {(
+                          [
+                            { key: "today", label: "امروز" },
+                            { key: "tomorrow", label: "فردا" },
+                          ] as const
+                        ).map((d) => (
+                          <button
+                            key={d.key}
+                            type="button"
+                            onClick={() => setDay(d.key)}
+                            className={
+                              day === d.key
+                                ? "rounded-full border border-cyan-300/50 bg-cyan-400/25 px-3 py-1 text-[11px] font-bold text-cyan-50"
+                                : "rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-bold text-white/55 hover:text-white/80"
+                            }
+                          >
+                            {d.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="flex items-center gap-1.5 text-[11px] font-bold text-white/65">
+                        یادآوری
+                        <input
+                          type="time"
+                          value={reminder}
+                          onChange={(e) => setReminder(e.target.value)}
+                          className="rounded-lg border border-white/15 bg-[#0a2233] px-2 py-1 text-[11px] font-bold text-white focus:border-cyan-300/60 focus:outline-none"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={addTask}
+                        disabled={saving}
+                        className="ms-auto rounded-full bg-cyan-500 px-4 py-1.5 text-[11px] font-black text-[#03101a] transition hover:bg-cyan-400 disabled:opacity-60"
+                      >
+                        {saving ? "…" : "افزودن"}
+                      </button>
+                    </div>
+                    {error && <p className="text-[11px] font-bold text-rose-300">{error}</p>}
+                  </div>
+
+                  <div className="mt-2 space-y-2">
+                    {tasks.length === 0 && (
+                      <p className="text-[11px] text-white/45">هنوز کاری ثبت نشده است.</p>
+                    )}
+                    {tasks.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0a2233]/70 px-2.5 py-2 text-[11px] font-bold"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggle(t)}
+                            aria-label="تیک زدن کار"
+                            className={
+                              t.done
+                                ? "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-cyan-300/70 bg-cyan-400/80 text-[#03101a]"
+                                : "grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/35 text-transparent hover:border-cyan-300"
+                            }
+                          >
+                            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m5 12.5 4.5 4.5L19 7" />
+                            </svg>
+                          </button>
+                          <span className={t.done ? "min-w-0 truncate text-white/40 line-through" : "min-w-0 truncate text-white/85"}>
+                            {t.title}
+                            {t.reminderTime && (
+                              <span className="ms-1.5 text-[10px] text-amber-200/80" dir="ltr">
+                                {fa(t.reminderTime)}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span
+                            className={
+                              t.done
+                                ? "rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-[9px] text-emerald-100"
+                                : t.dueDay === tehranDay(0)
+                                  ? "rounded-full border border-cyan-300/45 bg-cyan-400/25 px-2 py-0.5 text-[9px] text-cyan-50"
+                                  : "rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[9px] text-white/70"
+                            }
+                          >
+                            {t.done ? "انجام شد" : dayLabel(t.dueDay)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => remove(t.id)}
+                            aria-label="حذف کار"
+                            className="grid h-5 w-5 place-items-center rounded-full text-white/40 hover:bg-white/10 hover:text-rose-300"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
