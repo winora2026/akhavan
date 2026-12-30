@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import DatePicker, { DateObject } from "react-multi-date-picker"
 import persian from "react-date-object/calendars/persian"
 import persian_fa from "react-date-object/locales/persian_fa"
@@ -846,7 +847,7 @@ export default function TasksCard() {
         </div>
       )}
 
-      {open && (
+      {open && typeof document !== "undefined" && createPortal(
         <>
           <div
             className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-sm"
@@ -1120,7 +1121,8 @@ export default function TasksCard() {
               </div>
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
     </div>
   )
