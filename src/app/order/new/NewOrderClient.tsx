@@ -2089,7 +2089,15 @@ export default function NewOrderClient() {
       setItems((prev) =>
         prev.map((item) => {
           if (item.id !== editingItemId) return item
-          const servicesTotal = item.services.reduce((sum, s) => sum + parsePrice(s.totalPrice), 0)
+          // وقتی ابعاد/تعداد قلم تغییر می‌کند، تعداد واحد خدمت‌های وابسته به ابعاد
+          // (مترمربع، محیط، چند طول چند عرض، ابعاد دایره) و مبلغ کل آن‌ها هم بازمحاسبه شوند.
+          const updatedItem = { ...item, length: dimLength, width: dimWidth, quantity: String(qty) }
+          const updatedServices = (item.services || []).map((s) => {
+            const unitQuantity = calcServiceUnitQty(updatedItem as any, s)
+            const total = (parseFloat(s.count) || 1) * (parseFloat(unitQuantity) || 0) * parsePrice(s.unitPrice)
+            return { ...s, unitQuantity, totalPrice: total ? total.toLocaleString("en-US") : "0" }
+          })
+          const servicesTotal = updatedServices.reduce((sum, s) => sum + parsePrice(s.totalPrice), 0)
           const basePrice = price * meterage
           return {
             ...item,
@@ -2103,6 +2111,7 @@ export default function NewOrderClient() {
             meterage: calc.meterage,
             perimeter: calc.perimeter,
             unitPrice: newUnitPrice,
+            services: updatedServices,
             totalPrice: (basePrice + servicesTotal).toLocaleString("en-US"),
           }
         })
