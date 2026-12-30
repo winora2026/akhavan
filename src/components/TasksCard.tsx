@@ -329,6 +329,7 @@ export default function TasksCard() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const notified = useRef<Set<string>>(new Set())
+  const datePickerRef = useRef<any>(null)
   const [alerts, setAlerts] = useState<Task[]>([])
 
   // فرم محول کردن کار به کارتابل (مدیریت: همه کارتابل‌ها، سایر کاربران: کارتابل مدیریت)
@@ -858,7 +859,14 @@ export default function TasksCard() {
             onClick={() => setOpen(false)}
           />
           <div
-            className="fixed inset-0 z-[121] flex flex-col overflow-hidden bg-[#081c2a] text-white"
+            className="fixed inset-0 z-[121] flex flex-col overflow-hidden text-white"
+            style={{
+              backgroundImage:
+                "linear-gradient(180deg, rgba(3,14,23,0.42) 0%, rgba(4,18,29,0.3) 45%, rgba(2,8,13,0.74) 100%), url('/bg-winter.jpg')",
+              backgroundSize: "cover, cover",
+              backgroundPosition: "center 50%, center 50%",
+              backgroundRepeat: "no-repeat",
+            }}
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
@@ -980,13 +988,16 @@ export default function TasksCard() {
                     <label className="flex items-center gap-2 text-[11px] font-bold text-white/70">
                       <span className="shrink-0">ددلاین (شمسی):</span>
                       <DatePicker
+                        ref={datePickerRef}
                         value={assignDue}
-                        onChange={(v) =>
+                        editable={false}
+                        onChange={(v) => {
                           setAssignDue(
                             (v as DateObject) ||
                               new DateObject({ calendar: persian, locale: persian_fa })
                           )
-                        }
+                          datePickerRef.current?.closeCalendar?.()
+                        }}
                         calendar={persian}
                         locale={persian_fa}
                         calendarPosition="bottom-right"
