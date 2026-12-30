@@ -843,7 +843,7 @@ export default function TasksCard() {
 
       {open && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/65 p-1.5 backdrop-blur-sm"
+          className="fixed inset-0 z-[120] flex bg-black/65 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -852,7 +852,7 @@ export default function TasksCard() {
           }}
         >
           <div
-            className="flex h-[calc(100vh-0.75rem)] w-[calc(100vw-0.75rem)] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#081c2a] text-white shadow-2xl"
+            className="flex h-full w-full flex-col overflow-hidden border border-white/15 bg-[#081c2a] text-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-l from-cyan-600/25 to-transparent px-5 py-3.5">
