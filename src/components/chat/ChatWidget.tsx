@@ -316,20 +316,22 @@ export default function ChatWidget() {
     }
   }, [])
 
-  const loadMessages = useCallback(async (id: string) => {
-    setLoadingMsgs(true)
+  const loadMessages = useCallback(async (id: string, silent = false) => {
+    if (!silent) setLoadingMsgs(true)
     try {
       const res = await fetch(`/api/chat/conversations/${id}/messages`)
       if (!res.ok) return
       const data = await res.json()
       setMessages(data.messages || [])
-      setTimeout(
-        () => bottomRef.current?.scrollIntoView({ behavior: "smooth" }),
-        40
-      )
+      if (!silent) {
+        setTimeout(
+          () => bottomRef.current?.scrollIntoView({ behavior: "smooth" }),
+          40
+        )
+      }
     } catch {
     } finally {
-      setLoadingMsgs(false)
+      if (!silent) setLoadingMsgs(false)
     }
   }, [])
 
@@ -371,9 +373,20 @@ export default function ChatWidget() {
       setShowMembers(false)
       setEditingId(null)
       loadMessages(activeId)
+      // بلافاصله شمارندهٔ خوانده‌نشده‌ها به‌روز شود تا حالت قرمز برود
+      loadConversations(true)
+      // حذف اعلان‌های مربوط به این گفتگو
+      setToasts((x) => x.filter((t) => t.conversationId !== activeId))
       setTimeout(() => inputRef.current?.focus(), 100)
     }
-  }, [activeId, open, loadMessages])
+  }, [activeId, open, loadMessages, loadConversations])
+
+  // به‌روزرسانی وضعیت «دیده شده» در گفتگوی باز (برای دیدن خوانده‌شدن پیام‌ها)
+  useEffect(() => {
+    if (!open || !activeId) return
+    const t = setInterval(() => loadMessages(activeId, true), 8000)
+    return () => clearInterval(t)
+  }, [open, activeId, loadMessages])
 
   const uploadFile = async (file: File) => {
     setUploading(true)
