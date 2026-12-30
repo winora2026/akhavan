@@ -216,7 +216,7 @@ export default function ProfilePage() {
                 <img
                   src={profile.avatarUrl}
                   alt=""
-                  className="h-24 w-24 rounded-full border border-sky-200/25 object-cover shadow-[0_18px_40px_-18px_rgba(56,189,248,0.8)]"
+                  className="h-24 w-24 rounded-full border border-sky-200/25 object-contain bg-[#0b1a26] shadow-[0_18px_40px_-18px_rgba(56,189,248,0.8)]"
                 />
               ) : (
                 <div className="flex h-24 w-24 items-center justify-center rounded-full border border-sky-200/25 bg-gradient-to-br from-sky-300/30 to-cyan-400/10 text-3xl font-black text-white/90">
