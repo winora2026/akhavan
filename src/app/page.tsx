@@ -1312,10 +1312,10 @@ export default function HomePage() {
                 <img
                   src={currentUser.avatarUrl}
                   alt=""
-                  className="h-16 w-16 rounded-full border-2 border-sky-200/30 object-contain bg-[#0b1a26]"
+                  className="h-20 w-20 rounded-full border-2 border-sky-200/30 object-contain bg-[#0b1a26]"
                 />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-sky-200/30 bg-gradient-to-br from-sky-300/30 to-cyan-400/10 text-2xl font-black text-white/90">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-sky-200/30 bg-gradient-to-br from-sky-300/30 to-cyan-400/10 text-2xl font-black text-white/90">
                   {(currentUser?.displayName || "م").trim().charAt(0)}
                 </div>
               )}
