@@ -154,6 +154,32 @@ export async function GET() {
       ).map(withFreshLabel)
     : []
 
+  // علامت خوانده‌شدن: کارهایی که به کارتابل‌های خود کاربر محول شده‌اند
+  const recipientIds = tasks
+    .filter((t) => keys.has(t.cartableKey) && !t.seenAt)
+    .map((t) => t.id)
+  if (recipientIds.length) {
+    const now = new Date()
+    const seenBy = user.displayName || user.username
+    await prisma.cartableTask.updateMany({
+      where: { id: { in: recipientIds } },
+      data: { seenAt: now, seenByName: seenBy },
+    })
+    const idSet = new Set(recipientIds)
+    for (const t of tasks) {
+      if (idSet.has(t.id)) {
+        t.seenAt = now
+        t.seenByName = seenBy
+      }
+    }
+    for (const t of manageTasks) {
+      if (idSet.has(t.id)) {
+        t.seenAt = now
+        t.seenByName = seenBy
+      }
+    }
+  }
+
   return NextResponse.json({
     tasks,
     manageTasks,

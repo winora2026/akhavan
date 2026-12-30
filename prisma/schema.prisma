@@ -297,6 +297,8 @@ model CartableTask {
   dueDay        String // تاریخ میلادی به شکل YYYY-MM-DD (تهران)
   done          Boolean             @default(false)
   createdByName String?
+  seenByName    String?
+  seenAt        DateTime?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
   updates       CartableTaskUpdate[]

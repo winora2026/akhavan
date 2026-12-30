@@ -30,6 +30,8 @@ type AssignedTask = {
   dueDay: string
   done: boolean
   createdByName: string | null
+  seenByName: string | null
+  seenAt: string | null
   updates: TaskUpdate[]
 }
 
@@ -199,6 +201,17 @@ function AssignedTaskItem({
               <span className="rounded-full border border-violet-300/30 bg-violet-400/15 px-2.5 py-0.5 text-[11px] text-violet-100">
                 محول‌شده توسط {task.createdByName}
               </span>
+            )}
+            {task.createdByName && (
+              task.seenByName ? (
+                <span className="rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2.5 py-0.5 text-[11px] text-emerald-100">
+                  ✓ دیده شده: {task.seenByName}
+                </span>
+              ) : (
+                <span className="rounded-full border border-rose-300/40 bg-rose-400/20 px-2.5 py-0.5 text-[11px] text-rose-100 animate-pulse">
+                  ○ خوانده نشده
+                </span>
+              )
             )}
             <span
               className={
