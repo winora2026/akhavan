@@ -194,6 +194,11 @@ function AssignedTaskItem({
             <span className="rounded-full border border-sky-300/30 bg-sky-400/15 px-2.5 py-0.5 text-[11px] text-sky-100">
               کارتابل {task.cartableLabel}
             </span>
+            {task.createdByName && (
+              <span className="rounded-full border border-violet-300/30 bg-violet-400/15 px-2.5 py-0.5 text-[11px] text-violet-100">
+                محول‌شده توسط {task.createdByName}
+              </span>
+            )}
             <span
               className={
                 overdue
@@ -842,17 +847,15 @@ export default function TasksCard() {
       )}
 
       {open && (
-        <div
-          className="fixed inset-0 z-[120] flex bg-black/65 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            e.stopPropagation()
-            setOpen(false)
-          }}
-        >
+        <>
           <div
-            className="flex h-full w-full flex-col overflow-hidden border border-white/15 bg-[#081c2a] text-white shadow-2xl"
+            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-sm"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className="fixed inset-0 z-[121] flex flex-col overflow-hidden bg-[#081c2a] text-white"
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-l from-cyan-600/25 to-transparent px-5 py-3.5">
@@ -1117,7 +1120,7 @@ export default function TasksCard() {
               </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   )
