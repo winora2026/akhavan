@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { Time24Input } from "@/components/Time24Input"
 import DatePicker from "react-multi-date-picker"
 import persian from "react-date-object/calendars/persian"
 import persian_fa from "react-date-object/locales/persian_fa"
@@ -277,21 +278,11 @@ export default function LeavePage() {
               </div>
               <div>
                 <label className="text-xs font-bold">از ساعت</label>
-                <input
-                  type="time"
-                  className="w-full rounded-xl border border-teal-300 px-3 py-2"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                />
+                <Time24Input value={startTime} onChange={setStartTime} />
               </div>
               <div>
                 <label className="text-xs font-bold">تا ساعت</label>
-                <input
-                  type="time"
-                  className="w-full rounded-xl border border-teal-300 px-3 py-2"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                />
+                <Time24Input value={endTime} onChange={setEndTime} />
               </div>
             </div>
           )}
