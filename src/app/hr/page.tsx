@@ -260,6 +260,11 @@ export default function HrDashboardPage() {
       desc: "ثبت روزانه / ساعتی توسط پرسنل",
     },
     {
+      href: "/hr/overtime",
+      title: "درخواست اضافه‌کاری",
+      desc: "ثبت اضافه‌کاری توسط پرسنل",
+    },
+    {
       href: "/hr/approvals",
       title: "کارتابل مدیر",
       desc: "تأیید یا رد درخواست‌های پرسنلی",

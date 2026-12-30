@@ -38,12 +38,14 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url)
     const status = searchParams.get("status") || "ALL"
+    const type = searchParams.get("type") || ""
     const mine = searchParams.get("mine") === "1"
     const employeeIdParam = searchParams.get("employeeId") || ""
     const isManager = ["admin", "finance"].includes(session.role)
 
     const where: any = {}
     if (status !== "ALL") where.status = status
+    if (type) where.type = type
 
     if (employeeIdParam) {
       // پروفایل پرسنل: مدیر همه را می‌بیند؛ خود فرد فقط پرونده خودش
