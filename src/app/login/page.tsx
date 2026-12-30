@@ -36,6 +36,7 @@ export default function LoginPage() {
   const router = useRouter()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
@@ -157,18 +158,38 @@ export default function LoginPage() {
             >
               رمز عبور
             </label>
-            <input
-              id="login-password"
-              ref={passwordRef}
-              name="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-teal-300 px-4 py-3 font-semibold text-right focus:outline-none focus:ring-2 focus:ring-teal-500"
-              placeholder=""
-              autoComplete="current-password"
-              dir="rtl"
-            />
+            <div className="relative">
+              <input
+                id="login-password"
+                ref={passwordRef}
+                name="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-teal-300 px-4 py-3 pl-12 font-semibold text-right focus:outline-none focus:ring-2 focus:ring-teal-500"
+                placeholder=""
+                autoComplete="current-password"
+                dir="rtl"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
+                title={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
+                className="absolute left-3 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-teal-700 transition hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-400"
+              >
+                {showPassword ? (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.4 10.4 0 0112 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.3-2.4 3.5M6.2 6.2C4.4 7.5 3.1 9.4 2.5 12c1 2.5 4.5 7 9.5 7 1.2 0 2.3-.2 3.3-.6" />
+                  </svg>
+                ) : (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 12c1-2.5 4.5-7 9.5-7s8.5 4.5 9.5 7c-1 2.5-4.5 7-9.5 7s-8.5-4.5-9.5-7Z" />
+                    <circle cx="12" cy="12" r="2.7" />
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
 
           {error && (
