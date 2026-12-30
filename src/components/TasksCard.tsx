@@ -680,7 +680,11 @@ export default function TasksCard() {
   return (
     <div
       onClick={() => setOpen(true)}
-      className="cursor-pointer rounded-2xl border border-white/10 bg-[#0a2233]/75 p-4 backdrop-blur-2xl transition hover:border-cyan-300/25"
+      className={`cursor-pointer rounded-2xl border p-4 backdrop-blur-2xl transition hover:border-cyan-300/25 ${
+        activeCount > 0
+          ? "border-red-400/60 bg-red-950/40 ring-2 ring-red-400/30 animate-pulse"
+          : "border-white/10 bg-[#0a2233]/75"
+      }`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-base font-black text-white">
@@ -690,7 +694,7 @@ export default function TasksCard() {
           </svg>
           وظایف پیش رو
           {activeCount > 0 && (
-            <span className="rounded-full border border-cyan-300/40 bg-cyan-400/20 px-1.5 text-[10px] font-bold text-cyan-100">
+            <span className="animate-pulse rounded-full border border-red-300/60 bg-red-500/30 px-1.5 text-[10px] font-bold text-red-100 ring-2 ring-red-400/40">
               {fa(String(activeCount))}
             </span>
           )}

@@ -261,8 +261,13 @@ export default function ChatWidget() {
           if (knownMsgIds.current.has(key)) continue
           knownMsgIds.current.add(key)
 
-          // اولین بارگذاری صفحه (یا بعد از رفرش) نباید پیام‌های قدیمی را اعلان کند
-          if (!notificationReady.current) continue
+          // در اولین بارگذاری، فقط یک‌بار در هر نشست (session) پیام‌های خوانده‌نشدهٔ قدیمی را اعلان می‌کنیم
+          // تا کسی که وارد صفحه می‌شود ببیند؛ در بارگذاری‌های بعدی همان نشست اعلان نمی‌شود.
+          if (!notificationReady.current) {
+            try {
+              if (sessionStorage.getItem("chatEntryAlerted") === "1") continue
+            } catch {}
+          }
           // فقط پیام خوانده‌نشده و از طرف دیگران
           if (!c.unread) continue
           if (open && activeId === c.id) continue
@@ -273,6 +278,11 @@ export default function ChatWidget() {
             body: (lm.body || "").slice(0, 100),
             conversationId: c.id,
           })
+        }
+        if (!notificationReady.current) {
+          try {
+            sessionStorage.setItem("chatEntryAlerted", "1")
+          } catch {}
         }
         notificationReady.current = true
 
@@ -561,7 +571,9 @@ export default function ChatWidget() {
             setOpen(true)
             loadConversations()
           }}
-          className="fixed bottom-5 right-5 z-[91] w-14 h-14 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-2xl flex items-center justify-center print:hidden"
+          className={`fixed bottom-5 right-5 z-[91] w-14 h-14 rounded-full bg-teal-600 hover:bg-teal-700 text-white shadow-2xl flex items-center justify-center print:hidden ${
+            totalUnread > 0 ? "animate-pulse ring-4 ring-red-400/60" : ""
+          }`}
           title="پیام‌ها"
         >
           <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
