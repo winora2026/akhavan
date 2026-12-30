@@ -137,12 +137,20 @@ export async function POST(req: Request) {
             }
           }
 
-          // برش مجدد (و هر ضایعات/برش مجدد وابسته به آن) لغو می‌شود
+          // برش مجدد (و هر ضایعات/برش مجدد وابسته به آن) لغو می‌شود.
+          // رکورد ضایعاتِ در حال برگشت (waste) را نباید اینجا حذف کرد؛
+          // آن در انتهای تراکنش حذف می‌شود. حذف زودهنگام آن باعث خطای
+          // «رکورد برای حذف یافت نشد» در tx.waste.delete نهایی می‌شد.
           await tx.waste.deleteMany({
             where: {
-              OR: [
-                { productionItemId: recut.id },
-                { recutItemId: recut.id } as any,
+              AND: [
+                { id: { not: waste.id } },
+                {
+                  OR: [
+                    { productionItemId: recut.id },
+                    { recutItemId: recut.id } as any,
+                  ],
+                },
               ],
             },
           })
