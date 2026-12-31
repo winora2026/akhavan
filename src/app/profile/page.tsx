@@ -36,6 +36,7 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [currentPassword, setCurrentPassword] = useState("")
+  const [avatarPortrait, setAvatarPortrait] = useState(false)
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [pwBusy, setPwBusy] = useState(false)
@@ -214,9 +215,18 @@ export default function ProfilePage() {
             <div className="relative">
               {profile?.avatarUrl ? (
                 <img
+                  key={profile.avatarUrl}
                   src={profile.avatarUrl}
                   alt=""
-                  className="h-32 w-32 rounded-full border border-sky-200/25 object-contain bg-[#0b1a26] shadow-[0_18px_40px_-18px_rgba(56,189,248,0.8)]"
+                  onLoad={(e) => {
+                    const img = e.currentTarget
+                    setAvatarPortrait(img.naturalHeight > img.naturalWidth)
+                  }}
+                  className={`h-32 w-32 rounded-full border border-sky-200/25 bg-[#0b1a26] shadow-[0_18px_40px_-18px_rgba(56,189,248,0.8)] ${
+                    avatarPortrait && profile?.role !== "admin"
+                      ? "object-cover object-top"
+                      : "object-contain"
+                  }`}
                 />
               ) : (
                 <div className="flex h-32 w-32 items-center justify-center rounded-full border border-sky-200/25 bg-gradient-to-br from-sky-300/30 to-cyan-400/10 text-4xl font-black text-white/90">

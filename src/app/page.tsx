@@ -483,6 +483,7 @@ export default function HomePage() {
     stationName?: string | null
     avatarUrl?: string | null
   } | null>(null)
+  const [dashboardAvatarPortrait, setDashboardAvatarPortrait] = useState(false)
   const [bgUrl, setBgUrl] = useState<string>(BG_CANDIDATES[0])
   const [now, setNow] = useState<Date | null>(null)
 
@@ -1310,9 +1311,20 @@ export default function HomePage() {
             <div className="relative shrink-0">
               {currentUser?.avatarUrl ? (
                 <img
+                  key={currentUser.avatarUrl}
                   src={currentUser.avatarUrl}
                   alt=""
-                  className="h-20 w-20 rounded-full border-2 border-sky-200/30 object-contain bg-[#0b1a26]"
+                  onLoad={(e) => {
+                    const img = e.currentTarget
+                    setDashboardAvatarPortrait(
+                      img.naturalHeight > img.naturalWidth
+                    )
+                  }}
+                  className={`h-20 w-20 rounded-full border-2 border-sky-200/30 bg-[#0b1a26] ${
+                    dashboardAvatarPortrait && currentUser?.role !== "admin"
+                      ? "object-cover object-top"
+                      : "object-contain"
+                  }`}
                 />
               ) : (
                 <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-sky-200/30 bg-gradient-to-br from-sky-300/30 to-cyan-400/10 text-2xl font-black text-white/90">
