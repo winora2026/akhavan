@@ -746,6 +746,28 @@ export default function NewOrderClient() {
   const [showProductDropdown, setShowProductDropdown] = useState(false)
   // ایندکس کالای هایلایت‌شده در نتایج جستجو (برای انتخاب با کیبورد، بدون نیاز به موس)
   const [productActiveIndex, setProductActiveIndex] = useState(0)
+  // تعداد استفاده از هر کالا در سفارش‌ها (برای نمایش پرتکرارترین‌ها اول در جستجو)
+  const [productUsage, setProductUsage] = useState<Record<string, number>>({})
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch("/api/products/usage")
+        if (!res.ok) return
+        const rows = await res.json()
+        if (cancelled || !Array.isArray(rows)) return
+        const map: Record<string, number> = {}
+        for (const r of rows) {
+          const key = normalizeText(String(r?.name || "")).replace(/\s+/g, " ")
+          if (key) map[key] = Number(r?.count) || 0
+        }
+        setProductUsage(map)
+      } catch {}
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const [newInstallCode, setNewInstallCode] = useState("")
   const [newUnit, setNewUnit] = useState("مترمربع")
   const [newLength, setNewLength] = useState("")
@@ -1556,7 +1578,15 @@ export default function NewOrderClient() {
     // خط تولید «اجرتی»: فقط کالاهایی که در نامشان «اجرتی» دارند
     const isAjratiLine = normalizeText(productionLine) === normalizeText("اجرتی")
     const baseList = isAjratiLine ? productsList.filter((p) => normalizeText(p.name).includes("اجرتی")) : productsList
-    if (!raw) return baseList.slice(0, 8)
+    if (!raw) {
+      const sortedBase = [...baseList].sort((a, b) => {
+        const ua = productUsage[normalizeText(a.name).replace(/\s+/g, " ")] || 0
+        const ub = productUsage[normalizeText(b.name).replace(/\s+/g, " ")] || 0
+        if (ub !== ua) return ub - ua
+        return a.name.length - b.name.length
+      })
+      return sortedBase.slice(0, 8)
+    }
 
     const normalizedQuery = normalizeText(raw)
     const tokens = normalizedQuery.split(/\s+/).filter(Boolean)
@@ -1570,9 +1600,13 @@ export default function NewOrderClient() {
       if (thicknessMatches.length) {
         return thicknessMatches
           .sort((a, b) => {
+            const ua = productUsage[normalizeText(a.name).replace(/\s+/g, " ")] || 0
+            const ub = productUsage[normalizeText(b.name).replace(/\s+/g, " ")] || 0
+            if (ub !== ua) return ub - ua
             const aStarts = a.normalizedCode.startsWith(normalizedQuery) ? 0 : 1
             const bStarts = b.normalizedCode.startsWith(normalizedQuery) ? 0 : 1
-            return aStarts - bStarts
+            if (aStarts !== bStarts) return aStarts - bStarts
+            return a.name.length - b.name.length
           })
           .slice(0, 40)
       }
@@ -1584,25 +1618,35 @@ export default function NewOrderClient() {
       )
     )
 
-    if (isNumericQuery) {
-      results.sort((a, b) => {
+    results.sort((a, b) => {
+      const ua = productUsage[normalizeText(a.name).replace(/\s+/g, " ")] || 0
+      const ub = productUsage[normalizeText(b.name).replace(/\s+/g, " ")] || 0
+      if (ub !== ua) return ub - ua
+      if (isNumericQuery) {
         const aStarts = a.normalizedCode.startsWith(normalizedQuery) ? 0 : 1
         const bStarts = b.normalizedCode.startsWith(normalizedQuery) ? 0 : 1
-        return aStarts - bStarts
-      })
-    }
+        if (aStarts !== bStarts) return aStarts - bStarts
+      }
+      return a.name.length - b.name.length
+    })
 
     return results.slice(0, 20)
-  }, [debouncedProductQuery, productionLine])
+  }, [debouncedProductQuery, productionLine, productUsage])
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedBulkQuery(bulkProduct), 120)
     return () => clearTimeout(t)
   }, [bulkProduct])
-  const filteredBulkProducts = useMemo(
-    () => (showBulkModal && debouncedBulkQuery.trim() ? searchProductList(debouncedBulkQuery) : []),
-    [showBulkModal, debouncedBulkQuery]
-  )
+  const filteredBulkProducts = useMemo(() => {
+    if (!showBulkModal || !debouncedBulkQuery.trim()) return []
+    const results = searchProductList(debouncedBulkQuery)
+    return [...results].sort((a, b) => {
+      const ua = productUsage[normalizeText(a.name).replace(/\s+/g, " ")] || 0
+      const ub = productUsage[normalizeText(b.name).replace(/\s+/g, " ")] || 0
+      if (ub !== ua) return ub - ua
+      return a.name.length - b.name.length
+    })
+  }, [showBulkModal, debouncedBulkQuery, productUsage])
 
   // فهرست کامل توضیحات = توضیحات اضافه‌شده توسط کارشناس‌ها (اول) + لیست اولیه.
   // نسخه‌ی نرمال‌شده فقط وقتی لیست عوض شود دوباره محاسبه می‌شود (نه در هر keystroke).

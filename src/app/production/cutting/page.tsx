@@ -1392,8 +1392,21 @@ export default function CuttingPlanningPage() {
       const res = await fetch("/api/production/cutting", { cache: "no-store" })
       if (!res.ok) throw new Error("خطا در دریافت")
       const data = await res.json()
-      setItems(data.items || [])
-      setProductNames(data.productNames || [])
+      const loadedItems = data.items || []
+      setItems(loadedItems)
+      const names = data.productNames || []
+      const counts = new Map<string, number>()
+      for (const it of loadedItems) {
+        const n = String(it.productName || "")
+        counts.set(n, (counts.get(n) || 0) + 1)
+      }
+      const sortedNames = [...names].sort((a, b) => {
+        const ca = counts.get(String(a)) || 0
+        const cb = counts.get(String(b)) || 0
+        if (cb !== ca) return cb - ca
+        return String(a).localeCompare(String(b), "fa")
+      })
+      setProductNames(sortedNames)
       setSelectedIds([])
     } catch (error) {
       console.error(error)
