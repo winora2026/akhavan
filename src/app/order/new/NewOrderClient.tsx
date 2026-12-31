@@ -205,6 +205,16 @@ const isPackagingService = (title: string) => {
   return n.includes("بسته") || n.includes("پکیج") || n.includes("پکيج") || n.includes("pack")
 }
 
+// آیا این خدمت «اجرت نصب» است؟ (برای باز شدن پاپ‌آپ انتخاب محل نصب)
+const isInstallWageService = (title: string) => {
+  const n = normalizeText(title)
+  return n.includes("اجرت") && n.includes("نصب")
+}
+
+// آیا این خدمت نیاز به انتخاب محل نصب (داخل/بیرون کارگاه) دارد؟
+const needsInstallLocation = (title: string) =>
+  isPackagingService(title) || isInstallWageService(title)
+
 const INSTALL_LOCATION_OPTIONS = ["نصب داخل کارگاه", "نصب بیرون کارگاه"]
 
 // کلمات بی‌اثر در جستجوی خدمات؛ با حذف آن‌ها جستجوی «چند طول و چند عرض» هم
@@ -2357,7 +2367,7 @@ export default function NewOrderClient() {
       setShowLogoModal(true)
       return
     }
-    if (isPackagingService(svcTitle) && chosenNote === undefined) {
+    if (needsInstallLocation(svcTitle) && chosenNote === undefined) {
       setShowInstallLocationModal(true)
       return
     }
@@ -2382,7 +2392,7 @@ export default function NewOrderClient() {
       widthCount: svcWidthCount,
       note: isSecurityWage(svcTitle)
         ? chosenNote
-        : isPackagingService(svcTitle)
+        : needsInstallLocation(svcTitle)
           ? chosenNote
           : "",
     }

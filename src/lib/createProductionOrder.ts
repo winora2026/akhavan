@@ -240,6 +240,12 @@ function buildRouteStationNames(salesItem: any, includeCut = true): string[] {
           const note = String(s?.note || "")
           if (note.includes("داخل")) hasInsideInstall = true
         }
+        // اجرت نصب با یادداشت «داخل کارگاه» → نصب داخل کارگاه
+        const nt = norm(title)
+        if (nt.includes("اجرت") && nt.includes("نصب")) {
+          const note = String(s?.note || "")
+          if (note.includes("داخل")) hasInsideInstall = true
+        }
       }
     }
   } catch {}

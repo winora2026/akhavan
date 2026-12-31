@@ -35,7 +35,11 @@ function hasInstallFee(items: { servicesData?: string | null }[]): boolean {
         const title = norm(
           String(s?.title || s?.name || s?.serviceName || s || "")
         )
-        if (title.includes("اجرت") && title.includes("نصب")) return true
+        if (title.includes("اجرت") && title.includes("نصب")) {
+          // اگر یادداشت «داخل کارگاه» باشد، نصب داخل کارگاه است و کار نصب مشتری نیست
+          const note = norm(String(s?.note || ""))
+          if (!(note.includes("داخل"))) return true
+        }
         // بسته‌بندی با نصب بیرون کارگاه → نصب در محل مشتری
         if (isPackagingTitle(title)) {
           const note = norm(String(s?.note || ""))
